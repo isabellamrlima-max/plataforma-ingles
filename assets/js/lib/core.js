@@ -154,6 +154,14 @@ let unsaved = false;
 /** Páginas com trabalho em andamento avisam aqui (evita recarregar no meio). */
 export function setUnsaved(v) { unsaved = !!v; }
 
+// Se a tela de carregamento demorar demais (internet lenta), oferece recarregar
+setTimeout(() => {
+  const l = document.querySelector("body.is-loading .loader");
+  if (!l || l.querySelector(".loader-slow")) return;
+  l.insertAdjacentHTML("beforeend", `<div class="loader-slow">Está demorando mais que o normal.<br><button class="btn btn-soft sm" type="button">Tentar de novo</button></div>`);
+  l.querySelector(".loader-slow button").addEventListener("click", () => location.reload());
+}, 12000);
+
 // Links marcados com data-guard pedem confirmação se houver trabalho não salvo
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.("a[data-guard]");

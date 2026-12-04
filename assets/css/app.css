@@ -18,6 +18,24 @@ body {
   -webkit-font-smoothing: antialiased; overflow-x: hidden;
 }
 body.is-loading main { visibility: hidden; }
+
+/* Tela de carregamento (aparece enquanto a página confere o login) */
+.loader { display: none; }
+body.is-loading .loader {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 22px; padding: 24px; text-align: center; background: var(--ivory);
+  opacity: 0; animation: loader-in .3s ease .15s forwards; /* só aparece se demorar */
+}
+.loader .logo { align-items: flex-end; }
+.loader-msg { margin: 0; font-family: var(--serif); font-style: italic; font-size: 1.15rem; color: var(--ink-2); }
+.loader-dots { display: flex; gap: 8px; }
+.loader-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--blush-deep); animation: loader-dot 1s ease-in-out infinite; }
+.loader-dots i:nth-child(2) { animation-delay: .15s; }
+.loader-dots i:nth-child(3) { animation-delay: .3s; }
+.loader-slow { margin: 0; font-size: .88rem; color: var(--ink-2); }
+.loader-slow button { margin-top: 10px; }
+@keyframes loader-in { to { opacity: 1; } }
+@keyframes loader-dot { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-6px); opacity: 1; } }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
@@ -560,6 +578,40 @@ a.hw-card:hover { border-color: var(--blush-deep); transform: translateY(-1px); 
 }
 @media (min-width: 1000px) {
   .editor, .doing { max-width: 880px; }
+}
+
+/* ============================================================
+   11. MEUS ALUNOS
+   ============================================================ */
+.avatar.sm { width: 48px; height: 48px; font-size: 1.05rem; }
+.student-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.student-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 18px; align-items: center; }
+.student-head .page-title { font-size: clamp(1.6rem, 6vw, 2.2rem); }
+.student-contact { margin: 6px 0 0; color: var(--ink-2); font-size: .88rem; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.student-level { grid-column: 1 / -1; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.stat { background: var(--blush-soft); border-radius: var(--radius-sm); padding: 14px 16px; display: grid; gap: 4px; }
+.stat b { font-family: var(--serif); font-weight: 500; font-size: 1.5rem; line-height: 1.1; }
+.tag.bad { background: var(--err-bg); color: var(--err); }
+
+.attempts { display: grid; gap: 12px; }
+.attempt { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.attempt summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 16px 18px; cursor: pointer; }
+.attempt summary::-webkit-details-marker { display: none; }
+.attempt-main { flex: 1; min-width: 0; }
+.attempt-score { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.attempt-toggle { width: 34px; height: 34px; border-radius: 50%; background: var(--taupe-soft); flex: none; position: relative; }
+.attempt-toggle::before { content: ""; position: absolute; inset: 0; margin: auto; width: 9px; height: 9px; border-right: 1.8px solid var(--ink); border-bottom: 1.8px solid var(--ink); transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.attempt[open] .attempt-toggle::before { transform: translateY(2px) rotate(-135deg); }
+.attempt[open] summary { border-bottom: 1px solid var(--line); }
+.attempt-body { padding: 16px; background: var(--ivory); border-radius: 0 0 var(--radius) var(--radius); }
+.attempt-body .q { box-shadow: none; }
+
+@media (min-width: 760px) {
+  .student-head { grid-template-columns: auto minmax(0, 1fr) 280px; }
+  .student-level { grid-column: auto; }
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .avatar.sm { width: 52px; height: 52px; }
 }
 
 /* ---------- Aviso de nova versão ---------- */

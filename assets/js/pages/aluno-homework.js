@@ -1,5 +1,5 @@
 import { requireRole, logout, store, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { NIVEIS, listarPublicados } from "../lib/homework-api.js";
+import { NIVEIS, listarPublicados, niveisPermitidos } from "../lib/homework-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
 setTitle("Homework");
@@ -43,12 +43,17 @@ function render() {
 
 if (p) {
   $("logout").addEventListener("click", logout);
-  try { all = await listarPublicados(); } catch (err) { toast(friendlyError(err)); }
+  try { all = await listarPublicados(p.nivel); } catch (err) { toast(friendlyError(err)); }
+
+  // só aparecem os níveis liberados: o do aluno e os anteriores (sem nível: todos)
+  const permitidos = niveisPermitidos(p.nivel);
+  $("a-nivel").innerHTML = permitidos.map((n) => `<option>${n}</option>`).join("");
+  $("a-nivel-hint").textContent = NIVEIS.includes(p.nivel) ? `Seu nível: ${p.nivel}` : "";
 
   // começa no nível escolhido da última vez, ou no nível do aluno
   const saved = store.get("hw_nivel");
-  const firstWithHw = NIVEIS.find((n) => all.some((h) => h.nivel === n));
-  $("a-nivel").value = NIVEIS.includes(saved) ? saved : NIVEIS.includes(p.nivel) ? p.nivel : firstWithHw || NIVEIS[0];
+  const firstWithHw = permitidos.find((n) => all.some((h) => h.nivel === n));
+  $("a-nivel").value = permitidos.includes(saved) ? saved : permitidos.includes(p.nivel) ? p.nivel : firstWithHw || permitidos[0];
 
   renderConteudos();
   render();

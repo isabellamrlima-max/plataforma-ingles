@@ -14,6 +14,13 @@ import { fb, iso, imagemParaTexto } from "./firebase.js";
 import { compilar, corrigirLocal } from "./questoes.js";
 
 export const NIVEIS = ["Iniciante", "Básico", "Intermediário", "Avançado"];
+
+/** Níveis que um aluno pode fazer: o dele e os anteriores. Sem nível definido: todos.
+ *  (A mesma regra está nas regras de segurança do banco.) */
+export function niveisPermitidos(nivelAluno) {
+  const i = NIVEIS.indexOf(nivelAluno);
+  return i < 0 ? [...NIVEIS] : NIVEIS.slice(0, i + 1);
+}
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
 // ---------- Imagens das questões ----------
@@ -56,7 +63,7 @@ export async function enviarImagem(file) {
 // ============================================================
 // MODO DEMONSTRAÇÃO
 // ============================================================
-const K = { hw: "demo_homeworks_v1", ent: "demo_entregas_v1" };
+const K = { hw: "demo_homeworks_v1", ent: "demo_entregas_v1", tent: "demo_tentativas_v1" };
 const svg = (emoji, bg) => "data:image/svg+xml;utf8," + encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'><rect width='200' height='150' fill='${bg}'/><text x='100' y='98' font-size='70' text-anchor='middle'>${emoji}</text></svg>`);
 
@@ -99,7 +106,7 @@ const resumo = (h) => ({ id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h
 // O Firestore não aceita "lista dentro de lista" (ex.: lacunas com várias
 // respostas aceitas). Por isso cada gabarito é guardado como texto (JSON).
 const gabParaBanco = (g) => JSON.stringify(g || {});
-const gabDoBanco = (v) => { if (typeof v !== "string") return v || {}; try { return JSON.parse(v); } catch { return {}; } };
+export const gabDoBanco = (v) => { if (typeof v !== "string") return v || {}; try { return JSON.parse(v); } catch { return {}; } };
 
 const meta = (id, h) => ({
   id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes || "",
@@ -196,20 +203,28 @@ const entregaResumo = (r) => r && {
   comentario: r.comentario || "", enviado_em: iso(r.enviado_em),
 };
 
-/** Aluno: homeworks publicados (todos os níveis) + minhas últimas notas. */
-export async function listarPublicados() {
+/** Aluno: homeworks publicados liberados para o nível dele + minhas últimas notas. */
+export async function listarPublicados(nivelAluno) {
+  const permitidos = niveisPermitidos(nivelAluno);
   if (DEMO) {
     const ent = demoEnt();
-    return demoAll().filter((h) => h.publicado).map((h) => ({ ...resumo(h), entrega: ent.find((e) => e.homework_id === h.id) || null }));
+    return demoAll().filter((h) => h.publicado && permitidos.includes(h.nivel))
+      .map((h) => ({ ...resumo(h), entrega: ent.find((e) => e.homework_id === h.id) || null }));
   }
   const { auth, fs, F } = await fb();
   const uid = auth.currentUser.uid;
-  const [hs, rs] = await Promise.all([
-    F.getDocs(F.query(F.collection(fs, "homeworks"), F.where("publicado", "==", true))),
+  const col = F.collection(fs, "homeworks");
+  const pub = F.where("publicado", "==", true);
+  // com nível definido: uma busca por nível liberado (as regras do banco conferem cada uma)
+  const buscas = permitidos.length < NIVEIS.length
+    ? permitidos.map((n) => F.getDocs(F.query(col, pub, F.where("nivel", "==", n))))
+    : [F.getDocs(F.query(col, pub))];
+  const [rs, ...partes] = await Promise.all([
     F.getDocs(F.query(F.collection(fs, "resultados"), F.where("aluno", "==", uid))),
+    ...buscas,
   ]);
   const last = Object.fromEntries(rs.docs.map((d) => [d.data().hw, entregaResumo(d.data())]));
-  return hs.docs.map((d) => ({ ...meta(d.id, d.data()), entrega: last[d.id] || null }))
+  return partes.flatMap((h) => h.docs).map((d) => ({ ...meta(d.id, d.data()), entrega: last[d.id] || null }))
     .sort((a, b) => a.conteudo.localeCompare(b.conteudo) || a.titulo.localeCompare(b.titulo));
 }
 
@@ -236,6 +251,10 @@ export async function enviarRespostas(id, respostas) {
   if (DEMO) {
     const h = demoAll().find((x) => x.id === id);
     const res = corrigirLocal(h.questoes, respostas);
+    const tent = (() => { try { return JSON.parse(store.get(K.tent)) || []; } catch { return []; } })();
+    tent.unshift({ id: uuid(), hw: id, aluno: "demo-aluno", respostas, nota: res.nota, pendente_correcao: res.pendente,
+      detalhes: res.detalhes.map(({ id: q, pontos }) => ({ id: q, pontos })), enviado_em: new Date().toISOString() });
+    store.set(K.tent, JSON.stringify(tent));
     const ent = demoEnt().filter((e) => e.homework_id !== id);
     ent.unshift({ homework_id: id, nota: res.nota, pendente_correcao: res.pendente, enviado_em: new Date().toISOString() });
     store.set(K.ent, JSON.stringify(ent));
@@ -267,3 +286,9 @@ export async function enviarRespostas(id, respostas) {
   await carregarImagens(res.detalhes);
   return resolverImagens(res);
 }
+
+// usado pela área "Meus Alunos" no modo demonstração
+export const demo = {
+  homeworks: () => demoAll(),
+  tentativas: () => { try { return JSON.parse(store.get(K.tent)) || []; } catch { return []; } },
+};

@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v12";
+const CACHE = "ispeak-v13";
 const SHELL = [
   "./",
   "aluno-homework-fazer.html",
@@ -9,6 +9,8 @@ const SHELL = [
   "aluno.html",
   "index.html",
   "perfil.html",
+  "prof-aluno.html",
+  "prof-alunos.html",
   "prof-convites.html",
   "prof-homework-editor.html",
   "prof-homework.html",
@@ -28,6 +30,7 @@ const SHELL = [
   "assets/icons/icon-512.png",
   "assets/icons/sprite.svg",
   "assets/js/config.js",
+  "assets/js/lib/alunos-api.js",
   "assets/js/lib/convites-api.js",
   "assets/js/lib/core.js",
   "assets/js/lib/firebase.js",
@@ -40,6 +43,8 @@ const SHELL = [
   "assets/js/pages/configurar.js",
   "assets/js/pages/login.js",
   "assets/js/pages/perfil.js",
+  "assets/js/pages/prof-aluno.js",
+  "assets/js/pages/prof-alunos.js",
   "assets/js/pages/prof-convites.js",
   "assets/js/pages/prof-homework-editor.js",
   "assets/js/pages/prof-homework.js",

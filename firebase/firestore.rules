@@ -20,6 +20,23 @@ service cloud.firestore {
         && meuPerfil().data.papel == 'professora';
     }
     function muda() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // Níveis: o aluno faz homework do nível dele e dos anteriores; sem nível, todos.
+    function niveisAte() {
+      return {
+        'Iniciante': ['Iniciante'],
+        'Básico': ['Iniciante', 'Básico'],
+        'Intermediário': ['Iniciante', 'Básico', 'Intermediário'],
+        'Avançado': ['Iniciante', 'Básico', 'Intermediário', 'Avançado']
+      };
+    }
+    function meuNivel() { return meuPerfil().data.get('nivel', null); }
+    function nivelLiberado(n) {
+      return meuNivel() == null || !(meuNivel() in niveisAte()) || n in niveisAte()[meuNivel()];
+    }
+    function homeworkLiberado(hw) {
+      return get(/databases/$(database)/documents/homeworks/$(hw)).data.publicado == true
+        && nivelLiberado(get(/databases/$(database)/documents/homeworks/$(hw)).data.nivel);
+    }
     function texto(v, max) { return v is string && v.size() <= max; }
     function textoOuNulo(v, max) { return v == null || texto(v, max); }
 
@@ -111,8 +128,8 @@ service cloud.firestore {
 
     // ---------- Homework ----------
     match /homeworks/{id} {
-      allow get: if professora() || (logado() && resource.data.publicado == true);
-      allow list: if professora() || (logado() && resource.data.publicado == true);
+      allow get, list: if professora()
+        || (logado() && resource.data.publicado == true && nivelLiberado(resource.data.nivel));
       allow create, update: if professora()
         && request.resource.data.keys().hasOnly(['titulo', 'nivel', 'conteudo', 'instrucoes', 'publicado', 'total', 'atualizado_em', 'questoes'])
         && texto(request.resource.data.titulo, 200)
@@ -145,7 +162,7 @@ service cloud.firestore {
       allow create, update: if logado()
         && id == request.resource.data.hw + '_' + request.auth.uid
         && request.resource.data.aluno == request.auth.uid
-        && exists(/databases/$(database)/documents/homeworks/$(request.resource.data.hw))
+        && homeworkLiberado(request.resource.data.hw)
         && ((resource == null && request.resource.data.keys().hasOnly(['hw', 'aluno', 'entrega', 'nota', 'pendente_correcao', 'enviado_em']))
             || (resource != null && muda().hasOnly(['entrega', 'nota', 'pendente_correcao', 'enviado_em'])));
 
@@ -163,7 +180,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['hw', 'aluno', 'respostas', 'nota', 'pendente_correcao', 'detalhes', 'enviado_em'])
         && request.resource.data.nota == null
         && request.resource.data.enviado_em == request.time
-        && exists(/databases/$(database)/documents/homeworks/$(request.resource.data.hw));
+        && homeworkLiberado(request.resource.data.hw);
 
       // Depois de enviar, o aluno grava a nota uma única vez (as respostas não mudam)
       allow update: if logado() && resource.data.aluno == request.auth.uid

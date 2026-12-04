@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Aluno · ISpeak</title>
+  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <meta name="theme-color" content="#f5f1eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ISpeak">
+  <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="is-loading">
+<div class="loader" role="status" aria-live="polite">
+  <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+  <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  <p class="loader-msg">Don't freak out! It's just loading...</p>
+</div>
+<main class="shell">
+  <header class="topbar">
+    <a class="logo" href="professora.html" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
+    <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
+  </header>
+
+  <div class="page-head">
+    <a class="back" href="prof-alunos.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Meus Alunos</a>
+  </div>
+
+  <section class="panel student-head" aria-label="Dados do aluno">
+    <span class="avatar" id="avatar"></span>
+    <div class="student-id">
+      <h1 class="page-title" id="nome">—</h1>
+      <p class="student-contact" id="contato"></p>
+    </div>
+    <div class="field student-level">
+      <label for="nivel">Nível</label>
+      <select class="input" id="nivel">
+        <option value="">Sem nível (libera todos)</option>
+        <option>Iniciante</option>
+        <option>Básico</option>
+        <option>Intermediário</option>
+        <option>Avançado</option>
+      </select>
+      <small class="hint" id="nivel-hint"></small>
+    </div>
+  </section>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="list-head" style="margin-top:28px">
+    <h2>Homeworks feitos</h2>
+  </div>
+  <div class="attempts" id="attempts"></div>
+  <footer class="foot">
+    <p class="tagline">A new language opens new doors.</p>
+    <span class="eyebrow">ISpeak by Isabella</span>
+  </footer>
+</main>
+<script type="module" src="assets/js/pages/prof-aluno.js"></script>
+</body>
+</html>

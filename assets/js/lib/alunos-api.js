@@ -1,0 +1,116 @@
+// ============================================================
+// MEUS ALUNOS — dados para a professora acompanhar cada aluno:
+// perfil, nível, e todas as tentativas de homework com acertos e erros.
+// ============================================================
+import { DEMO, store } from "./core.js";
+import { fb, iso } from "./firebase.js";
+import { gabDoBanco, carregarImagens, resolverImagens, demo } from "./homework-api.js";
+
+const media = (l) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : null);
+
+/** Resumo de cada tentativa: nota final (da professora, se houver), acertos. */
+function resumoTentativa(t) {
+  const auto = (t.detalhes || []).filter((d) => d.pontos !== null && d.pontos !== undefined);
+  return {
+    acertos: auto.filter((d) => d.pontos >= 1).length,
+    automaticas: auto.length,
+    notaFinal: t.nota_professora ?? t.nota ?? null,
+  };
+}
+
+function estatisticas(tentativas) {
+  const notas = tentativas.map((t) => resumoTentativa(t).notaFinal).filter((n) => n !== null);
+  const ultima = tentativas.map((t) => t.enviado_em).filter(Boolean).sort().at(-1) || null;
+  return { envios: tentativas.length, media: media(notas), ultimo: ultima,
+    pendentes: tentativas.filter((t) => t.pendente_correcao && t.nota_professora == null).length };
+}
+
+// ---------- Modo demonstração ----------
+const DEMO_ALUNOS = [
+  { id: "demo-aluno", nome: "Ana Souza", email: "ana@exemplo.com", nivel: "Intermediário", telefone: "(11) 98765-4321", data_nascimento: "2008-03-15", criado_em: "2026-09-02T12:00:00Z", avatar_url: null },
+  { id: "demo-pedro", nome: "Pedro Lima", email: "pedro@exemplo.com", nivel: null, telefone: null, data_nascimento: "2010-07-02", criado_em: "2026-10-10T12:00:00Z", avatar_url: null },
+];
+const demoNiveis = () => { try { return JSON.parse(store.get("demo_niveis")) || {}; } catch { return {}; } };
+const demoAluno = (a) => ({ ...a, nivel: a.id in demoNiveis() ? demoNiveis()[a.id] : a.nivel });
+
+// ============================================================
+
+/** Lista de alunos com estatísticas de homework. */
+export async function listarAlunos() {
+  if (DEMO) {
+    const tent = demo.tentativas();
+    return DEMO_ALUNOS.map(demoAluno).map((a) => ({ ...a, ...estatisticas(tent.filter((t) => t.aluno === a.id)) }));
+  }
+  const { fs, F } = await fb();
+  const [perfis, entregas] = await Promise.all([
+    F.getDocs(F.query(F.collection(fs, "perfis"), F.where("papel", "==", "aluno"))),
+    F.getDocs(F.collection(fs, "entregas")),
+  ]);
+  const porAluno = {};
+  entregas.docs.forEach((d) => {
+    const t = d.data();
+    (porAluno[t.aluno] ||= []).push({ ...t, enviado_em: iso(t.enviado_em) });
+  });
+  return perfis.docs
+    .map((d) => {
+      const p = d.data();
+      return { id: d.id, nome: p.nome, email: p.email, nivel: p.nivel ?? null, avatar_url: p.avatar_url || null,
+        criado_em: iso(p.criado_em), ...estatisticas(porAluno[d.id] || []) };
+    })
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** Um aluno: perfil + todas as tentativas, cada uma com as questões, as respostas dele e o gabarito. */
+export async function carregarAluno(uid) {
+  if (DEMO) {
+    const a = DEMO_ALUNOS.map(demoAluno).find((x) => x.id === uid);
+    if (!a) throw new Error("Aluno não encontrado.");
+    const hws = Object.fromEntries(demo.homeworks().map((h) => [h.id, h]));
+    const tentativas = demo.tentativas().filter((t) => t.aluno === uid).map((t) => {
+      const h = hws[t.hw];
+      return { ...t, ...resumoTentativa(t), homework: h ? { titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo } : null,
+        questoes: h ? h.questoes : [] };
+    });
+    return { aluno: a, tentativas, ...estatisticas(tentativas) };
+  }
+  const { fs, F } = await fb();
+  const [perfil, entregas] = await Promise.all([
+    F.getDoc(F.doc(fs, "perfis", uid)),
+    F.getDocs(F.query(F.collection(fs, "entregas"), F.where("aluno", "==", uid))),
+  ]);
+  if (!perfil.exists()) throw new Error("Aluno não encontrado.");
+  const p = perfil.data();
+
+  const lista = entregas.docs.map((d) => ({ id: d.id, ...d.data(), enviado_em: iso(d.data().enviado_em) }))
+    .sort((a, b) => String(b.enviado_em).localeCompare(String(a.enviado_em)));
+
+  // busca cada homework e gabarito uma única vez
+  const ids = [...new Set(lista.map((t) => t.hw))];
+  const hw = {};
+  await Promise.all(ids.map(async (id) => {
+    const [h, g] = await Promise.all([F.getDoc(F.doc(fs, "homeworks", id)), F.getDoc(F.doc(fs, "gabaritos", id))]);
+    if (!h.exists()) return;
+    const resp = g.exists() ? g.data().respostas || {} : {};
+    hw[id] = { ...h.data(), questoes: (h.data().questoes || []).map((q) => ({ ...q, gabarito: gabDoBanco(resp[q.id]) })) };
+  }));
+  await carregarImagens(Object.values(hw).map((h) => h.questoes));
+
+  const tentativas = lista.map((t) => {
+    const h = hw[t.hw];
+    return { ...t, ...resumoTentativa(t),
+      homework: h ? { titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo } : null,
+      questoes: h ? resolverImagens(h.questoes) : [] };
+  });
+  return {
+    aluno: { id: uid, nome: p.nome, email: p.email, telefone: p.telefone, data_nascimento: p.data_nascimento,
+      nivel: p.nivel ?? null, avatar_url: p.avatar_url || null, criado_em: iso(p.criado_em) },
+    tentativas, ...estatisticas(tentativas),
+  };
+}
+
+/** Define o nível do aluno (null = sem nível: todos os homeworks liberados). */
+export async function definirNivel(uid, nivel) {
+  if (DEMO) { const n = demoNiveis(); n[uid] = nivel; store.set("demo_niveis", JSON.stringify(n)); return; }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "perfis", uid), { nivel: nivel || null });
+}

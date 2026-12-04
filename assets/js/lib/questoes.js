@@ -329,3 +329,37 @@ export function mostrarCorrecao(root, questoes, resultado) {
     fb.innerHTML = `<b>${label}</b>${resp ? `<span>Resposta: ${resp}</span>` : ""}`;
   });
 }
+
+/** Preenche as questões com as respostas que o aluno enviou (área da professora). */
+export function preencherRespostas(root, respostas = {}) {
+  root.querySelectorAll(".q").forEach((el) => {
+    const r = respostas[el.dataset.q];
+    if (r === undefined || r === null) return;
+    switch (el.dataset.tipo) {
+      case "multipla": case "figura": case "vf": {
+        const radio = el.querySelector(`input[type=radio][value="${String(r)}"]`);
+        if (radio) radio.checked = true;
+        break;
+      }
+      case "completar":
+        el.querySelectorAll("[data-gap]").forEach((inp, i) => (inp.value = Array.isArray(r) ? r[i] ?? "" : ""));
+        break;
+      case "associar":
+        el.querySelectorAll("[data-pair]").forEach((s, i) => (s.value = Array.isArray(r) && r[i] !== null && r[i] !== undefined ? String(r[i]) : ""));
+        break;
+      case "ordenar": {
+        const line = el.querySelector("[data-line]");
+        const bank = el.querySelector("[data-bank]");
+        String(r).split(" ").forEach((w) => {
+          const chip = [...bank.querySelectorAll(".chip-word")].find((c) => c.textContent === w);
+          if (chip) line.appendChild(chip);
+        });
+        line.querySelector(".order-ph").hidden = !!line.querySelector(".chip-word");
+        break;
+      }
+      case "escrita":
+        el.querySelector("[data-text]").value = String(r);
+        break;
+    }
+  });
+}

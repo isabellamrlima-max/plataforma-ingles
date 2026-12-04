@@ -15,6 +15,8 @@ plataforma-ingles/
 ├── aluno-homework-fazer.html   Fazer o homework e ver a nota
 │
 ├── professora.html             Área da professora (início)
+├── prof-alunos.html            Meus Alunos (lista, nível, desempenho)
+├── prof-aluno.html             Um aluno: tentativas, acertos e erros
 ├── prof-convites.html          Pré-cadastro de alunos
 ├── prof-homework.html          Banco de homework (lista)
 ├── prof-homework-editor.html   Criar / editar homework e questões
@@ -33,6 +35,7 @@ plataforma-ingles/
 │       │   ├── firebase.js     conexão com o Firebase (único lugar que o carrega)
 │       │   ├── core.js         login, perfil, avisos (todas as páginas)
 │       │   ├── convites-api.js pré-cadastro e criação de conta
+│       │   ├── alunos-api.js   desempenho dos alunos (área da professora)
 │       │   ├── homework-api.js leitura e gravação de homework
 │       │   ├── importar.js     importar homework de arquivo .json
 │       │   └── questoes.js     motor dos 7 tipos de questão
@@ -73,6 +76,13 @@ plataforma-ingles/
 - Ela cadastra os **alunos** em *Pré-cadastrar aluno* (e-mail + nascimento + nível).
 - O aluno usa "Primeiro acesso", confirma esses dados e cria a senha.
 - O banco só aceita criar um perfil que bata com um convite livre, e só a professora vê a lista de convites.
+
+## Níveis
+
+- Cada aluno faz homework do **nível dele e dos anteriores** (Básico → Iniciante e Básico; Intermediário → Iniciante, Básico e Intermediário…).
+- Aluno **sem nível** definido vê todos os homeworks.
+- O nível vem do pré-cadastro e pode ser trocado em **Meus Alunos → aluno → Nível**.
+- A regra também está no banco (`firestore.rules`): o aluno não consegue abrir homework acima do nível dele nem pelo endereço.
 
 ## Homework
 
