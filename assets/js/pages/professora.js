@@ -12,6 +12,13 @@ if (p) {
 
   document.getElementById("logout").addEventListener("click", logout);
 
+  // Financeiro: quantos alunos com pagamento pendente
+  import("../lib/financeiro-api.js").then(async (m) => {
+    const { porAluno } = await m.resumoGeral();
+    const n = Object.values(porAluno).filter((r) => r.pendente).length;
+    if (n) document.getElementById("fin-sub").textContent = `${n} aluno(s) com pagamento pendente`;
+  }).catch(() => {});
+
   // Aulas de hoje (da Agenda)
   const box = document.getElementById("agenda");
   try {
@@ -20,7 +27,7 @@ if (p) {
     const nome = Object.fromEntries(alunos.map((a) => [a.id, firstName(a.nome)]));
     const ativas = aulas.filter((a) => a.status !== "cancelada");
     box.innerHTML = ativas.length
-      ? `<div class="agenda">${ativas.map((a) => `<a class="row-card" href="prof-agenda.html"><strong>${a.hora}</strong><span>${a.alunos.map((id) => nome[id]).filter(Boolean).join(", ") || "Aula"}${a.status === "realizada" ? " · dada ✓" : ""}</span><svg class="chev"><use href="assets/icons/sprite.svg#chev"/></svg></a>`).join("")}</div>`
+      ? `<div class="agenda">${ativas.map((a) => `<a class="row-card" href="prof-agenda.html"><strong>${a.hora}</strong><span>${a.alunos.map((id) => nome[id]).filter(Boolean).join(", ") || "Aula"}${a.status === "realizada" ? " · dada ✓" : a.status === "falta" ? " · falta" : ""}</span><svg class="chev"><use href="assets/icons/sprite.svg#chev"/></svg></a>`).join("")}</div>`
       : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;
   } catch {
     box.innerHTML = `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;

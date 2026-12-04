@@ -1,11 +1,12 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v21";
+const CACHE = "ispeak-v22";
 const SHELL = [
   "./",
   "aluno-agenda.html",
   "aluno-conteudos.html",
+  "aluno-financeiro.html",
   "aluno-homework-fazer.html",
   "aluno-homework.html",
   "aluno.html",
@@ -16,6 +17,7 @@ const SHELL = [
   "prof-alunos.html",
   "prof-conteudos.html",
   "prof-convites.html",
+  "prof-financeiro.html",
   "prof-homework-editor.html",
   "prof-homework.html",
   "professora.html",
@@ -39,6 +41,8 @@ const SHELL = [
   "assets/js/lib/aulas-api.js",
   "assets/js/lib/convites-api.js",
   "assets/js/lib/core.js",
+  "assets/js/lib/financeiro-api.js",
+  "assets/js/lib/financeiro-ui.js",
   "assets/js/lib/firebase.js",
   "assets/js/lib/homework-api.js",
   "assets/js/lib/importar.js",
@@ -46,6 +50,7 @@ const SHELL = [
   "assets/js/lib/seletor-alunos.js",
   "assets/js/pages/aluno-agenda.js",
   "assets/js/pages/aluno-conteudos.js",
+  "assets/js/pages/aluno-financeiro.js",
   "assets/js/pages/aluno-homework-fazer.js",
   "assets/js/pages/aluno-homework.js",
   "assets/js/pages/aluno.js",
@@ -57,6 +62,7 @@ const SHELL = [
   "assets/js/pages/prof-alunos.js",
   "assets/js/pages/prof-conteudos.js",
   "assets/js/pages/prof-convites.js",
+  "assets/js/pages/prof-financeiro.js",
   "assets/js/pages/prof-homework-editor.js",
   "assets/js/pages/prof-homework.js",
   "assets/js/pages/professora.js",

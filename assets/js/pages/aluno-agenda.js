@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { minhaAgenda, deTexto, hojeTexto, somarDias, horaFim, ehLink, linkGoogleAgenda, arquivoIcs } from "../lib/agenda-api.js";
+import { minhaAgenda, CONSOME, deTexto, hojeTexto, somarDias, horaFim, ehLink, linkGoogleAgenda, arquivoIcs } from "../lib/agenda-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
 setTitle("Minhas aulas");
@@ -17,13 +17,23 @@ const quando = (s) => {
 
 if (p) {
   $("logout").addEventListener("click", logout);
-  let aulas = [];
-  try { aulas = await minhaAgenda(p.id); } catch (err) { toast(friendlyError(err)); }
+  let todas = [];
+  try { todas = await minhaAgenda(p.id, { todas: true }); } catch (err) { toast(friendlyError(err)); }
+  const aulas = todas.filter((a) => !CONSOME.includes(a.status) && a.data >= hojeTexto());
+  const dadas = todas.filter((a) => CONSOME.includes(a.status)).reverse();
+  const dataCurta = (s) => { const t = deTexto(s).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", ""); return t.charAt(0).toUpperCase() + t.slice(1); };
+  $("hist").innerHTML = dadas.length ? dadas.map((a) => `
+    <div class="row-card ${a.status === "falta" ? "is-miss" : ""}">
+      <strong>${a.hora}</strong>
+      <span><b>${dataCurta(a.data)}</b>${a.status === "falta" ? "Conta como aula dada" : `${a.duracao} min`}</span>
+      ${a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill">${icon("check")}Dada</span>`}
+    </div>`).join("")
+    : `<div class="empty"><strong>Nenhuma aula dada ainda</strong>As aulas que você já teve aparecem aqui.</div>`;
   $("list").innerHTML = aulas.length ? aulas.map((a) => `
     <article class="ag-card st-${a.status}">
       <div class="ag-when"><small>${quando(a.data)}</small><strong>${a.hora}</strong><span>até ${horaFim(a.hora, a.duracao)}</span></div>
       <div class="ag-info">
-        ${a.status === "cancelada" ? `<span class="slot-tag">Cancelada</span>` : a.status === "realizada" ? `<span class="slot-tag ok">Aula dada</span>` : ""}
+        ${a.status === "cancelada" ? `<span class="slot-tag">Cancelada</span>` : ""}
         ${a.local ? `<p class="ag-local">${ehLink(a.local) ? "Aula online" : esc(a.local)}</p>` : `<p class="ag-local">${a.duracao} min</p>`}
         ${a.obs ? `<p class="hint">${esc(a.obs)}</p>` : ""}
         ${a.status !== "agendada" ? "" : `<div class="ag-actions">

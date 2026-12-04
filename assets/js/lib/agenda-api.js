@@ -8,7 +8,9 @@
 import { DEMO, store } from "./core.js";
 import { fb } from "./firebase.js";
 
-export const STATUS = { agendada: "Agendada", cancelada: "Cancelada", realizada: "Dada" };
+export const STATUS = { agendada: "Agendada", cancelada: "Cancelada", realizada: "Dada", falta: "Falta" };
+/** Status que gastam uma aula do pacote: dada, ou falta / aviso em cima da hora. */
+export const CONSOME = ["realizada", "falta"];
 export const DURACOES = [30, 45, 60, 90, 120];
 
 // ---------- Datas (sempre no fuso do aparelho, sem hora) ----------
@@ -127,13 +129,21 @@ export async function copiarSemanaAnterior(segunda) {
   return novas.length;
 }
 
-/** Aluno: as aulas dele de hoje em diante (inclui canceladas, para ele saber). */
-export async function minhaAgenda(uid) {
+/** Aluno: as aulas dele de hoje em diante (inclui canceladas, para ele saber). Com {todas:true}, o histórico inteiro. */
+export async function minhaAgenda(uid, { todas = false } = {}) {
   const hoje = hojeTexto();
-  if (DEMO) return ordenar(demoList().filter((a) => a.alunos.includes(uid) && a.data >= hoje));
+  if (DEMO) return ordenar(demoList().filter((a) => a.alunos.includes(uid) && (todas || a.data >= hoje)));
   const { fs, F } = await fb();
   const snap = await F.getDocs(F.query(F.collection(fs, "agenda"), F.where("alunos", "array-contains", uid)));
-  return ordenar(snap.docs.map(daBase).filter((a) => a.data >= hoje));
+  return ordenar(snap.docs.map(daBase).filter((a) => todas || a.data >= hoje));
+}
+
+/** Professora: todas as aulas que já gastaram pacote (dadas e faltas). */
+export async function aulasConsumidas() {
+  if (DEMO) return ordenar(demoList().filter((a) => CONSOME.includes(a.status)));
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.query(F.collection(fs, "agenda"), F.where("status", "in", CONSOME)));
+  return ordenar(snap.docs.map(daBase));
 }
 
 // ---------- Levar a aula para o calendário do celular / Google ----------

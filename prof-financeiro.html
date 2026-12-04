@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Financeiro · ISpeak</title>
+  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <meta name="theme-color" content="#f5f1eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ISpeak">
+  <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="is-loading">
+<div class="loader" role="status" aria-live="polite">
+  <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+  <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  <p class="loader-msg">Don't freak out! It's just loading...</p>
+</div>
+<main class="shell">
+  <header class="topbar">
+    <a class="logo" href="professora.html" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
+    <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
+  </header>
+
+  <div class="page-head with-action">
+    <div>
+      <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
+      <h1 class="page-title">Financeiro</h1>
+      <p class="hello-sub">Pacotes de aulas e pagamentos.</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn btn-primary btn-new" type="button" id="btn-new"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Novo pacote</button>
+    </div>
+  </div>
+
+  <div class="stats fin-stats" id="stats"></div>
+
+  <div class="fin-toolbar">
+    <div class="chips" id="filtros" role="group" aria-label="Filtrar alunos">
+      <button class="chip" type="button" data-f="" aria-pressed="true">Todos</button>
+      <button class="chip" type="button" data-f="pendente" aria-pressed="false">Pagamento pendente</button>
+      <button class="chip" type="button" data-f="renovar" aria-pressed="false">Para renovar</button>
+    </div>
+  </div>
+
+  <div class="fin-list" id="list" aria-live="polite"></div>
+  <footer class="foot">
+    <p class="tagline">A new language opens new doors.</p>
+    <span class="eyebrow">ISpeak by Isabella</span>
+  </footer>
+</main>
+
+<!-- Novo / editar pacote -->
+<dialog class="sheet" id="dlg" aria-labelledby="d-title">
+  <form class="sheet-form" id="f-pac" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow" id="d-eyebrow">Financeiro</span><h2 id="d-title">Novo pacote</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <div class="field">
+        <label for="d-aluno">Aluno</label>
+        <select class="input" id="d-aluno" required></select>
+      </div>
+      <div class="field">
+        <label for="d-aulas">Número de aulas</label>
+        <div class="chips" id="d-sug" role="group" aria-label="Pacotes comuns"></div>
+        <input class="input" id="d-aulas" type="number" min="1" max="200" step="1" inputmode="numeric" required>
+        <small class="hint">4 = uma por semana · 8 = duas por semana.</small>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="d-valor">Valor do pacote (R$)</label>
+          <input class="input" id="d-valor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" required>
+        </div>
+        <div class="field">
+          <label for="d-inicio">Início</label>
+          <input class="input" id="d-inicio" type="date" required>
+        </div>
+      </div>
+      <label class="check-line"><input type="checkbox" id="d-pago"> <span><b>Já está pago</b><small>Deixe desmarcado para começar o pacote com pagamento pendente. O aluno verá o aviso no topo do site.</small></span></label>
+      <div class="field">
+        <label for="d-obs">Observação <span class="opt-label">(opcional)</span></label>
+        <input class="input" id="d-obs" type="text" maxlength="500" placeholder="Ex.: Pix, pago em 2x…">
+      </div>
+      <div class="alert" id="d-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="d-save">Criar pacote</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="assets/js/pages/prof-financeiro.js"></script>
+</body>
+</html>

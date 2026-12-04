@@ -1,0 +1,147 @@
+// ============================================================
+// FINANCEIRO — pacotes de aulas de cada aluno.
+// Coleção pacotes/<id>: { aluno, aulas, valor, inicio "AAAA-MM-DD", pago, pago_em, obs }
+//
+// O consumo NÃO é gravado: é calculado a partir da Agenda. Cada aula marcada
+// como "dada" ou "falta" gasta 1 aula, na ordem das datas, do pacote mais antigo
+// que ainda tem saldo. Assim, desfazer uma aula dada devolve a aula ao pacote.
+// Aulas além de todos os pacotes ficam como "sem pacote" (o aluno está devendo).
+// ============================================================
+import { DEMO, store } from "./core.js";
+import { fb, iso } from "./firebase.js";
+import { minhaAgenda, aulasConsumidas, CONSOME, hojeTexto } from "./agenda-api.js";
+
+export const PACOTES_SUGERIDOS = [4, 8, 12];
+export const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// ---------- Modo demonstração ----------
+const KEY = "demo_pacotes_v1";
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+const demoSeed = () => [{ id: "p1", aluno: "demo-aluno", aulas: 8, valor: 480, inicio: hojeTexto().slice(0, 8) + "01", pago: true, pago_em: null, obs: "", criado_em: "2026-12-01T12:00:00Z" }];
+const demoList = () => { try { return JSON.parse(store.get(KEY)) || demoSeed(); } catch { return demoSeed(); } };
+const demoSave = (l) => store.set(KEY, JSON.stringify(l));
+
+const daBase = (d) => {
+  const a = d.data();
+  return { id: d.id, aluno: a.aluno, aulas: a.aulas, valor: a.valor || 0, inicio: a.inicio, pago: !!a.pago, pago_em: iso(a.pago_em), obs: a.obs || "", criado_em: iso(a.criado_em) || "" };
+};
+const ordemPacote = (a, b) => a.inicio.localeCompare(b.inicio) || String(a.criado_em).localeCompare(String(b.criado_em));
+const ordemAula = (a, b) => a.data.localeCompare(b.data) || a.hora.localeCompare(b.hora);
+
+// ---------- Leitura ----------
+export async function listarPacotes() {
+  if (DEMO) return demoList().sort(ordemPacote);
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.collection(fs, "pacotes"));
+  return snap.docs.map(daBase).sort(ordemPacote);
+}
+
+export async function pacotesDoAluno(uid) {
+  if (DEMO) return demoList().filter((p) => p.aluno === uid).sort(ordemPacote);
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.query(F.collection(fs, "pacotes"), F.where("aluno", "==", uid)));
+  return snap.docs.map(daBase).sort(ordemPacote);
+}
+
+// ---------- Escrita (professora) ----------
+export async function salvarPacote({ id, aluno, aulas, valor, inicio, pago, obs }) {
+  const dados = { aluno, aulas: Math.round(Number(aulas)), valor: Math.round(Number(valor) * 100) / 100, inicio, pago: !!pago, obs: (obs || "").trim() };
+  if (DEMO) {
+    const l = demoList();
+    const i = l.findIndex((x) => x.id === id);
+    if (i >= 0) l[i] = { ...l[i], ...dados, pago_em: dados.pago ? l[i].pago_em || new Date().toISOString() : null };
+    else l.push({ id: uuid(), ...dados, pago_em: dados.pago ? new Date().toISOString() : null, criado_em: new Date().toISOString() });
+    return demoSave(l);
+  }
+  const { fs, F } = await fb();
+  if (id) {
+    const antes = (await F.getDoc(F.doc(fs, "pacotes", id))).data();
+    await F.updateDoc(F.doc(fs, "pacotes", id), {
+      ...dados,
+      pago_em: dados.pago ? antes?.pago_em || F.serverTimestamp() : null,
+      atualizado_em: F.serverTimestamp(),
+    });
+  } else {
+    await F.addDoc(F.collection(fs, "pacotes"), {
+      ...dados, pago_em: dados.pago ? F.serverTimestamp() : null, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp(),
+    });
+  }
+}
+
+export async function marcarPago(id, pago = true) {
+  if (DEMO) {
+    const l = demoList();
+    const p = l.find((x) => x.id === id);
+    if (p) Object.assign(p, { pago, pago_em: pago ? new Date().toISOString() : null });
+    return demoSave(l);
+  }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "pacotes", id), { pago, pago_em: pago ? F.serverTimestamp() : null, atualizado_em: F.serverTimestamp() });
+}
+
+export async function excluirPacote(id) {
+  if (DEMO) return demoSave(demoList().filter((x) => x.id !== id));
+  const { fs, F } = await fb();
+  await F.deleteDoc(F.doc(fs, "pacotes", id));
+}
+
+// ---------- Cálculo ----------
+/**
+ * Distribui as aulas consumidas de UM aluno pelos pacotes dele.
+ * Devolve { pacotes:[{...p, usadas, restantes, consumidas:[]}], atual, semPacote:[], pendente, situacao }
+ * situacao: "sem" (nunca teve pacote) | "ativo" | "acabou" (usou tudo) | "devendo" (aulas além do pacote)
+ */
+export function distribuir(pacotes, aulas) {
+  const ps = [...pacotes].sort(ordemPacote).map((p) => ({ ...p, usadas: 0, restantes: p.aulas, consumidas: [] }));
+  const semPacote = [];
+  let i = 0;
+  for (const a of [...aulas].filter((x) => CONSOME.includes(x.status)).sort(ordemAula)) {
+    while (i < ps.length && ps[i].usadas >= ps[i].aulas) i++;
+    if (i < ps.length) { ps[i].consumidas.push(a); ps[i].usadas++; ps[i].restantes--; }
+    else semPacote.push(a);
+  }
+  const atual = ps.find((p) => p.restantes > 0) || ps[ps.length - 1] || null;
+  const naoPagos = ps.filter((p) => !p.pago);
+  const situacao = semPacote.length ? "devendo" : !ps.length ? "sem" : atual.restantes > 0 ? "ativo" : "acabou";
+  return {
+    pacotes: ps,
+    atual,
+    semPacote,
+    naoPagos,
+    aReceber: naoPagos.reduce((s, p) => s + p.valor, 0),
+    pendente: naoPagos.length > 0 || semPacote.length > 0,
+    situacao,
+  };
+}
+
+/** Professora: resumo de todos os alunos, { uid: resumo } */
+export async function resumoGeral() {
+  const [pacotes, aulas] = await Promise.all([listarPacotes(), aulasConsumidas()]);
+  const uids = new Set([...pacotes.map((p) => p.aluno), ...aulas.flatMap((a) => a.alunos)]);
+  const out = {};
+  for (const uid of uids) out[uid] = distribuir(pacotes.filter((p) => p.aluno === uid), aulas.filter((a) => a.alunos.includes(uid)));
+  return { porAluno: out, pacotes };
+}
+
+/** Aluno: o próprio resumo. */
+export async function meuResumo(uid) {
+  const [pacotes, aulas] = await Promise.all([pacotesDoAluno(uid), minhaAgenda(uid, { todas: true })]);
+  return distribuir(pacotes, aulas);
+}
+
+// ---------- Aviso de pendência (topo de todas as páginas do aluno) ----------
+export async function avisoPendencia(p) {
+  try {
+    const r = await meuResumo(p.id);
+    document.querySelector(".pay-banner")?.remove();
+    if (!r.pendente) return r;
+    const el = document.createElement("div");
+    el.className = "pay-banner";
+    el.setAttribute("role", "alert");
+    el.innerHTML = `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">Ver detalhes</a>`;
+    document.body.prepend(el);
+    return r;
+  } catch {
+    return null;
+  }
+}

@@ -144,16 +144,23 @@ function abrirItem(id) {
   $("i-body").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
   const acts = {
     agendada: `
+      <button class="btn btn-primary" type="button" data-do="dada">${icon("check")}Aula dada</button>
+      <a class="btn btn-soft" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Dada + tema</a>
+      <button class="act" type="button" data-do="falta" title="Faltou ou avisou em cima da hora: consome aula do pacote">Faltou / avisou tarde</button>
+      <button class="act" type="button" data-do="cancelar" title="Avisou com antecedência: não consome aula do pacote">Cancelar (avisou antes)</button>
+      <button class="act" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
-      <button class="act" type="button" data-do="cancelar">${icon("x")}Cancelar aula</button>
-      <button class="act primary" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
-      <button class="btn btn-soft" type="button" data-do="dada">${icon("check")}Marcar como dada</button>
-      <a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Dada + registrar conteúdo</a>`,
+      <p class="hint item-rule">Faltou ou avisou em cima da hora: conta como aula dada. Avisou antes: cancele e reagende.</p>`,
     cancelada: `
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
       <button class="btn btn-primary" type="button" data-do="reativar">Reativar aula</button>`,
     realizada: `
       <button class="act" type="button" data-do="reativar">Desfazer “dada”</button>
+      ${a.conteudo_id
+        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Conteúdos</a>`
+        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar conteúdo</a>`}`,
+    falta: `
+      <button class="act" type="button" data-do="reativar">Desfazer “falta”</button>
       ${a.conteudo_id
         ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Conteúdos</a>`
         : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar conteúdo</a>`}`,
@@ -172,8 +179,11 @@ $("i-actions").addEventListener("click", async (e) => {
   try {
     if (acao === "dada") {
       await definirStatus(a.id, "realizada"); toast("Aula marcada como dada.");
+    } else if (acao === "falta") {
+      if (!confirm("Marcar como falta? Pelo contrato, a aula conta como dada e é descontada do pacote.")) return;
+      await definirStatus(a.id, "falta"); toast("Falta registrada: aula descontada do pacote.");
     } else if (acao === "cancelar") {
-      if (!confirm(`Cancelar a aula de ${longa(a.data)} às ${a.hora}? Os alunos verão como cancelada.`)) return;
+      if (!confirm(`Cancelar a aula de ${longa(a.data)} às ${a.hora}? Ela NÃO será descontada do pacote, e os alunos verão como cancelada.`)) return;
       await definirStatus(a.id, "cancelada"); toast("Aula cancelada.");
     } else if (acao === "reativar") {
       await definirStatus(a.id, "agendada"); toast("Aula reativada.");

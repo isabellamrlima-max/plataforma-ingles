@@ -1,6 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { minhasAulas } from "../lib/aulas-api.js";
-import { esc } from "../lib/questoes.js";
+import { esc, icon } from "../lib/questoes.js";
+import { minhaAgenda, CONSOME } from "../lib/agenda-api.js";
 
 setTitle("Conteúdos");
 registerSW();
@@ -15,14 +16,24 @@ const dataLonga = (s) => {
 
 if (p) {
   $("logout").addEventListener("click", logout);
-  let aulas = [];
-  try { aulas = await minhasAulas(p.id); } catch (err) { toast(friendlyError(err)); }
-  $("list").innerHTML = aulas.length ? aulas.map((a) => `
+  let aulas = [], agenda = [];
+  try { [aulas, agenda] = await Promise.all([minhasAulas(p.id), minhaAgenda(p.id, { todas: true })]); } catch (err) { toast(friendlyError(err)); }
+  const dadas = agenda.filter((g) => CONSOME.includes(g.status));
+  const statusDe = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
+  const semTema = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));
+  const selo = (st) => (st === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
+  const itens = [...aulas.map((a) => ({ ...a, tipo: "aula" })), ...semTema.map((g) => ({ ...g, tipo: "pend" }))]
+    .sort((a, b) => b.data.localeCompare(a.data));
+  $("list").innerHTML = itens.length ? itens.map((a) => a.tipo === "pend" ? `
+    <article class="lesson-card is-pending">
+      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
+      <h3 class="hw-title muted">${a.status === "falta" ? "Aula não assistida" : "Tema em breve"}</h3>
+    </article>` : `
     <article class="lesson-card">
-      <span class="eyebrow">${dataLonga(a.data)}</span>
+      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDe[a.id])}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
     </article>`).join("")
     : `<div class="empty"><strong>Nenhuma aula registrada ainda</strong>Os temas das suas aulas aparecem aqui.</div>`;
-  $("count").textContent = aulas.length ? `${aulas.length} aula(s)` : "";
+  $("count").textContent = itens.length ? `${itens.length} aula(s)` : "";
 }

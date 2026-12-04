@@ -1,5 +1,7 @@
 import { requireRole, logout, firstName, renderAvatar, bindSoon, registerSW, setTitle } from "../lib/core.js";
 
+import { meuResumo } from "../lib/financeiro-api.js";
+import { cartaoAtual } from "../lib/financeiro-ui.js";
 import { minhaAgenda, hojeTexto, somarDias, deTexto, horaFim, ehLink } from "../lib/agenda-api.js";
 
 setTitle("Área do aluno");
@@ -12,13 +14,18 @@ if (p) {
 
   document.getElementById("logout").addEventListener("click", logout);
 
+  // Meu pacote (financeiro)
+  meuResumo(p.id)
+    .then((r) => { document.getElementById("pack").innerHTML = cartaoAtual(r, { aluno: true }); })
+    .catch(() => { document.getElementById("pack").innerHTML = cartaoAtual(null, { aluno: true }); });
+
   // Próximas aulas: a primeira em destaque, as outras em lista
   const box = document.getElementById("next-lesson");
   const vazio = `<div class="empty"><strong>Nenhuma aula agendada</strong>Quando a professora marcar sua próxima aula, ela aparece aqui.</div>`;
   try {
     const agora = new Date();
     const hhmm = `${String(agora.getHours()).padStart(2, "0")}:${String(agora.getMinutes()).padStart(2, "0")}`;
-    const futuras = (await minhaAgenda(p.id)).filter((a) => a.status !== "realizada" && (a.data > hojeTexto() || horaFim(a.hora, a.duracao) > hhmm));
+    const futuras = (await minhaAgenda(p.id)).filter((a) => !["realizada", "falta"].includes(a.status) && (a.data > hojeTexto() || horaFim(a.hora, a.duracao) > hhmm));
     const prox = futuras.find((a) => a.status === "agendada");
     const resto = futuras.filter((a) => a !== prox);
     const dia = (s, longo) => s === hojeTexto() ? "Hoje" : s === somarDias(hojeTexto(), 1) ? "Amanhã"

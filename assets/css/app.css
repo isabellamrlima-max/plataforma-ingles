@@ -754,6 +754,93 @@ a.btn { text-decoration: none; }
 .slot-ok svg { width: 15px; height: 15px; flex: none; }
 @media (min-width: 1000px) { .slot-ok { margin: 0 8px 8px; height: 30px; font-size: .8rem; } }
 
+/* ============================================================
+   14. FINANCEIRO (pacotes de aulas)
+   ============================================================ */
+.pay-banner { position: sticky; top: 0; z-index: 50; background: var(--err); color: #fff; text-align: center; padding: 11px 18px; font-size: .92rem; line-height: 1.4; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+.pay-banner a { color: #fff; font-weight: 500; text-underline-offset: 3px; }
+.side-col { display: grid; gap: 28px; align-content: start; }
+.side-col .side + .side { border-top: 0; padding-top: 0; }
+
+.pk-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; display: grid; gap: 10px; }
+.pk-card.is-pending { border-color: var(--err); }
+.pk-card.is-empty strong { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; }
+.pk-card.is-empty .hint { margin: 0; }
+.pk-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pk-count { display: flex; align-items: baseline; gap: 8px; }
+.pk-count b { font-family: var(--serif); font-size: 2.3rem; font-weight: 500; line-height: 1; }
+.pk-count span { color: var(--ink-2); font-size: .92rem; }
+.pk-cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
+.pk-cells i { height: 10px; border-radius: 3px; background: var(--taupe-soft); }
+.pk-cells i.used { background: var(--ink); }
+.pk-cells i.miss { background: var(--err); }
+.pk-bar { height: 10px; border-radius: 99px; background: var(--taupe-soft); overflow: hidden; }
+.pk-bar i { display: block; height: 100%; background: var(--ink); }
+.pk-meta { margin: 0; color: var(--ink-2); font-size: .86rem; }
+.pk-warn { margin: 0; background: var(--err-bg); color: var(--err); border-radius: 10px; padding: 8px 12px; font-size: .88rem; font-weight: 500; }
+.pk-warn.soft { background: var(--blush-soft); color: var(--ink); }
+.pk-row { border-top: 1px solid var(--line); padding: 14px 0; display: grid; gap: 8px; }
+.pk-row:first-child { border-top: 0; padding-top: 4px; }
+.pk-row.is-over strong { color: var(--err); }
+.pk-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pk-dates { display: flex; flex-wrap: wrap; gap: 5px; }
+.pk-dates span { font-size: .76rem; background: var(--blush-soft); border-radius: 6px; padding: 3px 7px; color: var(--ink-2); }
+.pk-dates span.miss { background: var(--err-bg); color: var(--err); }
+
+.fin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 18px; }
+@media (min-width: 860px) { .fin-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stat.bad b { color: var(--err); }
+.stat.warn { background: var(--blush); }
+.fin-toolbar { margin-bottom: 14px; overflow-x: auto; }
+.fin-toolbar .chips { flex-wrap: nowrap; }
+.chip { white-space: nowrap; }
+.fin-list { display: grid; gap: 14px; }
+@media (min-width: 1000px) { #list.fin-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.fin-list.narrow { max-width: 760px; }
+.fin-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; display: grid; gap: 12px; }
+.fin-card.is-pending { border-color: var(--err); }
+.fin-card .pk-card { box-shadow: none; background: var(--ivory); border-color: var(--line); }
+.fin-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fin-who { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; min-width: 0; }
+.fin-who .avatar.sm { width: 44px; height: 44px; font-size: .95rem; }
+.fin-who strong { display: block; font-weight: 500; }
+.fin-who small { color: var(--ink-3); font-size: .82rem; }
+.fin-hist { border-top: 1px dashed var(--line); padding-top: 6px; }
+#hist.fin-list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 18px; gap: 0; }
+.fin-rule { margin: 10px 2px 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check-line { display: flex; gap: 12px; align-items: flex-start; background: var(--blush-soft); border-radius: var(--radius-sm); padding: 12px 14px; cursor: pointer; }
+.check-line input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.check-line b { display: block; font-weight: 500; }
+.check-line small { display: block; color: var(--ink-2); font-size: .82rem; margin-top: 2px; }
+#d-sug { margin-bottom: 8px; }
+
+/* Aulas dadas / faltas em Conteúdos e Agenda */
+.done-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); white-space: nowrap; flex: none; }
+.done-pill svg { width: 12px; height: 12px; }
+.done-pill.miss { background: var(--err-bg); color: var(--err); }
+.lesson-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lesson-card.is-pending { border-style: dashed; }
+.hw-title.muted { color: var(--ink-3); font-style: italic; }
+.slot.st-falta { border-left-color: var(--err); background: var(--err-bg); }
+.slot.st-falta .slot-tag { background: var(--err); }
+.item-status.st-falta { background: var(--err-bg); color: var(--err); }
+.hist-title { margin: 34px 0 14px; }
+.hist-list { background: var(--card); border: 1px solid var(--line); }
+.hist-list .row-card { gap: 14px; }
+.hist-list .row-card + .row-card { border-top-color: var(--line); }
+.hist-list .row-card strong { font-size: 1.3rem; min-width: 70px; padding-right: 14px; border-right-color: var(--line); }
+.hist-list .row-card span:not(.done-pill) { flex: 1; min-width: 0; font-size: .88rem; color: var(--ink-2); }
+.hist-list .row-card .done-pill { flex: none; width: auto; }
+.hist-list .row-card b { display: block; font-weight: 500; color: var(--ink); }
+
+#i-actions.item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#i-actions > .btn, #i-actions > .act { width: 100%; margin: 0; min-height: 46px; height: auto; padding: 8px 10px; justify-content: center; text-align: center; font-size: .88rem; letter-spacing: .01em; line-height: 1.2; }
+#i-actions > .act { border: 1px solid var(--line); background: var(--card); border-radius: 999px; }
+#i-actions > .act.danger { margin-right: 0; }
+#i-actions > .btn svg, #i-actions > .act svg { width: 15px; height: 15px; flex: none; }
+#i-actions .item-rule { grid-column: 1 / -1; margin: 2px 4px 0; font-size: .8rem; text-align: center; }
+
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {
   position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60;

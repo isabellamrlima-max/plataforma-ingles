@@ -1,0 +1,180 @@
+import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar } from "../lib/core.js";
+import { listarAlunosBasico } from "../lib/alunos-api.js";
+import { resumoGeral, salvarPacote, marcarPago, excluirPacote, PACOTES_SUGERIDOS, brl } from "../lib/financeiro-api.js";
+import { cartaoAtual, historico } from "../lib/financeiro-ui.js";
+import { hojeTexto } from "../lib/agenda-api.js";
+import { esc, icon } from "../lib/questoes.js";
+
+setTitle("Financeiro");
+registerSW();
+
+const $ = (id) => document.getElementById(id);
+const p = await requireRole("professora");
+
+let alunos = [];
+let porAluno = {};
+let pacotes = [];
+let filtro = "";
+let editando = null;
+const abertos = new Set();
+
+const vazio = { pacotes: [], atual: null, semPacote: [], naoPagos: [], aReceber: 0, pendente: false, situacao: "sem" };
+const resumoDe = (uid) => porAluno[uid] || vazio;
+const precisaRenovar = (r) => r.situacao === "acabou" || r.situacao === "devendo" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas);
+const peso = (r) => (r.pendente ? 0 : precisaRenovar(r) ? 1 : r.situacao === "sem" ? 3 : 2);
+
+async function carregar() {
+  try {
+    const r = await resumoGeral();
+    porAluno = r.porAluno;
+    pacotes = r.pacotes;
+  } catch (err) { toast(friendlyError(err)); }
+  render();
+}
+
+function render() {
+  const mes = hojeTexto().slice(0, 7);
+  const lista = alunos.map((a) => ({ a, r: resumoDe(a.id) }));
+  const aReceber = lista.reduce((s, x) => s + x.r.aReceber, 0);
+  const recebidoMes = pacotes.filter((x) => x.pago && (x.pago_em || "").slice(0, 7) === mes).reduce((s, x) => s + x.valor, 0);
+  const ativos = lista.filter((x) => x.r.situacao === "ativo").length;
+  const renovar = lista.filter((x) => precisaRenovar(x.r)).length;
+  const nomeMes = new Date().toLocaleDateString("pt-BR", { month: "long" });
+  $("stats").innerHTML = [
+    ["A receber", brl(aReceber), aReceber ? "bad" : ""],
+    [`Recebido em ${nomeMes}`, brl(recebidoMes), ""],
+    ["Pacotes ativos", ativos, ""],
+    ["Para renovar", renovar, renovar ? "warn" : ""],
+  ].map(([l, v, c]) => `<div class="stat ${c}"><span class="eyebrow">${l}</span><b>${v}</b></div>`).join("");
+
+  const visiveis = lista
+    .filter(({ r }) => !filtro || (filtro === "pendente" ? r.pendente : precisaRenovar(r)))
+    .sort((x, y) => peso(x.r) - peso(y.r) || x.a.nome.localeCompare(y.a.nome, "pt-BR"));
+
+  $("list").innerHTML = visiveis.length ? visiveis.map(({ a, r }) => {
+    const pendente = r.naoPagos[0];
+    return `<article class="fin-card ${r.pendente ? "is-pending" : ""}" data-aluno="${esc(a.id)}">
+      <header class="fin-head">
+        <a class="fin-who" href="prof-aluno.html?id=${encodeURIComponent(a.id)}">
+          <span class="avatar sm" data-av="${esc(a.id)}"></span>
+          <span><strong>${esc(a.nome)}</strong><small>${a.nivel ? esc(a.nivel) : "Sem nível"}</small></span>
+        </a>
+      </header>
+      ${cartaoAtual(r)}
+      <div class="hw-actions">
+        ${pendente ? `<button class="act" type="button" data-pago="${pendente.id}" data-v="1">${icon("check")}Recebi ${brl(pendente.valor)}</button>` : ""}
+        <button class="act primary" type="button" data-novo="${esc(a.id)}">${icon("plus")}Novo pacote</button>
+        ${r.pacotes.length || r.semPacote.length ? `<button class="act" type="button" data-hist="${esc(a.id)}" aria-expanded="${abertos.has(a.id)}">Histórico</button>` : ""}
+      </div>
+      <div class="fin-hist" ${abertos.has(a.id) ? "" : "hidden"}>${historico(r, { acoes: true })}</div>
+    </article>`;
+  }).join("")
+    : `<div class="empty"><strong>${alunos.length ? "Nenhum aluno nesse filtro" : "Ainda não há alunos"}</strong>${alunos.length ? "Escolha “Todos” para ver a lista completa." : "Os alunos aparecem aqui depois do primeiro acesso."}</div>`;
+  $("list").querySelectorAll("[data-av]").forEach((el) => { const s = alunos.find((a) => a.id === el.dataset.av); if (s) renderAvatar(el, s); });
+}
+
+// ---------- Novo / editar pacote ----------
+const dlg = $("dlg");
+function ultimoValor(uid) {
+  const ps = pacotes.filter((x) => x.aluno === uid);
+  return ps.length ? ps[ps.length - 1].valor : "";
+}
+function marcarSugestao() {
+  $("d-sug").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.n === $("d-aulas").value)));
+}
+function abrir({ uid = "", pacote = null } = {}) {
+  editando = pacote?.id || null;
+  $("d-title").textContent = pacote ? "Editar pacote" : "Novo pacote";
+  $("d-save").textContent = pacote ? "Salvar" : "Criar pacote";
+  $("d-aluno").innerHTML = `<option value="">Escolha o aluno</option>` + alunos.map((a) => `<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join("");
+  $("d-aluno").value = pacote?.aluno || uid;
+  $("d-aluno").disabled = !!pacote;
+  const ultimoAulas = pacotes.filter((x) => x.aluno === (pacote?.aluno || uid)).slice(-1)[0]?.aulas;
+  $("d-aulas").value = String(pacote?.aulas || ultimoAulas || 4);
+  $("d-valor").value = pacote ? pacote.valor : ultimoValor(uid);
+  $("d-inicio").value = pacote?.inicio || hojeTexto();
+  $("d-pago").checked = pacote ? pacote.pago : false;
+  $("d-obs").value = pacote?.obs || "";
+  $("d-alert").className = "alert";
+  marcarSugestao();
+  dlg.showModal();
+}
+$("d-sug").innerHTML = PACOTES_SUGERIDOS.map((n) => `<button class="chip" type="button" data-n="${n}">${n} aulas</button>`).join("");
+$("d-sug").addEventListener("click", (e) => {
+  const c = e.target.closest(".chip");
+  if (!c) return;
+  $("d-aulas").value = c.dataset.n;
+  marcarSugestao();
+});
+$("d-aulas").addEventListener("input", marcarSugestao);
+$("d-aluno").addEventListener("change", () => {
+  if (!editando && !$("d-valor").value) $("d-valor").value = ultimoValor($("d-aluno").value);
+});
+
+$("f-pac").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const say = (m) => { $("d-alert").className = "alert err show"; $("d-alert").textContent = m; };
+  const dados = {
+    id: editando,
+    aluno: $("d-aluno").value,
+    aulas: Number($("d-aulas").value),
+    valor: Number(String($("d-valor").value).replace(",", ".")),
+    inicio: $("d-inicio").value,
+    pago: $("d-pago").checked,
+    obs: $("d-obs").value,
+  };
+  if (!dados.aluno) return say("Escolha o aluno.");
+  if (!Number.isInteger(dados.aulas) || dados.aulas < 1) return say("Informe o número de aulas.");
+  if (!(dados.valor >= 0) || $("d-valor").value === "") return say("Informe o valor do pacote.");
+  if (!dados.inicio) return say("Informe a data de início.");
+  $("d-save").disabled = true;
+  try {
+    await salvarPacote(dados);
+    dlg.close();
+    toast(editando ? "Pacote atualizado." : dados.pago ? "Pacote criado." : "Pacote criado com pagamento pendente. O aluno verá o aviso.");
+    await carregar();
+  } catch (err) { say(friendlyError(err)); }
+  $("d-save").disabled = false;
+});
+
+// ---------- Início ----------
+if (p) {
+  $("logout").addEventListener("click", logout);
+  try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
+  await carregar();
+
+  $("btn-new").addEventListener("click", () => abrir());
+  $("filtros").addEventListener("click", (e) => {
+    const c = e.target.closest(".chip");
+    if (!c) return;
+    filtro = c.dataset.f;
+    $("filtros").querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+    render();
+  });
+  $("list").addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.novo !== undefined) return abrir({ uid: b.dataset.novo });
+    if (b.dataset.hist) {
+      abertos.has(b.dataset.hist) ? abertos.delete(b.dataset.hist) : abertos.add(b.dataset.hist);
+      return render();
+    }
+    if (b.dataset.edit) return abrir({ pacote: pacotes.find((x) => x.id === b.dataset.edit) });
+    try {
+      if (b.dataset.pago) {
+        const pago = b.dataset.v === "1";
+        await marcarPago(b.dataset.pago, pago);
+        toast(pago ? "Pagamento registrado." : "Pacote marcado como pendente.");
+      } else if (b.dataset.del) {
+        if (!confirm("Excluir este pacote? As aulas dadas dele passam para o próximo pacote (ou ficam como “sem pacote”).")) return;
+        await excluirPacote(b.dataset.del);
+        toast("Pacote excluído.");
+      } else return;
+      await carregar();
+    } catch (err) { toast(friendlyError(err)); }
+  });
+  document.querySelectorAll("dialog").forEach((d) => {
+    d.querySelectorAll("[data-close]").forEach((x) => x.addEventListener("click", () => d.close()));
+    d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); });
+  });
+}

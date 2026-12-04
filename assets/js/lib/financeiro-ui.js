@@ -1,0 +1,73 @@
+// ============================================================
+// Peças visuais do financeiro (usadas pela professora e pelo aluno).
+// ============================================================
+import { brl } from "./financeiro-api.js";
+import { deTexto } from "./agenda-api.js";
+import { esc } from "./questoes.js";
+
+export const dataBr = (s) => (s ? deTexto(s.slice(0, 10)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+export const diaMes = (s) => deTexto(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+/** Barra com uma casinha por aula (até 24) ou contínua. */
+export function barra(p) {
+  if (p.aulas <= 24) {
+    return `<div class="pk-cells" style="--n:${p.aulas}" aria-hidden="true">${Array.from({ length: p.aulas }, (_, i) => {
+      const a = p.consumidas[i];
+      return `<i class="${a ? (a.status === "falta" ? "miss" : "used") : ""}"></i>`;
+    }).join("")}</div>`;
+  }
+  return `<div class="pk-bar" aria-hidden="true"><i style="width:${Math.round((p.usadas / p.aulas) * 100)}%"></i></div>`;
+}
+
+export function seloPagamento(p) {
+  return p.pago ? `<span class="tag pub">Pago</span>` : `<span class="tag bad">Pagamento pendente</span>`;
+}
+
+/**
+ * Cartão do pacote atual a partir do resumo de um aluno.
+ * opts.aluno = true muda os textos para o aluno ("fale com a profa").
+ */
+export function cartaoAtual(r, { aluno = false } = {}) {
+  if (!r || r.situacao === "sem") {
+    return `<div class="pk-card is-empty">
+      <strong>Nenhum pacote ativo</strong>
+      <p class="hint">${aluno ? "Fale com a profa Isabella para começar seu pacote de aulas." : "Crie o primeiro pacote deste aluno."}</p>
+    </div>`;
+  }
+  const p = r.atual;
+  const avisos = [];
+  if (r.semPacote.length) avisos.push(`<p class="pk-warn">${r.semPacote.length} aula(s) dada(s) além do pacote${aluno ? ". Fale com a profa Isabella para renovar." : " — crie um novo pacote."}</p>`);
+  else if (r.situacao === "acabou") avisos.push(`<p class="pk-warn soft">Pacote concluído${aluno ? ". Fale com a profa Isabella para renovar." : " — hora de renovar."}</p>`);
+  return `<div class="pk-card ${r.pendente ? "is-pending" : ""}">
+    <div class="pk-top">
+      <div class="pk-count"><b>${p.restantes}</b><span>aula${p.restantes === 1 ? "" : "s"} restante${p.restantes === 1 ? "" : "s"}</span></div>
+      ${seloPagamento(p)}
+    </div>
+    ${barra(p)}
+    <p class="pk-meta">${p.usadas} de ${p.aulas} aulas usadas · desde ${dataBr(p.inicio)} · ${brl(p.valor)}</p>
+    ${avisos.join("")}
+  </div>`;
+}
+
+/** Lista de pacotes (histórico), do mais novo para o mais antigo. */
+export function historico(r, { acoes = false } = {}) {
+  if (!r?.pacotes.length) return `<p class="hint">Nenhum pacote ainda.</p>`;
+  const extra = r.semPacote.length ? `<div class="pk-row is-over">
+      <div class="pk-row-head"><strong>Aulas sem pacote</strong><span class="tag bad">${r.semPacote.length} aula(s)</span></div>
+      <div class="pk-dates">${r.semPacote.map((a) => `<span class="${a.status === "falta" ? "miss" : ""}">${diaMes(a.data)}</span>`).join("")}</div>
+    </div>` : "";
+  return extra + [...r.pacotes].reverse().map((p) => `
+    <div class="pk-row">
+      <div class="pk-row-head">
+        <strong>${p.aulas} aulas · ${brl(p.valor)}</strong>
+        ${seloPagamento(p)}
+      </div>
+      <p class="pk-meta">Início ${dataBr(p.inicio)} · ${p.usadas} de ${p.aulas} usadas${p.restantes ? ` · ${p.restantes} restante(s)` : " · concluído"}${p.pago && p.pago_em ? ` · pago em ${dataBr(p.pago_em)}` : ""}${p.obs ? ` · ${esc(p.obs)}` : ""}</p>
+      ${p.consumidas.length ? `<div class="pk-dates" aria-label="Aulas consumidas">${p.consumidas.map((a) => `<span class="${a.status === "falta" ? "miss" : ""}" title="${a.status === "falta" ? "Falta" : "Aula dada"}">${diaMes(a.data)}</span>`).join("")}</div>` : ""}
+      ${acoes ? `<div class="hw-actions">
+        <button class="act" type="button" data-pago="${p.id}" data-v="${p.pago ? "0" : "1"}">${p.pago ? "Marcar como pendente" : "Marcar como pago"}</button>
+        <button class="act primary" type="button" data-edit="${p.id}">Editar</button>
+        <button class="act danger" type="button" data-del="${p.id}">Excluir</button>
+      </div>` : ""}
+    </div>`).join("");
+}

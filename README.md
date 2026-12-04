@@ -3,6 +3,13 @@
 Plataforma de inglês da professora Isabella: site responsivo (celular e computador), instalável como app (PWA), hospedado no GitHub Pages, com banco de dados e login no **Firebase** (plano gratuito Spark, sem cartão).
 
 
+
+## Financeiro (pacotes de aulas)
+- Cada aluno compra **pacotes** (`pacotes/<id>`: aulas, valor, início, pago).
+- O consumo **não é gravado**: `financeiro-api.js` calcula a partir da Agenda. Cada aula com status **dada** (`realizada`) ou **falta** gasta 1 aula, na ordem das datas, do pacote mais antigo com saldo. Desfazer devolve a aula ao pacote.
+- **Falta / aviso em cima da hora** = conta como dada. **Cancelada** (aviso com antecedência) não consome.
+- Pacote não pago, ou aulas dadas além de todos os pacotes, deixam a **faixa vermelha de pendência** no topo de todas as páginas do aluno (`avisoPendencia`, chamada em `requireRole`).
+
 ## Endereço do site
 **https://ispeakbyisabella.com.br**: domínio no Registro.br apontando para o GitHub Pages.
 - Zona DNS (Registro.br, modo avançado): 4 entradas **A** para `185.199.108.153`, `185.199.109.153`, `185.199.110.153` e `185.199.111.153`, mais um **CNAME** de `www` para `isabellamrlima-max.github.io`.
@@ -20,6 +27,7 @@ plataforma-ingles/
 ├── aluno.html                  Área do aluno (início)
 ├── aluno-homework.html         Escolher homework por nível e conteúdo
 ├── aluno-agenda.html           Minhas aulas: próximas aulas, link, salvar no calendário
+├── aluno-financeiro.html       Meu pacote: aulas restantes, pagamento, histórico
 ├── aluno-conteudos.html        Aulas que o aluno teve (tema, data, observações)
 ├── aluno-homework-fazer.html   Fazer o homework e ver a nota
 │
@@ -27,6 +35,7 @@ plataforma-ingles/
 ├── prof-alunos.html            Meus Alunos (lista, nível, desempenho)
 ├── prof-aluno.html             Um aluno: tentativas, acertos e erros
 ├── prof-agenda.html            Agenda semanal: agendar, remarcar, cancelar, copiar semana
+├── prof-financeiro.html        Pacotes de aulas por aluno, pagamentos, a receber
 ├── prof-conteudos.html         Conteúdos: registrar aulas dadas e filtrar por aluno
 ├── prof-convites.html          Pré-cadastro de alunos
 ├── prof-homework.html          Banco de homework (lista)

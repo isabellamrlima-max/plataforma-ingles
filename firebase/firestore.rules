@@ -192,10 +192,24 @@ service cloud.firestore {
         && texto(request.resource.data.hora, 5)
         && request.resource.data.duracao is int && request.resource.data.duracao > 0 && request.resource.data.duracao <= 600
         && request.resource.data.alunos is list && request.resource.data.alunos.size() <= 200
-        && request.resource.data.status in ['agendada', 'cancelada', 'realizada']
+        && request.resource.data.status in ['agendada', 'cancelada', 'realizada', 'falta']
         && textoOuNulo(request.resource.data.get('local', ''), 500)
         && textoOuNulo(request.resource.data.get('obs', ''), 1000)
         && textoOuNulo(request.resource.data.get('conteudo_id', null), 200);
+      allow delete: if professora();
+    }
+
+    // Pacotes de aulas (financeiro): a professora cria e altera; o aluno só vê os dele
+    match /pacotes/{id} {
+      allow get, list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['aluno', 'aulas', 'valor', 'inicio', 'pago', 'pago_em', 'obs', 'criado_em', 'atualizado_em'])
+        && request.resource.data.aluno is string
+        && request.resource.data.aulas is int && request.resource.data.aulas > 0 && request.resource.data.aulas <= 200
+        && request.resource.data.valor is number && request.resource.data.valor >= 0
+        && texto(request.resource.data.inicio, 10)
+        && request.resource.data.pago is bool
+        && textoOuNulo(request.resource.data.get('obs', ''), 500);
       allow delete: if professora();
     }
 

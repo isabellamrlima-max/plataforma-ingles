@@ -3,7 +3,7 @@ import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarAulas, salvarAula, excluirAula } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
-import { obterItem, definirStatus } from "../lib/agenda-api.js";
+import { obterItem, definirStatus, aulasConsumidas, CONSOME } from "../lib/agenda-api.js";
 
 setTitle("Conteúdos");
 registerSW();
@@ -24,13 +24,16 @@ let alunos = [];
 let aulas = [];
 let seletor = null;
 let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "Marcar como dada"
+let daAgendaStatus = null;
+let pendentes = [];      // aulas dadas na Agenda que ainda não têm tema registrado
+let statusDoConteudo = {}; // id do conteúdo -> "realizada" | "falta"
 let editando = null;
 let filtro = "";
 const porId = () => Object.fromEntries(alunos.map((a) => [a.id, a]));
 
 // ---------- Filtro por aluno na lista ----------
 function renderFiltro() {
-  const usados = new Set(aulas.flatMap((a) => a.alunos));
+  const usados = new Set([...aulas, ...pendentes].flatMap((a) => a.alunos));
   const lista = alunos.filter((a) => usados.has(a.id));
   $("filter").hidden = !lista.length;
   $("filter").innerHTML = `<button type="button" class="sf" data-f="" aria-pressed="${!filtro}"><span class="sf-all">Todos</span></button>` +
@@ -39,28 +42,45 @@ function renderFiltro() {
   lista.forEach((a) => renderAvatar($("filter").querySelector(`[data-av="${CSS.escape(a.id)}"]`), a));
 }
 
+const selo = (st) => (st === "falta" ? `<span class="done-pill miss">Falta · consumida</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
+
 function renderAulas() {
   const mapa = porId();
-  const lista = aulas.filter((a) => !filtro || a.alunos.includes(filtro));
-  $("list").innerHTML = lista.length ? lista.map((a) => {
-    const presentes = a.alunos.map((id) => mapa[id]).filter(Boolean);
-    return `<article class="lesson-card ${editando === a.id ? "is-editing" : ""}">
-      <span class="eyebrow">${dataLonga(a.data)}</span>
-      <h3 class="hw-title">${esc(a.tema)}</h3>
-      ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
-      <div class="lesson-people">
+  const itens = [
+    ...aulas.map((a) => ({ ...a, tipo: "aula" })),
+    ...pendentes.map((g) => ({ ...g, tipo: "pend" })),
+  ].filter((a) => !filtro || a.alunos.includes(filtro))
+    .sort((a, b) => b.data.localeCompare(a.data) || (a.tipo === "pend" ? -1 : 1));
+  const pessoas = (ids) => {
+    const presentes = ids.map((id) => mapa[id]).filter(Boolean);
+    return `<div class="lesson-people">
         <span class="stack">${presentes.slice(0, 6).map((s) => `<span class="avatar xs" data-av="${esc(s.id)}" title="${esc(s.nome)}"></span>`).join("")}</span>
         <span class="hint">${presentes.length ? esc(presentes.map((s) => firstName(s.nome)).join(", ")) : "Sem alunos"}</span>
+      </div>`;
+  };
+  $("list").innerHTML = itens.length ? itens.map((a) => a.tipo === "pend" ? `
+    <article class="lesson-card is-pending">
+      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
+      <h3 class="hw-title muted">Tema ainda não registrado</h3>
+      ${pessoas(a.alunos)}
+      <div class="hw-actions">
+        <a class="act primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("edit")}Registrar tema</a>
       </div>
+    </article>` : `
+    <article class="lesson-card ${editando === a.id ? "is-editing" : ""}">
+      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDoConteudo[a.id])}</div>
+      <h3 class="hw-title">${esc(a.tema)}</h3>
+      ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
+      ${pessoas(a.alunos)}
       <div class="hw-actions">
         <button class="act primary" type="button" data-edit="${a.id}">${icon("edit")}Editar</button>
         <button class="act danger" type="button" data-del="${a.id}">${icon("trash")}Excluir</button>
       </div>
-    </article>`;
-  }).join("")
-    : `<div class="empty"><strong>${aulas.length ? "Nenhuma aula com esse aluno" : "Nenhuma aula registrada"}</strong>${aulas.length ? "Escolha outro aluno ou “Todos”." : "Use o formulário para registrar a primeira."}</div>`;
+    </article>`).join("")
+    : `<div class="empty"><strong>${aulas.length || pendentes.length ? "Nenhuma aula com esse aluno" : "Nenhuma aula registrada"}</strong>${aulas.length || pendentes.length ? "Escolha outro aluno ou “Todos”." : "Use o formulário para registrar a primeira."}</div>`;
   $("list").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
-  $("count").textContent = aulas.length ? `${lista.length} de ${aulas.length}` : "";
+  const total = aulas.length + pendentes.length;
+  $("count").textContent = total ? `${itens.length} de ${total}` : "";
 }
 
 function say(msg, kind = "err") {
@@ -72,6 +92,7 @@ function say(msg, kind = "err") {
 function limparForm() {
   editando = null;
   daAgenda = null;
+  daAgendaStatus = null;
   seletor.set([]);
   $("f-aula").reset();
   $("a-data").value = hoje();
@@ -102,6 +123,11 @@ function editar(id) {
 
 async function carregar() {
   try { aulas = await listarAulas(); } catch (err) { aulas = []; toast(friendlyError(err)); }
+  try {
+    const dadas = await aulasConsumidas();
+    pendentes = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));
+    statusDoConteudo = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
+  } catch { pendentes = []; }
   renderFiltro();
   renderAulas();
 }
@@ -119,6 +145,7 @@ if (p) {
       const g = await obterItem(daAgenda);
       if (g) {
         $("a-data").value = g.data;
+        daAgendaStatus = g.status;
         seletor.set(g.alunos);
         $("form-lead").textContent = `Aula das ${g.hora} na agenda. Escreva o tema para marcá-la como dada.`;
         $("btn-cancel").hidden = false;
@@ -142,7 +169,7 @@ if (p) {
     try {
       const novoId = await salvarAula({ id: editando, tema, data, alunos: seletor.get(), observacoes: $("a-obs").value });
       if (daAgenda && !editando) {
-        await definirStatus(daAgenda, "realizada", novoId);
+        await definirStatus(daAgenda, CONSOME.includes(daAgendaStatus) ? daAgendaStatus : "realizada", novoId);
         history.replaceState(null, "", location.pathname);
       }
       toast(editando ? "Aula atualizada." : daAgenda ? "Aula registrada e marcada como dada na agenda." : "Aula registrada.");
