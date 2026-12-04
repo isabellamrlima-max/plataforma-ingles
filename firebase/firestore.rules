@@ -155,7 +155,8 @@ service cloud.firestore {
 
     // Última nota de cada aluno em cada homework: resultados/<homework>_<aluno>
     match /resultados/{id} {
-      allow get: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+      // (resource == null: o aluno ainda não fez este homework, e a leitura volta vazia)
+      allow get: if professora() || (logado() && (resource == null || resource.data.aluno == request.auth.uid));
       allow list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
 
       // O aluno registra o próprio envio

@@ -87,7 +87,9 @@ if (p) {
     $("btn-send").addEventListener("click", send);
   } catch (err) {
     $("hw-title").textContent = "Homework indisponível";
-    $("hw-inst").textContent = "Ele pode ter sido removido pela professora.";
+    $("hw-inst").textContent = err?.code === "permission-denied"
+      ? "Este homework não está liberado para o seu nível."
+      : "Ele pode ter sido removido pela professora.";
     document.querySelector(".savebar").hidden = true;
   }
 }

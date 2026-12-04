@@ -238,12 +238,13 @@ export async function carregarParaFazer(id) {
   const { auth, fs, F } = await fb();
   const [h, r] = await Promise.all([
     F.getDoc(F.doc(fs, "homeworks", id)),
-    F.getDoc(F.doc(fs, "resultados", resultadoId(id, auth.currentUser.uid))),
+    // a última nota é só informativa: se falhar, o homework abre do mesmo jeito
+    F.getDoc(F.doc(fs, "resultados", resultadoId(id, auth.currentUser.uid))).catch(() => null),
   ]);
   if (!h.exists() || !h.data().publicado) throw new Error("Homework indisponível.");
   const questoes = h.data().questoes || [];
   await carregarImagens(questoes);
-  return { ...meta(id, h.data()), questoes: resolverImagens(questoes), entrega: r.exists() ? entregaResumo(r.data()) : null };
+  return { ...meta(id, h.data()), questoes: resolverImagens(questoes), entrega: r?.exists() ? entregaResumo(r.data()) : null };
 }
 
 /** Aluno: envia respostas. Depois do envio o gabarito é liberado e a nota é calculada. */
