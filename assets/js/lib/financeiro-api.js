@@ -23,7 +23,7 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 
 const daBase = (d) => {
   const a = d.data();
-  return { id: d.id, aluno: a.aluno, aulas: a.aulas, valor: a.valor || 0, inicio: a.inicio, pago: !!a.pago, pago_em: iso(a.pago_em), obs: a.obs || "", criado_em: iso(a.criado_em) || "" };
+  return { id: d.id, aluno: a.aluno, aulas: a.aulas, valor: a.valor || 0, inicio: a.inicio, pago: !!a.pago, pago_em: iso(a.pago_em), aviso_pagamento: iso(a.aviso_pagamento), obs: a.obs || "", criado_em: iso(a.criado_em) || "" };
 };
 const ordemPacote = (a, b) => a.inicio.localeCompare(b.inicio) || String(a.criado_em).localeCompare(String(b.criado_em));
 const ordemAula = (a, b) => a.data.localeCompare(b.data) || a.hora.localeCompare(b.hora);
@@ -72,11 +72,25 @@ export async function marcarPago(id, pago = true) {
   if (DEMO) {
     const l = demoList();
     const p = l.find((x) => x.id === id);
-    if (p) Object.assign(p, { pago, pago_em: pago ? new Date().toISOString() : null });
+    if (p) Object.assign(p, { pago, pago_em: pago ? new Date().toISOString() : null }, pago ? {} : { aviso_pagamento: null });
     return demoSave(l);
   }
   const { fs, F } = await fb();
-  await F.updateDoc(F.doc(fs, "pacotes", id), { pago, pago_em: pago ? F.serverTimestamp() : null, atualizado_em: F.serverTimestamp() });
+  const ch = { pago, pago_em: pago ? F.serverTimestamp() : null, atualizado_em: F.serverTimestamp() };
+  if (!pago) ch.aviso_pagamento = null;
+  await F.updateDoc(F.doc(fs, "pacotes", id), ch);
+}
+
+/** Aluno: avisa que pagou (Pix). A professora confere e confirma. */
+export async function informarPagamento(id) {
+  if (DEMO) {
+    const l = demoList();
+    const p = l.find((x) => x.id === id);
+    if (p) p.aviso_pagamento = new Date().toISOString();
+    return demoSave(l);
+  }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "pacotes", id), { aviso_pagamento: F.serverTimestamp() });
 }
 
 export async function excluirPacote(id) {
@@ -109,6 +123,8 @@ export function distribuir(pacotes, aulas) {
     semPacote,
     naoPagos,
     aReceber: naoPagos.reduce((s, p) => s + p.valor, 0),
+    // aluno avisou que pagou e espera a confirmação da professora
+    emAnalise: naoPagos.filter((p) => p.aviso_pagamento),
     pendente: naoPagos.length > 0 || semPacote.length > 0,
     situacao,
   };
@@ -136,9 +152,12 @@ export async function avisoPendencia(p) {
     document.querySelector(".pay-banner")?.remove();
     if (!r.pendente) return r;
     const el = document.createElement("div");
-    el.className = "pay-banner";
+    const soAnalise = !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento);
+    el.className = "pay-banner" + (soAnalise ? " is-waiting" : "");
     el.setAttribute("role", "alert");
-    el.innerHTML = `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">Ver detalhes</a>`;
+    el.innerHTML = soAnalise
+      ? `<strong>Pagamento informado.</strong> <span>Aguardando a confirmação da profa Isabella.</span>`
+      : `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">${r.naoPagos.length ? "Pagar com Pix" : "Ver detalhes"}</a>`;
     document.body.prepend(el);
     return r;
   } catch {

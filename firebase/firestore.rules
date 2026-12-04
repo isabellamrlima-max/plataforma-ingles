@@ -199,11 +199,27 @@ service cloud.firestore {
       allow delete: if professora();
     }
 
+    // Chave Pix da professora: alunos logados leem (para gerar o QR Code); só ela altera
+    match /config/pix {
+      allow get: if logado();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['chave', 'nome', 'cidade', 'atualizado_em'])
+        && texto(request.resource.data.chave, 100)
+        && texto(request.resource.data.nome, 100)
+        && texto(request.resource.data.cidade, 60);
+    }
+
     // Pacotes de aulas (financeiro): a professora cria e altera; o aluno só vê os dele
+    // e pode apenas avisar "já paguei" (aviso_pagamento) num pacote dele ainda não pago.
     match /pacotes/{id} {
       allow get, list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+      allow update: if logado()
+        && resource.data.aluno == request.auth.uid
+        && resource.data.pago == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aviso_pagamento'])
+        && request.resource.data.aviso_pagamento == request.time;
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['aluno', 'aulas', 'valor', 'inicio', 'pago', 'pago_em', 'obs', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['aluno', 'aulas', 'valor', 'inicio', 'pago', 'pago_em', 'aviso_pagamento', 'obs', 'criado_em', 'atualizado_em'])
         && request.resource.data.aluno is string
         && request.resource.data.aulas is int && request.resource.data.aulas > 0 && request.resource.data.aulas <= 200
         && request.resource.data.valor is number && request.resource.data.valor >= 0

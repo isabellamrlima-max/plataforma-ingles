@@ -34,11 +34,14 @@
       <p class="hello-sub">Pacotes de aulas e pagamentos.</p>
     </div>
     <div class="head-actions">
+      <button class="btn btn-soft btn-new" type="button" id="btn-pix"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#key"/></svg>Chave Pix</button>
       <button class="btn btn-primary btn-new" type="button" id="btn-new"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Novo pacote</button>
     </div>
   </div>
 
+  <div class="alert" id="pix-alert"></div>
   <div class="stats fin-stats" id="stats"></div>
+  <div class="fin-notice" id="notice" hidden></div>
 
   <div class="fin-toolbar">
     <div class="chips" id="filtros" role="group" aria-label="Filtrar alunos">
@@ -93,6 +96,36 @@
     <div class="sheet-foot">
       <button class="btn btn-soft" type="button" data-close>Cancelar</button>
       <button class="btn btn-primary" type="submit" id="d-save">Criar pacote</button>
+    </div>
+  </form>
+</dialog>
+<!-- Chave Pix -->
+<dialog class="sheet" id="dlg-pix" aria-labelledby="x-title">
+  <form class="sheet-form" id="f-pix" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Pagamento dos alunos</span><h2 id="x-title">Chave Pix</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">Os alunos usam estes dados para gerar o QR Code com o valor do pacote. O dinheiro cai direto na sua conta.</p>
+      <div class="field">
+        <label for="x-chave">Chave Pix</label>
+        <input class="input" id="x-chave" type="text" autocomplete="off" placeholder="CPF, celular, e-mail ou chave aleatória" required>
+        <small class="hint" id="x-tipo"></small>
+      </div>
+      <div class="field">
+        <label for="x-nome">Nome do recebedor</label>
+        <input class="input" id="x-nome" type="text" maxlength="60" placeholder="Como aparece no banco" required>
+      </div>
+      <div class="field">
+        <label for="x-cidade">Cidade</label>
+        <input class="input" id="x-cidade" type="text" maxlength="40" placeholder="Ex.: São Paulo" required>
+      </div>
+      <div class="alert" id="x-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="x-save">Salvar</button>
     </div>
   </form>
 </dialog>

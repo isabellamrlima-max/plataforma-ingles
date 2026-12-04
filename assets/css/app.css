@@ -757,7 +757,7 @@ a.btn { text-decoration: none; }
 /* ============================================================
    14. FINANCEIRO (pacotes de aulas)
    ============================================================ */
-.pay-banner { position: sticky; top: 0; z-index: 50; background: var(--err); color: #fff; text-align: center; padding: 11px 18px; font-size: .92rem; line-height: 1.4; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+.pay-banner { position: relative; z-index: 50; background: var(--err); color: #fff; text-align: center; padding: 11px 18px; font-size: .92rem; line-height: 1.4; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
 .pay-banner a { color: #fff; font-weight: 500; text-underline-offset: 3px; }
 .side-col { display: grid; gap: 28px; align-content: start; }
 .side-col .side + .side { border-top: 0; padding-top: 0; }
@@ -841,6 +841,29 @@ a.btn { text-decoration: none; }
 #i-actions > .btn svg, #i-actions > .act svg { width: 15px; height: 15px; flex: none; }
 #i-actions .item-rule { grid-column: 1 / -1; margin: 2px 4px 0; font-size: .8rem; text-align: center; }
 
+/* Pix */
+.pay-banner.is-waiting { background: var(--ink); }
+.pk-pay { width: 100%; margin-top: 2px; }
+.pk-warn.info { background: var(--ok-bg); color: var(--ok); }
+.fin-notice { display: flex; gap: 10px; align-items: flex-start; background: var(--ok-bg); color: var(--ok); border-radius: var(--radius-sm); padding: 12px 16px; margin: -4px 0 16px; font-size: .92rem; }
+.fin-notice svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+#pix-alert.show { margin-bottom: 16px; }
+.pix-box { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: grid; gap: 14px; }
+.pix-box.is-sent { border-color: var(--ok); }
+.pix-head { display: grid; gap: 2px; }
+.pix-head strong { font-family: var(--serif); font-weight: 500; font-size: 2rem; line-height: 1.1; }
+.pix-head small { color: var(--ink-3); font-size: .86rem; }
+.pix-qr { width: min(240px, 70vw); margin: 0 auto; background: #fff; border-radius: 12px; padding: 6px; border: 1px solid var(--line); }
+.pix-qr svg { display: block; width: 100%; height: auto; }
+.pix-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: .9rem; color: var(--ink-2); }
+.pix-label { font-size: .86rem; font-weight: 500; margin-bottom: -8px; }
+.pix-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .76rem; line-height: 1.4; resize: none; height: auto; word-break: break-all; }
+.pix-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pix-actions .btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.pix-actions .btn svg { width: 16px; height: 16px; }
+.pix-ok { margin: 0; display: flex; gap: 8px; align-items: flex-start; color: var(--ok); font-weight: 500; }
+.pix-ok svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {
   position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60;
@@ -865,3 +888,4 @@ a.btn { text-decoration: none; }
 @media (max-width: 480px) { .editor .savebar-status { display: none; } }
 body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 .savebar[hidden] { display: none; }
+.nowrap { white-space: nowrap; }

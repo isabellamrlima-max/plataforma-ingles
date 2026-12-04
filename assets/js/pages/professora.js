@@ -15,8 +15,11 @@ if (p) {
   // Financeiro: quantos alunos com pagamento pendente
   import("../lib/financeiro-api.js").then(async (m) => {
     const { porAluno } = await m.resumoGeral();
-    const n = Object.values(porAluno).filter((r) => r.pendente).length;
-    if (n) document.getElementById("fin-sub").textContent = `${n} aluno(s) com pagamento pendente`;
+    const rs = Object.values(porAluno);
+    const conferir = rs.filter((r) => r.emAnalise?.length).length;
+    const n = rs.filter((r) => r.pendente).length;
+    if (conferir) document.getElementById("fin-sub").textContent = `${conferir} pagamento(s) Pix para conferir`;
+    else if (n) document.getElementById("fin-sub").textContent = `${n} aluno(s) com pagamento pendente`;
   }).catch(() => {});
 
   // Aulas de hoje (da Agenda)

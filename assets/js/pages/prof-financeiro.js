@@ -4,6 +4,7 @@ import { resumoGeral, salvarPacote, marcarPago, excluirPacote, PACOTES_SUGERIDOS
 import { cartaoAtual, historico } from "../lib/financeiro-ui.js";
 import { hojeTexto } from "../lib/agenda-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { lerPix, salvarPix, tipoChave } from "../lib/pix.js";
 
 setTitle("Financeiro");
 registerSW();
@@ -21,7 +22,7 @@ const abertos = new Set();
 const vazio = { pacotes: [], atual: null, semPacote: [], naoPagos: [], aReceber: 0, pendente: false, situacao: "sem" };
 const resumoDe = (uid) => porAluno[uid] || vazio;
 const precisaRenovar = (r) => r.situacao === "acabou" || r.situacao === "devendo" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas);
-const peso = (r) => (r.pendente ? 0 : precisaRenovar(r) ? 1 : r.situacao === "sem" ? 3 : 2);
+const peso = (r) => (r.emAnalise?.length ? -1 : r.pendente ? 0 : precisaRenovar(r) ? 1 : r.situacao === "sem" ? 3 : 2);
 
 async function carregar() {
   try {
@@ -47,6 +48,10 @@ function render() {
     ["Para renovar", renovar, renovar ? "warn" : ""],
   ].map(([l, v, c]) => `<div class="stat ${c}"><span class="eyebrow">${l}</span><b>${v}</b></div>`).join("");
 
+  const conferir = lista.filter((x) => x.r.emAnalise?.length).length;
+  $("notice").hidden = !conferir;
+  $("notice").innerHTML = conferir ? `${icon("check")}<span><b>${conferir} aluno(s) informaram pagamento por Pix.</b> Confira no app do banco e toque em “Marcar como pago”.</span>` : "";
+
   const visiveis = lista
     .filter(({ r }) => !filtro || (filtro === "pendente" ? r.pendente : precisaRenovar(r)))
     .sort((x, y) => peso(x.r) - peso(y.r) || x.a.nome.localeCompare(y.a.nome, "pt-BR"));
@@ -62,7 +67,7 @@ function render() {
       </header>
       ${cartaoAtual(r)}
       <div class="hw-actions">
-        ${pendente ? `<button class="act" type="button" data-pago="${pendente.id}" data-v="1">${icon("check")}Recebi ${brl(pendente.valor)}</button>` : ""}
+        ${pendente ? `<button class="act" type="button" data-pago="${pendente.id}" data-v="1">${icon("check")}Marcar como pago · ${brl(pendente.valor)}</button>` : ""}
         <button class="act primary" type="button" data-novo="${esc(a.id)}">${icon("plus")}Novo pacote</button>
         ${r.pacotes.length || r.semPacote.length ? `<button class="act" type="button" data-hist="${esc(a.id)}" aria-expanded="${abertos.has(a.id)}">Histórico</button>` : ""}
       </div>
@@ -137,6 +142,46 @@ $("f-pac").addEventListener("submit", async (e) => {
   $("d-save").disabled = false;
 });
 
+// ---------- Chave Pix ----------
+const dlgPix = $("dlg-pix");
+async function verPix() {
+  let pix = null;
+  try { pix = await lerPix(); } catch {}
+  $("pix-alert").className = pix?.chave ? "alert" : "alert err show";
+  $("pix-alert").innerHTML = pix?.chave ? "" : `Cadastre sua <b>chave Pix</b> para os alunos poderem pagar pelo site. <button class="text-link" type="button" id="pix-now">Cadastrar agora</button>`;
+  return pix;
+}
+async function abrirPix() {
+  const pix = await lerPix().catch(() => null);
+  $("x-chave").value = pix?.chave || "";
+  $("x-nome").value = pix?.nome || "";
+  $("x-cidade").value = pix?.cidade || "";
+  $("x-alert").className = "alert";
+  mostrarTipo();
+  dlgPix.showModal();
+}
+function mostrarTipo() {
+  const v = $("x-chave").value.trim();
+  $("x-tipo").textContent = v ? `Tipo: ${tipoChave(v)}` : "";
+}
+$("x-chave").addEventListener("input", mostrarTipo);
+$("f-pix").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const say = (m) => { $("x-alert").className = "alert err show"; $("x-alert").textContent = m; };
+  const dados = { chave: $("x-chave").value, nome: $("x-nome").value, cidade: $("x-cidade").value };
+  if (tipoChave(dados.chave) === "inválida") return say("Essa chave não parece válida. Use CPF, celular com DDD, e-mail ou chave aleatória.");
+  if (!dados.nome.trim()) return say("Informe o nome do recebedor.");
+  if (!dados.cidade.trim()) return say("Informe a cidade.");
+  $("x-save").disabled = true;
+  try {
+    await salvarPix(dados);
+    dlgPix.close();
+    toast("Chave Pix salva. Os alunos já podem pagar pelo site.");
+    await verPix();
+  } catch (err) { say(friendlyError(err)); }
+  $("x-save").disabled = false;
+});
+
 // ---------- Início ----------
 if (p) {
   $("logout").addEventListener("click", logout);
@@ -144,6 +189,9 @@ if (p) {
   await carregar();
 
   $("btn-new").addEventListener("click", () => abrir());
+  $("btn-pix").addEventListener("click", abrirPix);
+  $("pix-alert").addEventListener("click", (e) => { if (e.target.closest("#pix-now")) abrirPix(); });
+  verPix();
   $("filtros").addEventListener("click", (e) => {
     const c = e.target.closest(".chip");
     if (!c) return;

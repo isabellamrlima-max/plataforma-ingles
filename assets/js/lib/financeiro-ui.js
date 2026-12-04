@@ -46,6 +46,10 @@ export function cartaoAtual(r, { aluno = false } = {}) {
     ${barra(p)}
     <p class="pk-meta">${p.usadas} de ${p.aulas} aulas usadas · desde ${dataBr(p.inicio)} · ${brl(p.valor)}</p>
     ${avisos.join("")}
+    ${aluno && !p.pago ? (p.aviso_pagamento
+      ? `<p class="pk-warn soft">Pagamento informado. Aguardando a confirmação da profa.</p>`
+      : `<a class="btn btn-primary pk-pay" href="aluno-financeiro.html#pix">Pagar ${brl(p.valor)} com Pix</a>`) : ""}
+    ${!aluno && r.emAnalise?.length ? `<p class="pk-warn info">Aluno informou o pagamento em ${dataBr(r.emAnalise[0].aviso_pagamento)}. Confira no banco e toque em “Marcar como pago”.</p>` : ""}
   </div>`;
 }
 

@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v22";
+const CACHE = "ispeak-v23";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -46,6 +46,7 @@ const SHELL = [
   "assets/js/lib/firebase.js",
   "assets/js/lib/homework-api.js",
   "assets/js/lib/importar.js",
+  "assets/js/lib/pix.js",
   "assets/js/lib/questoes.js",
   "assets/js/lib/seletor-alunos.js",
   "assets/js/pages/aluno-agenda.js",
@@ -66,6 +67,7 @@ const SHELL = [
   "assets/js/pages/prof-homework-editor.js",
   "assets/js/pages/prof-homework.js",
   "assets/js/pages/professora.js",
+  "assets/js/vendor/qrcode.js",
 ];
 
 // Instala: baixa a versão nova ignorando o cache do navegador.
