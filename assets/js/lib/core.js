@@ -200,8 +200,9 @@ export function registerSW() {
   const params = new URLSearchParams(location.search);
   if (params.has("atualizar")) { forceUpdate(); return; }
   // limpa o ?v= usado para furar o cache, sem recarregar
-  if (params.has("v")) {
+  if (params.has("v") || params.has("_v")) {
     params.delete("v");
+    params.delete("_v");
     history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
   }
   const seguro = location.protocol === "https:" || location.hostname === "localhost";

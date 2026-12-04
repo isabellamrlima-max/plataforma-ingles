@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v18";
+const CACHE = "ispeak-v19";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -66,7 +66,7 @@ const SHELL = [
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => Promise.all(SHELL.map((u) => fetch(fresco(new URL(u, location.href)), { cache: "no-store" }).then((r) => { if (r.ok) return c.put(new URL(u, location.href).href.split("?")[0], r); }))))
+      .then((c) => Promise.all(SHELL.map((u) => fetch(fresco(new URL(u, location.href)), { cache: "no-store" }).then((r) => { if (r.ok && !r.redirected) return c.put(new URL(u, location.href).href.split("?")[0], r); }).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -97,15 +97,19 @@ function fresco(url) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  const pagina = e.request.mode === "navigate";
   e.respondWith(
-    fetch(fresco(url), { cache: "no-store", credentials: "same-origin" })
+    fetch(fresco(url), { cache: "no-store", credentials: "same-origin", redirect: pagina ? "manual" : "follow" })
       .then((res) => {
-        if (res.ok) {
+        // O site mudou de endereço (ex.: domínio próprio): o navegador segue o desvio sozinho.
+        // Pede de novo sem o _v, para o endereço final ficar limpo.
+        if (res.type === "opaqueredirect") return fetch(url.href, { cache: "no-store", redirect: "manual" });
+        if (res.ok && !res.redirected) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(url.origin + url.pathname, copy));
         }
         return res;
       })
-      .catch(() => caches.match(url.origin + url.pathname).then((r) => r || caches.match(e.request, { ignoreSearch: true })))
+      .catch(() => caches.match(url.origin + url.pathname).then((r) => r || caches.match(e.request, { ignoreSearch: true }) || Response.error()))
   );
 });
