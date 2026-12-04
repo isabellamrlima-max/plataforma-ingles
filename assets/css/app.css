@@ -440,6 +440,8 @@ a.hw-card:hover { border-color: var(--blush-deep); transform: translateY(-1px); 
 }
 .savebar-status { font-size: .84rem; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar-actions { display: flex; gap: 8px; }
+.savebar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.btn-back { text-decoration: none; }
 .savebar .btn { width: auto; height: 46px; padding: 0 18px; font-size: .88rem; }
 .doing { padding-bottom: 120px; }
 
@@ -466,7 +468,7 @@ a.hw-card:hover { border-color: var(--blush-deep); transform: translateY(-1px); 
 @media (max-width: 640px) {
   .sheet, .sheet.wide { width: 100%; max-width: 100%; max-height: 92dvh; margin: auto 0 0; border-radius: var(--radius) var(--radius) 0 0; }
   .savebar .btn span { display: none; }
-  .savebar #btn-preview { padding: 0 14px; }
+  .savebar #btn-preview, .savebar .btn-back { padding: 0 14px; }
 }
 
 /* ---------- Questões (aluno e prévia) ---------- */
@@ -581,5 +583,6 @@ a.hw-card:hover { border-color: var(--blush-deep); transform: translateY(-1px); 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+@media (max-width: 480px) { .editor .savebar-status { display: none; } }
 body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 .savebar[hidden] { display: none; }

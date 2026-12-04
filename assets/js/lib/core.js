@@ -154,6 +154,12 @@ let unsaved = false;
 /** Páginas com trabalho em andamento avisam aqui (evita recarregar no meio). */
 export function setUnsaved(v) { unsaved = !!v; }
 
+// Links marcados com data-guard pedem confirmação se houver trabalho não salvo
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[data-guard]");
+  if (a && unsaved && !confirm("Sair agora? As respostas que você ainda não enviou serão perdidas.")) e.preventDefault();
+});
+
 /** Apaga as cópias guardadas e recarrega com a versão mais nova. */
 export async function forceUpdate() {
   try {
