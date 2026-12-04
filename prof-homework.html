@@ -28,8 +28,12 @@
       <h1 class="page-title">Homework</h1>
       <p class="hello-sub">Seu banco de atividades.</p>
     </div>
-    <a class="btn btn-primary btn-new" href="prof-homework-editor.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Novo homework</a>
+    <div class="head-actions">
+      <button class="btn btn-soft btn-new" type="button" id="btn-import"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#upload"/></svg>Importar</button>
+      <a class="btn btn-primary btn-new" href="prof-homework-editor.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Novo homework</a>
+    </div>
   </div>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
 
   <div class="toolbar">
     <div class="chips" role="group" aria-label="Filtrar por nível" id="f-nivel"></div>
@@ -45,6 +49,19 @@
     <span class="eyebrow">ISpeak by Isabella</span>
   </footer>
 </main>
+
+<!-- Importar homework de um arquivo .json -->
+<dialog class="sheet wide" id="import" aria-labelledby="imp-title">
+  <div class="sheet-head">
+    <div><span class="eyebrow" id="imp-file">Arquivo</span><h2 id="imp-title">Importar homework</h2></div>
+    <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+  </div>
+  <div class="pv-body" id="imp-body"></div>
+  <div class="sheet-foot">
+    <span class="hint" id="imp-hint">Entram como rascunho: revise e publique depois.</span>
+    <button class="btn btn-primary" type="button" id="imp-go">Importar</button>
+  </div>
+</dialog>
 <script type="module" src="assets/js/pages/prof-homework.js"></script>
 </body>
 </html>

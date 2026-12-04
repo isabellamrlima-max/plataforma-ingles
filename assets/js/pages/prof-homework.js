@@ -1,5 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { NIVEIS, listarTodos, publicar, excluir, duplicar } from "../lib/homework-api.js";
+import { NIVEIS, listarTodos, publicar, excluir, duplicar, salvar } from "../lib/homework-api.js";
+import { lerArquivo } from "../lib/importar.js";
 import { esc, icon } from "../lib/questoes.js";
 
 setTitle("Homework");
@@ -92,6 +93,80 @@ if (p) {
       toast(friendlyError(err));
       b.disabled = false;
     }
+  });
+
+  // ---------- Importar homework de arquivo ----------
+  let pacote = [];
+  const dlg = $("import");
+  const plural = (n, um, muitos) => `${n} ${n === 1 ? um : muitos}`;
+
+  function renderImport() {
+    const validos = pacote.filter((h) => !h.erros.length);
+    $("imp-body").innerHTML =
+      (pacote.length > 1 && validos.length ? `<label class="imp-all"><input type="checkbox" id="imp-all" checked>Selecionar todos</label>` : "") +
+      pacote.map((h, i) => `
+        <div class="imp-item ${h.erros.length ? "has-error" : ""}">
+          ${h.erros.length ? "" : `<input type="checkbox" data-i="${i}" checked aria-label="Importar ${esc(h.titulo)}">`}
+          <div style="min-width:0">
+            <h3 class="hw-title">${esc(h.titulo)}</h3>
+            <div class="hw-meta" style="margin-top:4px"><span>${esc(h.nivelTexto)}</span><span>${esc(h.conteudo || "—")}</span><span>${plural(h.questoes.length, "questão", "questões")}</span></div>
+            ${h.tipos.length ? `<div class="imp-tipos">${esc(h.tipos.join(" · "))}</div>` : ""}
+            ${h.erros.length ? `<b style="display:block;margin-top:8px;color:var(--err);font-size:.88rem">Não será importado:</b><ul class="imp-errors">${h.erros.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}
+          </div>
+        </div>`).join("");
+    atualizarBotao();
+  }
+
+  function selecionados() {
+    return [...$("imp-body").querySelectorAll("input[data-i]:checked")].map((c) => pacote[Number(c.dataset.i)]);
+  }
+  function atualizarBotao() {
+    const n = selecionados().length;
+    $("imp-go").disabled = !n;
+    $("imp-go").textContent = n ? `Importar (${n})` : "Nada para importar";
+  }
+
+  $("btn-import").addEventListener("click", () => $("import-file").click());
+  $("import-file").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      pacote = lerArquivo(await file.text());
+    } catch (err) {
+      return toast(err.message);
+    }
+    $("imp-file").textContent = file.name;
+    renderImport();
+    dlg.showModal();
+  });
+  $("imp-body").addEventListener("change", (e) => {
+    if (e.target.id === "imp-all") $("imp-body").querySelectorAll("input[data-i]").forEach((c) => (c.checked = e.target.checked));
+    atualizarBotao();
+  });
+  dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+
+  $("imp-go").addEventListener("click", async () => {
+    const lista = selecionados();
+    const btn = $("imp-go");
+    btn.disabled = true;
+    let ok = 0;
+    try {
+      for (const h of lista) {
+        btn.innerHTML = `<span class="spin"></span>Importando ${ok + 1} de ${lista.length}…`;
+        await salvar({ titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, publicado: false }, h.questoes);
+        ok++;
+      }
+      dlg.close();
+      toast(`${plural(ok, "homework importado", "homeworks importados")} como rascunho. Revise e publique.`);
+    } catch (err) {
+      toast(`${ok ? `${ok} importado(s). ` : ""}${friendlyError(err)}`);
+      atualizarBotao();
+    }
+    nivel = "";
+    renderChips();
+    await load();
   });
 
   load();

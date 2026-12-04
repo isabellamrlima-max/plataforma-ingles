@@ -34,6 +34,7 @@ plataforma-ingles/
 │       │   ├── core.js         login, perfil, avisos (todas as páginas)
 │       │   ├── convites-api.js pré-cadastro e criação de conta
 │       │   ├── homework-api.js leitura e gravação de homework
+│       │   ├── importar.js     importar homework de arquivo .json
 │       │   └── questoes.js     motor dos 7 tipos de questão
 │       └── pages/              um arquivo por página (mesmo nome do .html)
 │
@@ -79,6 +80,12 @@ plataforma-ingles/
 - **Gabarito protegido:** fica separado das questões. O aluno só consegue ler depois de enviar as respostas.
 - **Nota:** de 0 a 10, só com as questões automáticas (completar e associar valem pontos parciais). Resposta escrita fica "aguardando correção da professora". Todas as respostas enviadas ficam guardadas.
 - **Imagens e fotos:** são reduzidas e guardadas dentro do próprio banco (sem Cloud Storage, que hoje exige plano pago).
+
+## Importar homework pronto
+
+Na página **Homework** da professora, o botão **Importar** lê um arquivo `.json` com um ou vários homeworks.
+Antes de gravar, mostra cada homework, quantas questões tem e qualquer erro (questão por questão). Tudo entra como **rascunho**: revise no editor e publique.
+O formato do arquivo está explicado no topo de `assets/js/lib/importar.js`.
 
 ## Limites do plano gratuito (Spark)
 

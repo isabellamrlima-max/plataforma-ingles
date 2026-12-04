@@ -329,6 +329,18 @@ select.input {
 
 .page-head.with-action { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .btn-new { width: auto; padding: 0 26px; text-decoration: none; }
+.head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) { .head-actions { width: 100%; } .head-actions .btn-new { flex: 1; padding: 0 16px; } }
+
+/* Importar homework */
+.imp-item { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px; }
+.imp-item.has-error { border-color: var(--err); background: var(--err-bg); }
+.imp-item input[type=checkbox] { width: 20px; height: 20px; margin-top: 3px; flex: none; }
+.imp-item .hw-title { font-size: 1.08rem; }
+.imp-tipos { font-size: .8rem; color: var(--ink-3); margin-top: 4px; }
+.imp-errors { margin: 8px 0 0; padding-left: 18px; color: var(--err); font-size: .85rem; }
+.imp-all { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--ink-2); }
+.imp-all input { width: 18px; height: 18px; }
 .btn svg { width: 18px; height: 18px; flex: none; }
 
 .toolbar { display: grid; gap: 12px; margin-bottom: 18px; }
