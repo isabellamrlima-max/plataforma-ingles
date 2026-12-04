@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v17";
+const CACHE = "ispeak-v18";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -66,7 +66,7 @@ const SHELL = [
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))))
+      .then((c) => Promise.all(SHELL.map((u) => fetch(fresco(new URL(u, location.href)), { cache: "no-store" }).then((r) => { if (r.ok) return c.put(new URL(u, location.href).href.split("?")[0], r); }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -83,11 +83,22 @@ self.addEventListener("activate", (e) => {
 // Rede primeiro, sempre conferindo com o servidor ("no-cache"): se o arquivo
 // mudou no GitHub, vem o novo na hora; se não mudou, a conferência é rápida.
 // Sem internet, usa a cópia guardada. Firebase e outros sites nunca são guardados.
+// O servidor do GitHub guarda cada arquivo por até 10 min. Um parâmetro único
+// faz cada pedido ir direto à versão publicada, então mudanças aparecem na hora.
+// Fontes e imagens quase nunca mudam: essas continuam vindo do cache normal.
+const MUDA = /\.(html|js|css|webmanifest|svg|json)$|\/$/i;
+function fresco(url) {
+  if (!MUDA.test(url.pathname)) return url.href;
+  const u = new URL(url.href);
+  u.searchParams.set("_v", Date.now().toString(36));
+  return u.href;
+}
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(url.href, { cache: "no-cache", credentials: "same-origin" })
+    fetch(fresco(url), { cache: "no-store", credentials: "same-origin" })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
