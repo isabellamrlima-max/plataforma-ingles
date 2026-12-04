@@ -41,6 +41,7 @@ plataforma-ingles/
 ├── firebase/
 │   └── firestore.rules         regras de segurança do banco
 │
+├── .github/workflows/publicar.yml  publica o site em ~20 s a cada envio
 ├── manifest.webmanifest        dados do app (nome, ícone, cores)
 ├── sw.js                       faz o site funcionar como app / offline
 └── .nojekyll                   avisa o GitHub Pages para publicar tudo como está
@@ -92,6 +93,8 @@ O formato do arquivo está explicado no topo de `assets/js/lib/importar.js`.
 Por dia: 50 mil leituras, 20 mil gravações, 20 mil exclusões. Total: 1 GB de dados. Para uma turma de professora particular, sobra muito. O Firebase **não pausa** o projeto por falta de uso.
 
 ## Atualização rápida do site
+
+- **Publicação:** cada envio para o GitHub é publicado em cerca de 20 segundos (acompanhe na aba *Actions* → *Publicar site*).
 
 - O app **sempre confere com o servidor** antes de usar a cópia guardada: o que muda no GitHub aparece na próxima vez que a página abre.
 - Ao abrir o app, ao voltar para ele e a cada 10 minutos, o site verifica se há **versão nova** (a versão em `sw.js`). Havendo, **atualiza sozinho**.
