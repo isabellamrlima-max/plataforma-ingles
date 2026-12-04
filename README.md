@@ -2,6 +2,13 @@
 
 Plataforma de inglês da professora Isabella: site responsivo (celular e computador), instalável como app (PWA), hospedado no GitHub Pages, com banco de dados e login no **Firebase** (plano gratuito Spark, sem cartão).
 
+
+## Endereço do site
+**https://ispeakbyisabella.com.br**: domínio no Registro.br apontando para o GitHub Pages.
+- Zona DNS (Registro.br, modo avançado): 4 entradas **A** para `185.199.108.153`, `185.199.109.153`, `185.199.110.153` e `185.199.111.153`, mais um **CNAME** de `www` para `isabellamrlima-max.github.io`.
+- GitHub → *Settings → Pages*: **Custom domain** = `ispeakbyisabella.com.br`, com **Enforce HTTPS** marcado.
+- O endereço antigo (`isabellamrlima-max.github.io/plataforma-ingles/`) redireciona sozinho para o novo.
+
 ## Organização das pastas
 
 ```
@@ -69,7 +76,7 @@ plataforma-ingles/
 3. **Banco de dados:** *Criação* → **Firestore Database** → *Criar banco de dados* → local **southamerica-east1 (São Paulo)** → **modo de produção** → *Criar*.
 4. **Regras de segurança:** ainda no Firestore, aba **Regras** → apague o que estiver lá → cole todo o conteúdo de `firebase/firestore.rules` → **Publicar**.
 5. **Dados do site:** ⚙️ *Configurações do projeto* → *Geral* → em *Seus apps*, clique no ícone **`</>`** (Web) → apelido `ispeak-site` → **não** marque Firebase Hosting → *Registrar app*. Copie os valores de `firebaseConfig` para `assets/js/config.js`.
-6. **Endereço autorizado:** *Authentication* → *Configurações* → **Domínios autorizados** → *Adicionar domínio* → `isabellamrlima-max.github.io` (e, quando tiver, o domínio próprio).
+6. **Endereço autorizado:** *Authentication* → *Configurações* → **Domínios autorizados** → *Adicionar domínio* → `ispeakbyisabella.com.br`, `www.ispeakbyisabella.com.br` e `isabellamrlima-max.github.io`.
 7. **E-mails em português:** *Authentication* → *Modelos* → ícone de idioma → **Português (Brasil)**.
 8. **Publicar e cadastrar a professora:** suba os arquivos no GitHub, abra `…/configurar.html`, informe e-mail e nascimento da professora. Depois: login → **Primeiro acesso** com os mesmos dados.
    ⚠️ Faça isso logo depois de publicar: a página só funciona uma vez.
