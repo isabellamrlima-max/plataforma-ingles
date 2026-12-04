@@ -1,4 +1,4 @@
-import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
+import { requireRole, logout, toast, friendlyError, registerSW, setTitle, setUnsaved } from "../lib/core.js";
 import { carregarParaFazer, enviarRespostas } from "../lib/homework-api.js";
 import { esc, renderQuestao, wireQuestoes, lerTodas, mostrarCorrecao } from "../lib/questoes.js";
 
@@ -14,6 +14,7 @@ let sent = false;
 
 function progress() {
   const done = Object.keys(lerTodas($("questions"))).length;
+  setUnsaved(done > 0 && !sent);
   $("progress").textContent = `${done} de ${hw.questoes.length} respondida(s)`;
 }
 
@@ -46,6 +47,7 @@ async function send() {
     const res = await enviarRespostas(hw.id, respostas);
     mostrarCorrecao($("questions"), hw.questoes, res);
     sent = true;
+    setUnsaved(false);
     $("last-try").hidden = true;
     $("result").hidden = false;
     $("result").innerHTML = `

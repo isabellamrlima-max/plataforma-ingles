@@ -142,10 +142,73 @@ export function friendlyError(err) {
   return `Algo deu errado. Tente novamente.${detail}`;
 }
 
+// ============================================================
+// ATUALIZAÇÃO RÁPIDA DO SITE
+// • A cada abertura, ao voltar para o app e a cada 10 min,
+//   o site confere se há uma versão nova publicada.
+// • Havendo, atualiza sozinho — ou, se a pessoa estiver no meio
+//   de um trabalho não salvo, mostra o aviso "Atualizar".
+// • Link de emergência: qualquer página com ?atualizar=1.
+// ============================================================
+let unsaved = false;
+/** Páginas com trabalho em andamento avisam aqui (evita recarregar no meio). */
+export function setUnsaved(v) { unsaved = !!v; }
+
+/** Apaga as cópias guardadas e recarrega com a versão mais nova. */
+export async function forceUpdate() {
+  try {
+    const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+    await Promise.all(regs.map((r) => r.update().catch(() => {})));
+    const keys = await caches?.keys?.() || [];
+    await Promise.all(keys.map((k) => caches.delete(k)));
+  } catch {}
+  const u = new URL(location.href);
+  u.searchParams.delete("atualizar");
+  u.searchParams.set("v", Date.now().toString(36));
+  location.replace(u.href);
+}
+
+let digitou = false;
+function avisarNovaVersao() {
+  if (!unsaved && !digitou) return forceUpdate();
+  if (document.querySelector(".update-bar")) return;
+  const bar = document.createElement("div");
+  bar.className = "update-bar";
+  bar.setAttribute("role", "status");
+  bar.innerHTML = `<span>Nova versão do ISpeak disponível.</span><button type="button">Atualizar</button>`;
+  bar.querySelector("button").addEventListener("click", () => {
+    if (!unsaved || confirm("Atualizar agora? O que não foi salvo nesta página será perdido.")) forceUpdate();
+  });
+  document.body.appendChild(bar);
+}
+
 export function registerSW() {
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
-    addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  const params = new URLSearchParams(location.search);
+  if (params.has("atualizar")) { forceUpdate(); return; }
+  // limpa o ?v= usado para furar o cache, sem recarregar
+  if (params.has("v")) {
+    params.delete("v");
+    history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
   }
+  const seguro = location.protocol === "https:" || location.hostname === "localhost";
+  if (!("serviceWorker" in navigator) || !seguro) return;
+
+  document.addEventListener("input", () => (digitou = true), true);
+  const tinhaVersao = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (tinhaVersao) avisarNovaVersao(); // na primeira instalação não precisa
+  });
+
+  const start = async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+      setInterval(check, 10 * 60 * 1000);
+    } catch {}
+  };
+  if (document.readyState === "complete") start();
+  else addEventListener("load", start);
 }
 
 export function setTitle(page) {

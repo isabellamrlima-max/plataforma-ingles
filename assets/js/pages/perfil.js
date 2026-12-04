@@ -1,6 +1,6 @@
 import {
   HOME, PAPEL_LABEL, requireRole, logout, renderAvatar, atualizarPerfil,
-  toast, friendlyError, registerSW, setTitle,
+  toast, friendlyError, registerSW, setTitle, forceUpdate,
 } from "../lib/core.js";
 import { imagemParaTexto } from "../lib/firebase.js";
 
@@ -110,6 +110,7 @@ if (p) {
   // "Início" e logo levam para a área certa
   document.querySelectorAll("[data-home]").forEach((a) => (a.href = HOME[p.papel]));
   $("logout").addEventListener("click", logout);
+  $("btn-update").addEventListener("click", () => { $("btn-update").textContent = "Atualizando…"; forceUpdate(); });
   paint();
   fillForm();
 

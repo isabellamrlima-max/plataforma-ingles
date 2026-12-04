@@ -560,6 +560,16 @@ a.hw-card:hover { border-color: var(--blush-deep); transform: translateY(-1px); 
   .editor, .doing { max-width: 880px; }
 }
 
+/* ---------- Aviso de nova versão ---------- */
+.update-bar {
+  position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--ivory);
+  padding: 10px 10px 10px 18px; border-radius: 999px; font-size: .9rem; box-shadow: 0 14px 30px -12px rgba(30,27,27,.5);
+  width: max-content; max-width: calc(100% - 24px); animation: fade .25s ease;
+}
+.app-update { margin-top: 16px; font-size: .84rem; }
+.update-bar button { border: 0; border-radius: 999px; background: var(--blush); color: var(--ink); font-weight: 500; padding: 8px 16px; cursor: pointer; white-space: nowrap; }
+
 /* ---------- 9. Avisos (toast) ---------- */
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);

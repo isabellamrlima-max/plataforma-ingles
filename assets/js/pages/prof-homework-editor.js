@@ -1,4 +1,4 @@
-import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
+import { requireRole, logout, toast, friendlyError, registerSW, setTitle, setUnsaved } from "../lib/core.js";
 import { NIVEIS, listarTodos, carregarParaEditar, salvar, enviarImagem, imgSrc, resolverImagens } from "../lib/homework-api.js";
 import {
   TIPOS, esc, icon, blankFonte, parseLacunas, validar, compilar, corrigirLocal,
@@ -28,7 +28,7 @@ const PLACEHOLDER = {
   escrita: "Ex.: Describe your morning routine in 3 sentences.",
 };
 
-function markDirty() { dirty = true; paintStatus(); }
+function markDirty() { dirty = true; setUnsaved(true); paintStatus(); }
 function paintStatus() {
   const base = hw.publicado ? "Publicado" : "Rascunho";
   $("status").textContent = dirty ? `${base} · não salvo` : savedAt ? `${base} · salvo ${savedAt}` : base;
@@ -294,6 +294,7 @@ async function save(publicado) {
     if (!location.search.includes(id)) history.replaceState(null, "", `?id=${id}`);
     $("ed-title").textContent = hw.titulo;
     dirty = false;
+    setUnsaved(false);
     savedAt = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     renderAll();
     toast(publicado ? "Publicado! Os alunos já podem fazer." : "Salvo.");

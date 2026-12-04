@@ -1,6 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
-// Ao publicar uma versão nova, aumente o número abaixo.
-const CACHE = "ispeak-v9";
+// Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
+// os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
+const CACHE = "ispeak-v10";
 const SHELL = [
   "./",
   "aluno-homework-fazer.html",
@@ -45,10 +46,16 @@ const SHELL = [
   "assets/js/pages/professora.js",
 ];
 
+// Instala: baixa a versão nova ignorando o cache do navegador.
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
+// Ativa: apaga versões antigas e assume as páginas abertas na hora.
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
@@ -57,18 +64,21 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// Rede primeiro (sempre a versão mais nova); cache só se estiver offline.
-// Requisições ao Supabase e a outros sites nunca são guardadas.
+// Rede primeiro, sempre conferindo com o servidor ("no-cache"): se o arquivo
+// mudou no GitHub, vem o novo na hora; se não mudou, a conferência é rápida.
+// Sem internet, usa a cópia guardada. Firebase e outros sites nunca são guardados.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(url.href, { cache: "no-cache", credentials: "same-origin" })
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(url.origin + url.pathname, copy));
+        }
         return res;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
+      .catch(() => caches.match(url.origin + url.pathname).then((r) => r || caches.match(e.request, { ignoreSearch: true })))
   );
 });

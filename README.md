@@ -52,7 +52,7 @@ plataforma-ingles/
 - Tudo que fala com o Firebase fica em `assets/js/lib/` (as páginas não usam o Firebase direto).
 - Cores e fontes só em `brand.css`. Ícones novos só em `sprite.svg`.
 - Mudou as regras? Atualize `firebase/firestore.rules` **e** cole de novo no console do Firebase.
-- Ao publicar mudanças, aumente a versão em `sw.js` (ex.: `ispeak-v8` → `ispeak-v9`) para os celulares pegarem a versão nova.
+- Ao publicar mudanças, aumente a versão em `sw.js` (ex.: `ispeak-v10` → `ispeak-v11`): é isso que dispara a atualização automática nos aparelhos.
 
 ## Configuração do Firebase (passo a passo)
 
@@ -90,6 +90,14 @@ O formato do arquivo está explicado no topo de `assets/js/lib/importar.js`.
 ## Limites do plano gratuito (Spark)
 
 Por dia: 50 mil leituras, 20 mil gravações, 20 mil exclusões. Total: 1 GB de dados. Para uma turma de professora particular, sobra muito. O Firebase **não pausa** o projeto por falta de uso.
+
+## Atualização rápida do site
+
+- O app **sempre confere com o servidor** antes de usar a cópia guardada: o que muda no GitHub aparece na próxima vez que a página abre.
+- Ao abrir o app, ao voltar para ele e a cada 10 minutos, o site verifica se há **versão nova** (a versão em `sw.js`). Havendo, **atualiza sozinho**.
+- Se a pessoa estiver **digitando** ou no meio de um **homework / editor não salvo**, aparece o aviso *“Nova versão do ISpeak disponível — Atualizar”*, para não perder nada.
+- **Perfil → Atualizar o app**: força a atualização na hora.
+- **Link de emergência:** qualquer página com `?atualizar=1` no fim (ex.: `…/plataforma-ingles/?atualizar=1`) apaga as cópias guardadas e carrega a versão nova.
 
 ## Instalar como app
 
