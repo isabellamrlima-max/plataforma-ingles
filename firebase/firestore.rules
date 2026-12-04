@@ -171,6 +171,18 @@ service cloud.firestore {
       allow update: if professora() && muda().hasOnly(['nota_professora', 'comentario', 'pendente_correcao']);
     }
 
+    // Aulas dadas (Conteúdos): a professora registra; cada aluno vê só as aulas dele
+    match /aulas/{id} {
+      allow get, list: if professora() || (logado() && request.auth.uid in resource.data.alunos);
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['tema', 'data', 'alunos', 'observacoes', 'criado_em', 'atualizado_em'])
+        && texto(request.resource.data.tema, 200)
+        && texto(request.resource.data.data, 10)
+        && request.resource.data.alunos is list && request.resource.data.alunos.size() <= 200
+        && textoOuNulo(request.resource.data.observacoes, 3000);
+      allow delete: if professora();
+    }
+
     // Cada tentativa enviada
     match /entregas/{id} {
       allow get: if professora() || (logado() && resource.data.aluno == request.auth.uid);

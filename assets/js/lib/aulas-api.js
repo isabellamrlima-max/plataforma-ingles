@@ -1,0 +1,62 @@
+// ============================================================
+// AULAS DADAS (Conteúdos) — registro de cada aula: tema, data,
+// alunos presentes e observações. Coleção aulas/<id>.
+// A professora vê e edita todas; cada aluno vê só as aulas dele.
+// ============================================================
+import { DEMO, store } from "./core.js";
+import { fb, iso } from "./firebase.js";
+
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || String(b.criado_em).localeCompare(String(a.criado_em)));
+
+// ---------- Modo demonstração ----------
+const KEY = "demo_aulas_v1";
+const hoje = () => new Date().toISOString().slice(0, 10);
+const demoSeed = () => [
+  { id: "a1", tema: "Simple Present – affirmative and negative", data: hoje(), alunos: ["demo-aluno", "demo-pedro"], observacoes: "Revisar he/she/it + s.", criado_em: new Date().toISOString() },
+  { id: "a2", tema: "Verb To Be", data: "2026-11-27", alunos: ["demo-aluno"], observacoes: "", criado_em: "2026-11-27T12:00:00Z" },
+];
+const demoList = () => { try { return JSON.parse(store.get(KEY)) || demoSeed(); } catch { return demoSeed(); } };
+const demoSave = (l) => store.set(KEY, JSON.stringify(l));
+
+const daBase = (d) => {
+  const a = d.data();
+  return { id: d.id, tema: a.tema, data: a.data, alunos: a.alunos || [], observacoes: a.observacoes || "", criado_em: iso(a.criado_em) };
+};
+
+/** Professora: todas as aulas, da mais recente para a mais antiga. */
+export async function listarAulas() {
+  if (DEMO) return ordenar(demoList());
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.collection(fs, "aulas"));
+  return ordenar(snap.docs.map(daBase));
+}
+
+/** Professora: cria ou atualiza uma aula. */
+export async function salvarAula({ id, tema, data, alunos, observacoes }) {
+  const dados = { tema: tema.trim(), data, alunos: [...new Set(alunos)], observacoes: (observacoes || "").trim() };
+  if (DEMO) {
+    const l = demoList();
+    const i = l.findIndex((x) => x.id === id);
+    if (i >= 0) l[i] = { ...l[i], ...dados };
+    else l.unshift({ id: uuid(), ...dados, criado_em: new Date().toISOString() });
+    return demoSave(l);
+  }
+  const { fs, F } = await fb();
+  if (id) await F.updateDoc(F.doc(fs, "aulas", id), { ...dados, atualizado_em: F.serverTimestamp() });
+  else await F.addDoc(F.collection(fs, "aulas"), { ...dados, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+}
+
+export async function excluirAula(id) {
+  if (DEMO) return demoSave(demoList().filter((x) => x.id !== id));
+  const { fs, F } = await fb();
+  await F.deleteDoc(F.doc(fs, "aulas", id));
+}
+
+/** Aluno: só as aulas em que ele foi incluído. */
+export async function minhasAulas(uid) {
+  if (DEMO) return ordenar(demoList().filter((a) => a.alunos.includes(uid)));
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.query(F.collection(fs, "aulas"), F.where("alunos", "array-contains", uid)));
+  return ordenar(snap.docs.map(daBase));
+}

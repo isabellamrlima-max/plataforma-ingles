@@ -114,3 +114,12 @@ export async function definirNivel(uid, nivel) {
   const { fs, F } = await fb();
   await F.updateDoc(F.doc(fs, "perfis", uid), { nivel: nivel || null });
 }
+
+/** Lista simples de alunos (nome, foto, nível) — sem estatísticas. */
+export async function listarAlunosBasico() {
+  if (DEMO) return DEMO_ALUNOS.map(demoAluno);
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.query(F.collection(fs, "perfis"), F.where("papel", "==", "aluno")));
+  return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome, email: d.data().email, nivel: d.data().nivel ?? null, avatar_url: d.data().avatar_url || null }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
