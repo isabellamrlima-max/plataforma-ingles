@@ -1,6 +1,6 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo.
-const CACHE = "ispeak-v7";
+const CACHE = "ispeak-v8";
 const SHELL = [
   "./",
   "aluno-homework-fazer.html",
@@ -12,7 +12,6 @@ const SHELL = [
   "prof-homework-editor.html",
   "prof-homework.html",
   "professora.html",
-  "redefinir-senha.html",
   "manifest.webmanifest",
   "assets/css/app.css",
   "assets/css/brand.css",
@@ -28,19 +27,21 @@ const SHELL = [
   "assets/icons/icon-512.png",
   "assets/icons/sprite.svg",
   "assets/js/config.js",
+  "assets/js/lib/convites-api.js",
   "assets/js/lib/core.js",
+  "assets/js/lib/firebase.js",
   "assets/js/lib/homework-api.js",
   "assets/js/lib/questoes.js",
   "assets/js/pages/aluno-homework-fazer.js",
   "assets/js/pages/aluno-homework.js",
   "assets/js/pages/aluno.js",
+  "assets/js/pages/configurar.js",
   "assets/js/pages/login.js",
   "assets/js/pages/perfil.js",
   "assets/js/pages/prof-convites.js",
   "assets/js/pages/prof-homework-editor.js",
   "assets/js/pages/prof-homework.js",
   "assets/js/pages/professora.js",
-  "assets/js/pages/redefinir.js",
 ];
 
 self.addEventListener("install", (e) => {

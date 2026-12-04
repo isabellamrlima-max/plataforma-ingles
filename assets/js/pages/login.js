@@ -1,4 +1,6 @@
-import { DEMO, HOME, db, getProfile, store, friendlyError, registerSW, setTitle } from "../lib/core.js";
+import { DEMO, HOME, getProfile, store, friendlyError, registerSW, setTitle } from "../lib/core.js";
+import { fb } from "../lib/firebase.js";
+import { verificarConvite, criarConta } from "../lib/convites-api.js";
 
 setTitle("Entrar");
 registerSW();
@@ -78,11 +80,10 @@ $("f-login").addEventListener("submit", async (e) => {
 
   busy(e.target, true, "Entrando...");
   try {
-    const sb = await db();
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    const { auth, A } = await fb();
+    await A.signInWithEmailAndPassword(auth, email, password);
     const p = await getProfile();
-    if (!p) throw new Error("Perfil não encontrado.");
+    if (!p) { await (await fb()).auth.signOut(); throw new Error("Perfil não encontrado."); }
     location.replace(HOME[p.papel]);
   } catch (err) {
     alertMsg("a-login", err.message === "Perfil não encontrado." ? "Sua conta não tem perfil. Fale com a professora." : friendlyError(err));
@@ -100,13 +101,7 @@ $("f-check").addEventListener("submit", async (e) => {
 
   busy(e.target, true, "Conferindo...");
   try {
-    let status = "ok";
-    if (!DEMO) {
-      const sb = await db();
-      const { data, error } = await sb.rpc("verificar_pre_cadastro", { p_email: email, p_nascimento: nascimento });
-      if (error) throw error;
-      status = data;
-    }
+    const status = await verificarConvite(email, nascimento);
     if (status === "nao_encontrado") {
       alertMsg("a-check", "Não encontramos um convite com esses dados. Confira o e-mail e a data, ou fale com a professora.");
     } else if (status === "ja_cadastrado") {
@@ -147,24 +142,9 @@ $("f-signup").addEventListener("submit", async (e) => {
 
   busy(e.target, true, "Criando conta...");
   try {
-    const sb = await db();
-    const redirect = new URL("index.html", location.href).href;
-    const { data, error } = await sb.auth.signUp({
-      email: checked.email,
-      password: pass,
-      options: {
-        emailRedirectTo: redirect,
-        // O banco confere estes dados de novo antes de criar a conta
-        data: { nome, telefone, data_nascimento: checked.nascimento },
-      },
-    });
-    if (error) throw error;
-    if (data.session) {
-      const p = await getProfile();
-      return location.replace(HOME[p?.papel] || "index.html");
-    }
-    $("confirm-email").textContent = checked.email;
-    show("v-confirm");
+    // O banco confere o convite de novo antes de criar o perfil (regras do Firestore)
+    const papel = await criarConta({ email: checked.email, nascimento: checked.nascimento, nome, telefone, senha: pass });
+    return location.replace(HOME[papel] || "index.html");
   } catch (err) {
     alertMsg("a-signup", friendlyError(err));
   }
@@ -179,11 +159,13 @@ $("f-forgot").addEventListener("submit", async (e) => {
   busy(e.target, true, "Enviando...");
   try {
     if (!DEMO) {
-      const sb = await db();
-      const { error } = await sb.auth.resetPasswordForEmail(email, {
-        redirectTo: new URL("redefinir-senha.html", location.href).href,
-      });
-      if (error) throw error;
+      const { auth, A } = await fb();
+      try {
+        await A.sendPasswordResetEmail(auth, email, { url: new URL("index.html", location.href).href });
+      } catch (err) {
+        // não revela se o e-mail tem cadastro
+        if (err?.code !== "auth/user-not-found") throw err;
+      }
     }
     alertMsg("a-forgot", "Se este e-mail tiver cadastro, você receberá o link em instantes.", "ok");
   } catch (err) {

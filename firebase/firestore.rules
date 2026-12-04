@@ -1,0 +1,176 @@
+rules_version = '2';
+
+// ============================================================
+// ISpeak — REGRAS DE SEGURANÇA DO BANCO (Firestore)
+// São elas que protegem os dados: o site é público, o banco não.
+// Cole este arquivo inteiro em: Firebase console → Firestore
+// Database → aba "Regras" → Publicar.
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funções de apoio ----------
+    function logado() { return request.auth != null; }
+    function eu(uid) { return logado() && request.auth.uid == uid; }
+    function convite(chave) { return get(/databases/$(database)/documents/convites/$(chave)).data; }
+    function meuPerfil() { return get(/databases/$(database)/documents/perfis/$(request.auth.uid)); }
+    function professora() {
+      return logado()
+        && exists(/databases/$(database)/documents/perfis/$(request.auth.uid))
+        && meuPerfil().data.papel == 'professora';
+    }
+    function muda() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function texto(v, max) { return v is string && v.size() <= max; }
+    function textoOuNulo(v, max) { return v == null || texto(v, max); }
+
+    // ---------- Configuração inicial ----------
+    // Marca que o convite da professora já foi criado (só uma vez).
+    match /config/professora {
+      allow get: if true;
+      allow create: if request.resource.data.keys().hasOnly(['chave', 'criado_em'])
+        && request.resource.data.criado_em == request.time
+        && getAfter(/databases/$(database)/documents/convites/$(request.resource.data.chave)).data.papel == 'professora';
+    }
+
+    // ---------- Convites (pré-cadastro) ----------
+    // O id do convite é um código feito do e-mail + nascimento:
+    // só quem sabe os dois consegue abrir o convite.
+    match /convites/{chave} {
+      allow get: if true;
+      allow list: if professora();
+
+      // Professora cria convites de aluno
+      allow create: if professora()
+        && request.resource.data.keys().hasOnly(['email', 'data_nascimento', 'nivel', 'papel', 'usado_em', 'criado_em'])
+        && request.resource.data.papel == 'aluno'
+        && request.resource.data.usado_em == null
+        && texto(request.resource.data.email, 200)
+        && texto(request.resource.data.data_nascimento, 10)
+        && textoOuNulo(request.resource.data.nivel, 40)
+        && request.resource.data.criado_em == request.time;
+
+      // Configuração inicial: o convite da professora, uma única vez
+      allow create: if !exists(/databases/$(database)/documents/config/professora)
+        && getAfter(/databases/$(database)/documents/config/professora).data.chave == chave
+        && request.resource.data.keys().hasOnly(['email', 'data_nascimento', 'nivel', 'papel', 'usado_em', 'criado_em'])
+        && request.resource.data.papel == 'professora'
+        && request.resource.data.nivel == null
+        && request.resource.data.usado_em == null
+        && texto(request.resource.data.email, 200)
+        && texto(request.resource.data.data_nascimento, 10)
+        && request.resource.data.criado_em == request.time;
+
+      // Quem está criando a conta marca o próprio convite como usado
+      allow update: if logado()
+        && resource.data.usado_em == null
+        && resource.data.email == request.auth.token.email
+        && muda().hasOnly(['usado_em', 'uid'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.usado_em == request.time
+        && existsAfter(/databases/$(database)/documents/perfis/$(request.auth.uid));
+
+      // Professora corrige ou apaga convites de aluno ainda não usados
+      allow update: if professora()
+        && resource.data.papel == 'aluno' && resource.data.usado_em == null
+        && muda().hasOnly(['nivel']);
+      allow delete: if professora() && resource.data.papel == 'aluno' && resource.data.usado_em == null;
+    }
+
+    // ---------- Perfis ----------
+    match /perfis/{uid} {
+      allow get: if eu(uid) || professora();
+      allow list: if professora();
+
+      // Criado só no primeiro acesso, conferindo o convite
+      allow create: if eu(uid)
+        && request.resource.data.keys().hasOnly(['email', 'nome', 'telefone', 'data_nascimento', 'papel', 'nivel', 'avatar_url', 'convite', 'criado_em'])
+        && request.resource.data.email == request.auth.token.email
+        && texto(request.resource.data.nome, 120)
+        && textoOuNulo(request.resource.data.telefone, 30)
+        && request.resource.data.avatar_url == null
+        && request.resource.data.criado_em == request.time
+        && convite(request.resource.data.convite).email == request.auth.token.email
+        && convite(request.resource.data.convite).data_nascimento == request.resource.data.data_nascimento
+        && convite(request.resource.data.convite).usado_em == null
+        && convite(request.resource.data.convite).papel == request.resource.data.papel
+        && convite(request.resource.data.convite).nivel == request.resource.data.nivel;
+
+      // A própria pessoa muda nome, telefone, nascimento e foto (nunca e-mail, papel ou nível)
+      allow update: if eu(uid)
+        && muda().hasOnly(['nome', 'telefone', 'data_nascimento', 'avatar_url'])
+        && texto(request.resource.data.nome, 120)
+        && textoOuNulo(request.resource.data.telefone, 30)
+        && texto(request.resource.data.data_nascimento, 10)
+        && textoOuNulo(request.resource.data.avatar_url, 400000);
+
+      // A professora pode definir o nível do aluno
+      allow update: if professora() && !eu(uid)
+        && muda().hasOnly(['nivel'])
+        && textoOuNulo(request.resource.data.nivel, 40);
+    }
+
+    // ---------- Homework ----------
+    match /homeworks/{id} {
+      allow get: if professora() || (logado() && resource.data.publicado == true);
+      allow list: if professora() || (logado() && resource.data.publicado == true);
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['titulo', 'nivel', 'conteudo', 'instrucoes', 'publicado', 'total', 'atualizado_em', 'questoes'])
+        && texto(request.resource.data.titulo, 200)
+        && request.resource.data.publicado is bool;
+      allow delete: if professora();
+    }
+
+    // Gabarito: a professora sempre; o aluno só depois de enviar respostas
+    match /gabaritos/{id} {
+      allow get: if professora()
+        || (logado() && exists(/databases/$(database)/documents/resultados/$(id + '_' + request.auth.uid)));
+      allow create, update, delete: if professora();
+    }
+
+    // Imagens das questões (guardadas como texto, até ~900 KB)
+    match /imagens/{id} {
+      allow get: if logado();
+      allow create: if professora()
+        && request.resource.data.keys().hasOnly(['data', 'criado_em'])
+        && texto(request.resource.data.data, 950000);
+      allow delete: if professora();
+    }
+
+    // Última nota de cada aluno em cada homework: resultados/<homework>_<aluno>
+    match /resultados/{id} {
+      allow get: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+      allow list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+
+      // O aluno registra o próprio envio
+      allow create, update: if logado()
+        && id == request.resource.data.hw + '_' + request.auth.uid
+        && request.resource.data.aluno == request.auth.uid
+        && exists(/databases/$(database)/documents/homeworks/$(request.resource.data.hw))
+        && ((resource == null && request.resource.data.keys().hasOnly(['hw', 'aluno', 'entrega', 'nota', 'pendente_correcao', 'enviado_em']))
+            || (resource != null && muda().hasOnly(['entrega', 'nota', 'pendente_correcao', 'enviado_em'])));
+
+      // A professora avalia (nota da professora e comentário)
+      allow update: if professora() && muda().hasOnly(['nota_professora', 'comentario', 'pendente_correcao']);
+    }
+
+    // Cada tentativa enviada
+    match /entregas/{id} {
+      allow get: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+      allow list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+
+      allow create: if logado()
+        && request.resource.data.aluno == request.auth.uid
+        && request.resource.data.keys().hasOnly(['hw', 'aluno', 'respostas', 'nota', 'pendente_correcao', 'detalhes', 'enviado_em'])
+        && request.resource.data.nota == null
+        && request.resource.data.enviado_em == request.time
+        && exists(/databases/$(database)/documents/homeworks/$(request.resource.data.hw));
+
+      // Depois de enviar, o aluno grava a nota uma única vez (as respostas não mudam)
+      allow update: if logado() && resource.data.aluno == request.auth.uid
+        && resource.data.nota == null && resource.data.detalhes == null
+        && muda().hasOnly(['nota', 'pendente_correcao', 'detalhes']);
+
+      allow update: if professora() && muda().hasOnly(['nota_professora', 'comentario']);
+    }
+  }
+}

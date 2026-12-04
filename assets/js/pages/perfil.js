@@ -1,7 +1,8 @@
 import {
-  DEMO, HOME, PAPEL_LABEL, db, requireRole, logout, renderAvatar, saveDemoProfile,
+  HOME, PAPEL_LABEL, requireRole, logout, renderAvatar, atualizarPerfil,
   toast, friendlyError, registerSW, setTitle,
 } from "../lib/core.js";
+import { imagemParaTexto } from "../lib/firebase.js";
 
 setTitle("Meu perfil");
 registerSW();
@@ -48,53 +49,17 @@ function fillForm() {
   else $("level-field").remove();
 }
 
-// ---------- Foto: tratar imagem (recorte quadrado 512px) ----------
-async function toSquareJpeg(source) {
-  const bmp = source instanceof Blob ? await loadImage(source) : source;
-  const w = bmp.videoWidth || bmp.naturalWidth || bmp.width;
-  const h = bmp.videoHeight || bmp.naturalHeight || bmp.height;
-  const side = Math.min(w, h);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext("2d");
-  const mirror = source instanceof HTMLVideoElement; // selfie da webcam sai espelhada
-  if (mirror) { ctx.translate(512, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(bmp, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 512, 512);
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("imagem"))), "image/jpeg", 0.86));
-}
-
-function loadImage(blob) {
-  return new Promise((res, rej) => {
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); res(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("formato")); };
-    img.src = url;
-  });
-}
-
-const blobToDataUrl = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+// ---------- Foto: recorte quadrado 400px, guardado como texto no próprio perfil ----------
+// (sem Cloud Storage: funciona no plano gratuito do Firebase)
+const toSquareJpeg = (source) =>
+  imagemParaTexto(source, { max: 400, quadrado: true, qualidade: 0.82, espelhar: source instanceof HTMLVideoElement });
 
 // ---------- Foto: salvar ----------
 async function savePhoto(source) {
   $("photo-busy").hidden = false;
   try {
-    const blob = await toSquareJpeg(source);
-    let url;
-    if (DEMO) {
-      url = await blobToDataUrl(blob);
-      saveDemoProfile(p.papel, { avatar_url: url });
-    } else {
-      const sb = await db();
-      const path = `${p.id}/avatar.jpg`;
-      const { error: upErr } = await sb.storage.from("avatars")
-        .upload(path, blob, { upsert: true, contentType: "image/jpeg", cacheControl: "3600" });
-      if (upErr) throw upErr;
-      const { data } = sb.storage.from("avatars").getPublicUrl(path);
-      url = `${data.publicUrl}?v=${Date.now()}`; // força o navegador a mostrar a foto nova
-      const { error } = await sb.from("perfis").update({ avatar_url: url }).eq("id", p.id);
-      if (error) throw error;
-    }
+    const url = typeof source === "string" ? source : await toSquareJpeg(source);
+    await atualizarPerfil(p, { avatar_url: url });
     p = { ...p, avatar_url: url };
     paint();
     toast("Foto atualizada ✨");
@@ -107,13 +72,7 @@ async function savePhoto(source) {
 async function removePhoto() {
   if (!confirm("Remover sua foto de perfil?")) return;
   try {
-    if (DEMO) saveDemoProfile(p.papel, { avatar_url: null });
-    else {
-      const sb = await db();
-      await sb.storage.from("avatars").remove([`${p.id}/avatar.jpg`]);
-      const { error } = await sb.from("perfis").update({ avatar_url: null }).eq("id", p.id);
-      if (error) throw error;
-    }
+    await atualizarPerfil(p, { avatar_url: null });
     p = { ...p, avatar_url: null };
     paint();
     toast("Foto removida.");
@@ -204,12 +163,7 @@ if (p) {
     btn.disabled = true;
     try {
       const changes = { nome, data_nascimento, telefone };
-      if (DEMO) saveDemoProfile(p.papel, changes);
-      else {
-        const sb = await db();
-        const { error } = await sb.from("perfis").update(changes).eq("id", p.id);
-        if (error) throw error;
-      }
+      await atualizarPerfil(p, changes);
       p = { ...p, ...changes };
       paint();
       say("Cadastro atualizado!", "ok");

@@ -1,28 +1,56 @@
 // ============================================================
-// DADOS DE HOMEWORK — conversa com o Supabase.
+// DADOS DE HOMEWORK — Firebase (Firestore).
 // No modo demonstração, guarda tudo neste navegador.
+//
+// Coleções:
+//   homeworks/<id>   título, nível, conteúdo e as questões SEM respostas
+//   gabaritos/<id>   respostas certas (o aluno só lê depois de enviar)
+//   resultados/<homework>_<aluno>  última nota do aluno naquele homework
+//   entregas/<id>    cada tentativa enviada (respostas + nota)
+//   imagens/<id>     imagens das questões, guardadas como texto
 // ============================================================
-import { DEMO, db, store } from "./core.js";
+import { DEMO, store } from "./core.js";
+import { fb, iso, imagemParaTexto } from "./firebase.js";
 import { compilar, corrigirLocal } from "./questoes.js";
 
 export const NIVEIS = ["Iniciante", "Básico", "Intermediário", "Avançado"];
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
-// ---------- Imagens: reduz antes de enviar ----------
-export async function prepararImagem(file, max = 1000) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("formato")); i.src = url; });
-    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * scale);
-    c.height = Math.round(img.naturalHeight * scale);
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((res) => c.toBlob(res, "image/jpeg", 0.82));
-  } finally { URL.revokeObjectURL(url); }
+// ---------- Imagens das questões ----------
+// Cada imagem fica em imagens/<id>; as questões guardam só "img:<id>".
+const imgCache = new Map();
+
+/** Endereço para mostrar uma imagem (aceita "img:<id>" ou um endereço normal). */
+export function imgSrc(v) {
+  if (typeof v === "string" && v.startsWith("img:")) return imgCache.get(v.slice(4)) || "";
+  return v || "";
+}
+
+/** Busca no banco as imagens citadas em qualquer objeto (questões, gabaritos…). */
+export async function carregarImagens(obj) {
+  const ids = [...new Set([...JSON.stringify(obj ?? null).matchAll(/"img:([\w-]+)"/g)].map((m) => m[1]))]
+    .filter((id) => !imgCache.has(id));
+  if (!ids.length || DEMO) return;
+  const { fs, F } = await fb();
+  await Promise.all(ids.map(async (id) => {
+    const snap = await F.getDoc(F.doc(fs, "imagens", id)).catch(() => null);
+    imgCache.set(id, snap?.exists() ? snap.data().data : "");
+  }));
+}
+
+/** Cópia do objeto com as imagens "img:<id>" trocadas pelo conteúdo real. */
+export function resolverImagens(obj) {
+  return JSON.parse(JSON.stringify(obj).replace(/"img:([\w-]+)"/g, (_, id) => JSON.stringify(imgCache.get(id) || "")));
+}
+
+/** Professora: envia imagem de questão. Retorna a referência "img:<id>". */
+export async function enviarImagem(file) {
+  const data = await imagemParaTexto(file, { max: DEMO ? 600 : 900, qualidade: 0.78 });
+  if (DEMO) return data;
+  const { fs, F } = await fb();
+  const ref = await F.addDoc(F.collection(fs, "imagens"), { data, criado_em: F.serverTimestamp() });
+  imgCache.set(ref.id, data);
+  return `img:${ref.id}`;
 }
 
 // ============================================================
@@ -68,17 +96,18 @@ const resumo = (h) => ({ id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h
 // API
 // ============================================================
 
+const meta = (id, h) => ({
+  id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes || "",
+  publicado: !!h.publicado, atualizado_em: iso(h.atualizado_em) || new Date(0).toISOString(),
+  total: h.total ?? (h.questoes || []).length,
+});
+
 /** Professora: todos os homeworks (resumo). */
 export async function listarTodos() {
   if (DEMO) return demoAll().map(resumo).sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
-  const sb = await db();
-  const [{ data, error }, contagem] = await Promise.all([
-    sb.from("homeworks").select("id,titulo,nivel,conteudo,instrucoes,publicado,atualizado_em")
-      .order("atualizado_em", { ascending: false }),
-    contarQuestoes(sb),
-  ]);
-  if (error) throw error;
-  return data.map((h) => ({ ...h, total: contagem[h.id] || 0 }));
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.collection(fs, "homeworks"));
+  return snap.docs.map((d) => meta(d.id, d.data())).sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
 }
 
 /** Professora: homework completo, com gabarito (para editar). */
@@ -88,13 +117,13 @@ export async function carregarParaEditar(id) {
     if (!h) throw new Error("Homework não encontrado.");
     return structuredClone(h);
   }
-  const sb = await db();
-  const [{ data: h, error }, { data: qs, error: e2 }] = await Promise.all([
-    sb.from("homeworks").select("id,titulo,nivel,conteudo,instrucoes,publicado").eq("id", id).single(),
-    sb.rpc("questoes_com_gabarito", { p_homework: id }),
-  ]);
-  if (error || e2) throw error || e2;
-  return { ...h, questoes: qs };
+  const { fs, F } = await fb();
+  const [h, g] = await Promise.all([F.getDoc(F.doc(fs, "homeworks", id)), F.getDoc(F.doc(fs, "gabaritos", id))]);
+  if (!h.exists()) throw new Error("Homework não encontrado.");
+  const resp = g.exists() ? g.data().respostas || {} : {};
+  const questoes = (h.data().questoes || []).map((q) => ({ ...q, gabarito: resp[q.id] || {} }));
+  await carregarImagens(questoes);
+  return { ...meta(id, h.data()), questoes };
 }
 
 /** Professora: salva homework + questões (já compiladas). Retorna o id. */
@@ -109,13 +138,20 @@ export async function salvar(hw, questoes) {
     demoSave(l);
     return id;
   }
-  const sb = await db();
-  const { data, error } = await sb.rpc("salvar_homework", {
-    p_homework: hw,
-    p_questoes: questoes.map(({ id, tipo, enunciado, dados, gabarito }) => ({ id, tipo, enunciado, dados, gabarito })),
+  const { fs, F } = await fb();
+  const ref = hw.id ? F.doc(fs, "homeworks", hw.id) : F.doc(F.collection(fs, "homeworks"));
+  const qs = questoes.map((q) => ({ ...q, id: q.id || uuid() }));
+  const batch = F.writeBatch(fs);
+  batch.set(ref, {
+    titulo: hw.titulo, nivel: hw.nivel, conteudo: hw.conteudo, instrucoes: hw.instrucoes || "",
+    publicado: !!hw.publicado, total: qs.length, atualizado_em: F.serverTimestamp(),
+    questoes: qs.map(({ id, tipo, enunciado, dados }) => ({ id, tipo, enunciado: enunciado || "", dados: dados || {} })),
   });
-  if (error) throw error;
-  return data;
+  batch.set(F.doc(fs, "gabaritos", ref.id), {
+    respostas: Object.fromEntries(qs.map((q) => [q.id, q.gabarito || {}])),
+  });
+  await batch.commit();
+  return ref.id;
 }
 
 export async function publicar(id, publicado) {
@@ -125,16 +161,17 @@ export async function publicar(id, publicado) {
     if (h) { h.publicado = publicado; h.atualizado_em = new Date().toISOString(); }
     return demoSave(l);
   }
-  const sb = await db();
-  const { error } = await sb.from("homeworks").update({ publicado, atualizado_em: new Date().toISOString() }).eq("id", id);
-  if (error) throw error;
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "homeworks", id), { publicado, atualizado_em: F.serverTimestamp() });
 }
 
 export async function excluir(id) {
   if (DEMO) return demoSave(demoAll().filter((x) => x.id !== id));
-  const sb = await db();
-  const { error } = await sb.from("homeworks").delete().eq("id", id);
-  if (error) throw error;
+  const { fs, F } = await fb();
+  const batch = F.writeBatch(fs);
+  batch.delete(F.doc(fs, "homeworks", id));
+  batch.delete(F.doc(fs, "gabaritos", id));
+  await batch.commit();
 }
 
 /** Professora: cópia em rascunho. */
@@ -146,27 +183,13 @@ export async function duplicar(id) {
   );
 }
 
-/** Professora: envia imagem de questão. Retorna a URL pública. */
-export async function enviarImagem(file) {
-  const blob = await prepararImagem(file, DEMO ? 600 : 1000);
-  if (DEMO) return await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
-  const sb = await db();
-  const path = `img/${uuid()}.jpg`;
-  const { error } = await sb.storage.from("homework").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
-  if (error) throw error;
-  return sb.storage.from("homework").getPublicUrl(path).data.publicUrl;
-}
-
-// Conta questões por homework (lê só a coluna homework_id — o gabarito continua protegido)
-async function contarQuestoes(sb) {
-  const { data, error } = await sb.from("questoes").select("homework_id");
-  if (error) throw error;
-  const out = {};
-  data.forEach((q) => { out[q.homework_id] = (out[q.homework_id] || 0) + 1; });
-  return out;
-}
-
 // ---------- Aluno ----------
+
+const resultadoId = (hw, uid) => `${hw}_${uid}`;
+const entregaResumo = (r) => r && {
+  nota: r.nota ?? null, pendente_correcao: !!r.pendente_correcao, nota_professora: r.nota_professora ?? null,
+  comentario: r.comentario || "", enviado_em: iso(r.enviado_em),
+};
 
 /** Aluno: homeworks publicados (todos os níveis) + minhas últimas notas. */
 export async function listarPublicados() {
@@ -174,17 +197,15 @@ export async function listarPublicados() {
     const ent = demoEnt();
     return demoAll().filter((h) => h.publicado).map((h) => ({ ...resumo(h), entrega: ent.find((e) => e.homework_id === h.id) || null }));
   }
-  const sb = await db();
-  const [{ data: hs, error }, { data: ents }, contagem] = await Promise.all([
-    sb.from("homeworks").select("id,titulo,nivel,conteudo,instrucoes,publicado,atualizado_em")
-      .eq("publicado", true).order("conteudo").order("titulo"),
-    sb.from("entregas").select("homework_id,nota,pendente_correcao,nota_professora,enviado_em").order("enviado_em", { ascending: false }),
-    contarQuestoes(sb),
+  const { auth, fs, F } = await fb();
+  const uid = auth.currentUser.uid;
+  const [hs, rs] = await Promise.all([
+    F.getDocs(F.query(F.collection(fs, "homeworks"), F.where("publicado", "==", true))),
+    F.getDocs(F.query(F.collection(fs, "resultados"), F.where("aluno", "==", uid))),
   ]);
-  if (error) throw error;
-  const last = {};
-  (ents || []).forEach((e) => { if (!last[e.homework_id]) last[e.homework_id] = e; });
-  return hs.map((h) => ({ ...h, total: contagem[h.id] || 0, entrega: last[h.id] || null }));
+  const last = Object.fromEntries(rs.docs.map((d) => [d.data().hw, entregaResumo(d.data())]));
+  return hs.docs.map((d) => ({ ...meta(d.id, d.data()), entrega: last[d.id] || null }))
+    .sort((a, b) => a.conteudo.localeCompare(b.conteudo) || a.titulo.localeCompare(b.titulo));
 }
 
 /** Aluno: um homework para fazer (sem gabarito). */
@@ -194,18 +215,18 @@ export async function carregarParaFazer(id) {
     if (!h) throw new Error("Homework indisponível.");
     return { ...resumo(h), questoes: h.questoes.map(pub), entrega: demoEnt().find((e) => e.homework_id === id) || null };
   }
-  const sb = await db();
-  const [{ data: h, error }, { data: qs, error: e2 }, { data: ents }] = await Promise.all([
-    sb.from("homeworks").select("id,titulo,nivel,conteudo,instrucoes").eq("id", id).eq("publicado", true).single(),
-    sb.from("questoes").select("id,ordem,tipo,enunciado,dados").eq("homework_id", id).order("ordem"),
-    sb.from("entregas").select("nota,pendente_correcao,nota_professora,comentario,enviado_em").eq("homework_id", id)
-      .order("enviado_em", { ascending: false }).limit(1),
+  const { auth, fs, F } = await fb();
+  const [h, r] = await Promise.all([
+    F.getDoc(F.doc(fs, "homeworks", id)),
+    F.getDoc(F.doc(fs, "resultados", resultadoId(id, auth.currentUser.uid))),
   ]);
-  if (error || e2) throw new Error("Homework indisponível.");
-  return { ...h, questoes: qs, entrega: ents?.[0] || null };
+  if (!h.exists() || !h.data().publicado) throw new Error("Homework indisponível.");
+  const questoes = h.data().questoes || [];
+  await carregarImagens(questoes);
+  return { ...meta(id, h.data()), questoes: resolverImagens(questoes), entrega: r.exists() ? entregaResumo(r.data()) : null };
 }
 
-/** Aluno: envia respostas. O banco corrige e devolve nota + gabarito. */
+/** Aluno: envia respostas. Depois do envio o gabarito é liberado e a nota é calculada. */
 export async function enviarRespostas(id, respostas) {
   if (DEMO) {
     const h = demoAll().find((x) => x.id === id);
@@ -215,8 +236,28 @@ export async function enviarRespostas(id, respostas) {
     store.set(K.ent, JSON.stringify(ent));
     return res;
   }
-  const sb = await db();
-  const { data, error } = await sb.rpc("enviar_homework", { p_homework: id, p_respostas: respostas });
-  if (error) throw error;
-  return data;
+  const { auth, fs, F } = await fb();
+  const uid = auth.currentUser.uid;
+  const entRef = F.doc(F.collection(fs, "entregas"));
+  const resRef = F.doc(fs, "resultados", resultadoId(id, uid));
+
+  // 1. guarda as respostas (isso libera o gabarito para este aluno)
+  const b1 = F.writeBatch(fs);
+  b1.set(entRef, { hw: id, aluno: uid, respostas, nota: null, pendente_correcao: null, detalhes: null, enviado_em: F.serverTimestamp() });
+  b1.set(resRef, { hw: id, aluno: uid, entrega: entRef.id, nota: null, pendente_correcao: null, enviado_em: F.serverTimestamp() }, { merge: true });
+  await b1.commit();
+
+  // 2. corrige com o gabarito
+  const [h, g] = await Promise.all([F.getDoc(F.doc(fs, "homeworks", id)), F.getDoc(F.doc(fs, "gabaritos", id))]);
+  const resp = g.data().respostas || {};
+  const questoes = (h.data().questoes || []).map((q) => ({ ...q, gabarito: resp[q.id] || {} }));
+  const res = corrigirLocal(questoes, respostas);
+
+  // 3. grava a nota
+  const b2 = F.writeBatch(fs);
+  b2.update(entRef, { nota: res.nota, pendente_correcao: res.pendente, detalhes: res.detalhes });
+  b2.update(resRef, { nota: res.nota, pendente_correcao: res.pendente });
+  await b2.commit();
+  await carregarImagens(res.detalhes);
+  return resolverImagens(res);
 }

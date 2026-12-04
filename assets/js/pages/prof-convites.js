@@ -1,51 +1,11 @@
-import { DEMO, db, store, requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
+import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
+import { listarConvites, criarConvite, apagarConvite } from "../lib/convites-api.js";
 
 setTitle("Pré-cadastro");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
 const p = await requireRole("professora");
-
-// ---------- Acesso aos dados (Supabase ou demonstração) ----------
-const DEMO_KEY = "demo_convites";
-const demoSeed = [
-  { id: 1, email: "ana@exemplo.com", data_nascimento: "2008-03-15", nivel: "Intermediário", usado_em: "2026-10-01T12:00:00Z", nome: "Ana Souza" },
-  { id: 2, email: "pedro@exemplo.com", data_nascimento: "2010-07-02", nivel: "Básico", usado_em: null },
-];
-const demoList = () => { try { return JSON.parse(store.get(DEMO_KEY)) || demoSeed; } catch { return demoSeed; } };
-const demoSave = (l) => store.set(DEMO_KEY, JSON.stringify(l));
-
-const api = {
-  async list() {
-    if (DEMO) return demoList();
-    const sb = await db();
-    const [{ data: inv, error }, { data: perfis }] = await Promise.all([
-      sb.from("pre_cadastro").select("id,email,data_nascimento,nivel,usado_em,criado_em")
-        .eq("papel", "aluno").order("criado_em", { ascending: false }),
-      sb.from("perfis").select("email,nome").eq("papel", "aluno"),
-    ]);
-    if (error) throw error;
-    const nomes = Object.fromEntries((perfis || []).map((x) => [x.email, x.nome]));
-    return inv.map((i) => ({ ...i, nome: nomes[i.email] }));
-  },
-  async add(row) {
-    if (DEMO) {
-      const l = demoList();
-      if (l.some((x) => x.email === row.email)) throw { code: "23505" };
-      l.unshift({ id: Date.now(), usado_em: null, ...row });
-      return demoSave(l);
-    }
-    const sb = await db();
-    const { error } = await sb.from("pre_cadastro").insert({ ...row, papel: "aluno" });
-    if (error) throw error;
-  },
-  async remove(id) {
-    if (DEMO) return demoSave(demoList().filter((x) => x.id !== id));
-    const sb = await db();
-    const { error } = await sb.from("pre_cadastro").delete().eq("id", id).is("usado_em", null);
-    if (error) throw error;
-  },
-};
 
 // ---------- Interface ----------
 let all = [];
@@ -88,7 +48,7 @@ function render() {
 
 async function load() {
   try {
-    all = await api.list();
+    all = await listarConvites();
   } catch (err) {
     all = [];
     toast(friendlyError(err));
@@ -112,11 +72,11 @@ if (p) {
   $("list").addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-del]");
     if (!btn) return;
-    const id = Number(btn.dataset.del);
+    const id = btn.dataset.del;
     const inv = all.find((x) => x.id === id);
     if (!confirm(`Apagar o convite de ${inv?.email}?`)) return;
     try {
-      await api.remove(id);
+      await apagarConvite(id);
       toast("Convite apagado.");
       load();
     } catch (err) { toast(friendlyError(err)); }
@@ -133,12 +93,12 @@ if (p) {
     const btn = e.target.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
-      await api.add({ email, data_nascimento, nivel });
+      await criarConvite({ email, data_nascimento, nivel });
       say(`Convite criado! Avise o aluno para entrar em “Primeiro acesso” com ${email}.`, "ok");
       e.target.reset();
       load();
     } catch (err) {
-      say(err?.code === "23505" ? "Este e-mail já tem um convite." : friendlyError(err));
+      say(err?.code === "duplicado" ? "Este e-mail já tem um convite." : friendlyError(err));
     }
     btn.disabled = false;
   });

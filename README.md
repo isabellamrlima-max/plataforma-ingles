@@ -1,13 +1,13 @@
 # ISpeak by Isabella
 
-Plataforma de inglês da professora Isabella: site responsivo (celular e computador), instalável como app (PWA), hospedado no GitHub Pages, com banco de dados no Supabase.
+Plataforma de inglês da professora Isabella: site responsivo (celular e computador), instalável como app (PWA), hospedado no GitHub Pages, com banco de dados e login no **Firebase** (plano gratuito Spark, sem cartão).
 
 ## Organização das pastas
 
 ```
 plataforma-ingles/
 ├── index.html                  Login · primeiro acesso · esqueci a senha
-├── redefinir-senha.html        Tela aberta pelo link de nova senha
+├── configurar.html             Configuração inicial (cadastro da professora, uma vez só)
 ├── perfil.html                 Meu perfil (aluno e professora)
 │
 ├── aluno.html                  Área do aluno (início)
@@ -28,17 +28,17 @@ plataforma-ingles/
 │   │   ├── sprite.svg          todos os ícones do site
 │   │   └── *.png               ícone do app (monograma IS)
 │   └── js/
-│       ├── config.js           ← URL e chave do Supabase
+│       ├── config.js           ← dados do Firebase (firebaseConfig)
 │       ├── lib/
+│       │   ├── firebase.js     conexão com o Firebase (único lugar que o carrega)
 │       │   ├── core.js         login, perfil, avisos (todas as páginas)
-│       │   ├── questoes.js     motor dos 7 tipos de questão
-│       │   └── homework-api.js leitura e gravação de homework
+│       │   ├── convites-api.js pré-cadastro e criação de conta
+│       │   ├── homework-api.js leitura e gravação de homework
+│       │   └── questoes.js     motor dos 7 tipos de questão
 │       └── pages/              um arquivo por página (mesmo nome do .html)
 │
-├── supabase/                   scripts do banco — rodar EM ORDEM
-│   ├── 01_login.sql            login, pré-cadastro e perfis
-│   ├── 02_perfil.sql           fotos de perfil
-│   └── 03_homework.sql         homework, questões, correção automática
+├── firebase/
+│   └── firestore.rules         regras de segurança do banco
 │
 ├── manifest.webmanifest        dados do app (nome, ícone, cores)
 ├── sw.js                       faz o site funcionar como app / offline
@@ -48,33 +48,41 @@ plataforma-ingles/
 **Regras para manter organizado**
 - Cada página nova = um `.html` na raiz + um `.js` com o mesmo nome em `assets/js/pages/`.
 - Páginas só da professora começam com `prof-`; só do aluno, com `aluno-`.
+- Tudo que fala com o Firebase fica em `assets/js/lib/` (as páginas não usam o Firebase direto).
 - Cores e fontes só em `brand.css`. Ícones novos só em `sprite.svg`.
-- Cada bloco novo do banco = um script numerado em `supabase/` (`02_…sql`, `03_…sql`).
-- Ao publicar mudanças, aumente a versão em `sw.js` (ex.: `ispeak-v4` → `ispeak-v5`) para os celulares pegarem a versão nova.
+- Mudou as regras? Atualize `firebase/firestore.rules` **e** cole de novo no console do Firebase.
+- Ao publicar mudanças, aumente a versão em `sw.js` (ex.: `ispeak-v8` → `ispeak-v9`) para os celulares pegarem a versão nova.
 
-## Configuração (resumo)
+## Configuração do Firebase (passo a passo)
 
-1. **Supabase:** criar projeto → SQL Editor → rodar os scripts de `supabase/` **em ordem** (01, 02…). No 01, editar antes a linha ✏️ com e-mail e nascimento da professora.
-2. **Chaves:** Project Settings → API Keys → colar URL e chave *publishable* em `assets/js/config.js`. Nunca usar a chave *secret* / *service_role*.
-3. **Login:** Authentication → URL Configuration
-   - Site URL: `https://isabellamrlima-max.github.io/plataforma-ingles/`
-   - Redirect URLs: `https://isabellamrlima-max.github.io/plataforma-ingles/**`
-4. **GitHub Pages:** repositório público → Settings → Pages → Deploy from a branch → `main` / `(root)`.
+1. **Criar o projeto:** [console.firebase.google.com](https://console.firebase.google.com) → *Criar um projeto* → nome `ispeak` → pode desligar o Google Analytics → *Criar*.
+2. **Login por e-mail:** menu *Criação* (Build) → **Authentication** → *Vamos começar* → **E-mail/senha** → ativar só a primeira chave → *Salvar*.
+3. **Banco de dados:** *Criação* → **Firestore Database** → *Criar banco de dados* → local **southamerica-east1 (São Paulo)** → **modo de produção** → *Criar*.
+4. **Regras de segurança:** ainda no Firestore, aba **Regras** → apague o que estiver lá → cole todo o conteúdo de `firebase/firestore.rules` → **Publicar**.
+5. **Dados do site:** ⚙️ *Configurações do projeto* → *Geral* → em *Seus apps*, clique no ícone **`</>`** (Web) → apelido `ispeak-site` → **não** marque Firebase Hosting → *Registrar app*. Copie os valores de `firebaseConfig` para `assets/js/config.js`.
+6. **Endereço autorizado:** *Authentication* → *Configurações* → **Domínios autorizados** → *Adicionar domínio* → `isabellamrlima-max.github.io` (e, quando tiver, o domínio próprio).
+7. **E-mails em português:** *Authentication* → *Modelos* → ícone de idioma → **Português (Brasil)**.
+8. **Publicar e cadastrar a professora:** suba os arquivos no GitHub, abra `…/configurar.html`, informe e-mail e nascimento da professora. Depois: login → **Primeiro acesso** com os mesmos dados.
+   ⚠️ Faça isso logo depois de publicar: a página só funciona uma vez.
+
+## Como funciona o acesso
+
+- A **professora** é cadastrada uma única vez em `configurar.html` e ativa a conta em "Primeiro acesso".
+- Ela cadastra os **alunos** em *Pré-cadastrar aluno* (e-mail + nascimento + nível).
+- O aluno usa "Primeiro acesso", confirma esses dados e cria a senha.
+- O banco só aceita criar um perfil que bata com um convite livre, e só a professora vê a lista de convites.
 
 ## Homework
 
 - **Tipos de questão:** múltipla escolha, completar frase, marcar figura, associar, verdadeiro ou falso, ordenar palavras e resposta escrita.
 - **Completar frase:** a resposta vai entre colchetes — `I [wake up] at 7.` Mais de uma resposta aceita: `[don't|do not]`.
-- **Correção:** feita no banco de dados. O aluno nunca recebe o gabarito antes de enviar. Maiúsculas, espaços extras e pontuação final não contam como erro.
-- **Nota:** de 0 a 10, só com as questões automáticas (completar e associar valem pontos parciais). Resposta escrita fica "aguardando correção da professora".
-- O aluno pode refazer quantas vezes quiser; todas as tentativas ficam salvas.
+- **Gabarito protegido:** fica separado das questões. O aluno só consegue ler depois de enviar as respostas.
+- **Nota:** de 0 a 10, só com as questões automáticas (completar e associar valem pontos parciais). Resposta escrita fica "aguardando correção da professora". Todas as respostas enviadas ficam guardadas.
+- **Imagens e fotos:** são reduzidas e guardadas dentro do próprio banco (sem Cloud Storage, que hoje exige plano pago).
 
-## Como funciona o acesso
+## Limites do plano gratuito (Spark)
 
-- A **professora** é cadastrada uma única vez pelo script SQL e ativa a conta em "Primeiro acesso".
-- Ela cadastra os **alunos** em *Pré-cadastrar aluno* (e-mail + nascimento + nível).
-- O aluno usa "Primeiro acesso", confirma esses dados e cria a senha.
-- O banco recusa qualquer cadastro sem convite válido, e só a professora vê a lista de convites.
+Por dia: 50 mil leituras, 20 mil gravações, 20 mil exclusões. Total: 1 GB de dados. Para uma turma de professora particular, sobra muito. O Firebase **não pausa** o projeto por falta de uso.
 
 ## Instalar como app
 
@@ -84,3 +92,4 @@ plataforma-ingles/
 ## Testar no computador
 
 Na pasta do projeto: `python3 -m http.server 8000` → abrir `http://localhost:8000`.
+Com `config.js` vazio, o site abre em **modo demonstração** (botões para ver as duas áreas).

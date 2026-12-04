@@ -1,4 +1,5 @@
-import { DEMO, db, requireRole, logout, renderAvatar, bindSoon, registerSW, setTitle } from "../lib/core.js";
+import { DEMO, requireRole, logout, renderAvatar, bindSoon, registerSW, setTitle } from "../lib/core.js";
+import { contarPendentes } from "../lib/convites-api.js";
 
 setTitle("Área da professora");
 registerSW();
@@ -24,13 +25,7 @@ if (p) {
 
   // Quantos alunos ainda não fizeram o primeiro acesso
   try {
-    let pend = 1;
-    if (!DEMO) {
-      const sb = await db();
-      const { count } = await sb.from("pre_cadastro").select("id", { count: "exact", head: true })
-        .eq("papel", "aluno").is("usado_em", null);
-      pend = count || 0;
-    }
+    const pend = await contarPendentes();
     if (pend) document.getElementById("pend-count").textContent = `${pend} aguardando primeiro acesso`;
   } catch {}
 }

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Configuração inicial · ISpeak</title>
+  <meta name="robots" content="noindex">
+  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <meta name="theme-color" content="#f5f1eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ISpeak">
+  <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<div class="auth">
+  <main class="auth-main" style="justify-content:center">
+    <div class="auth-brand" style="display:flex">
+      <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+      <hr class="rule">
+      <span class="eyebrow">Configuração inicial</span>
+    </div>
+    <section class="view">
+      <h1 class="auth-title">Cadastro da professora</h1>
+      <p class="auth-sub">Use uma única vez, logo depois de criar o Firebase. Depois disso esta página fica bloqueada.</p>
+      <form class="form" id="f-setup" novalidate>
+        <div class="field">
+          <label for="p-email">E-mail da professora</label>
+          <input class="input" id="p-email" type="email" autocomplete="email" inputmode="email" placeholder="professora@exemplo.com" required>
+        </div>
+        <div class="field">
+          <label for="p-birth">Data de nascimento</label>
+          <input class="input" id="p-birth" type="date" min="1920-01-01" required>
+        </div>
+        <div class="alert" id="a-setup" role="alert"></div>
+        <button class="btn btn-primary" type="submit">Criar convite da professora</button>
+      </form>
+      <p class="auth-sub" style="margin-top:22px;font-size:1rem">Depois, abra <a href="index.html">a página de login</a> → <b>Primeiro acesso</b> com esse mesmo e-mail e data.</p>
+    </section>
+  </main>
+</div>
+<script type="module" src="assets/js/pages/configurar.js"></script>
+</body>
+</html>

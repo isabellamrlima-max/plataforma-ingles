@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { NIVEIS, listarTodos, carregarParaEditar, salvar, enviarImagem } from "../lib/homework-api.js";
+import { NIVEIS, listarTodos, carregarParaEditar, salvar, enviarImagem, imgSrc, resolverImagens } from "../lib/homework-api.js";
 import {
   TIPOS, esc, icon, blankFonte, parseLacunas, validar, compilar, corrigirLocal,
   renderQuestao, wireQuestoes, lerTodas, mostrarCorrecao,
@@ -68,7 +68,7 @@ function campos(q, i) {
         <div class="img-slots">${f.imagens.map((im, j) => `
           <div class="img-slot ${f.correta === j && im.url ? "is-right" : ""}">
             <button class="img-drop" type="button" data-act="pick-img" data-j="${j}" aria-label="Escolher imagem ${j + 1}">
-              ${im.url ? `<img src="${esc(im.url)}" alt="">` : `<span>${icon("upload")}Enviar imagem</span>`}
+              ${im.url ? `<img src="${esc(imgSrc(im.url))}" alt="">` : `<span>${icon("upload")}Enviar imagem</span>`}
             </button>
             <input class="input" type="text" value="${esc(im.legenda)}" data-f="legenda" data-j="${j}" placeholder="Legenda (opcional)">
             <div class="img-slot-foot">
@@ -129,7 +129,7 @@ function card(q, i) {
       </div>
       ${campos(q, i)}
       <div class="support-img">
-        ${q.imagem ? `<img src="${esc(q.imagem)}" alt="">
+        ${q.imagem ? `<img src="${esc(imgSrc(q.imagem))}" alt="">
           <button class="add-row" type="button" data-act="support">${icon("upload")}Trocar imagem</button>
           <button class="add-row" type="button" data-act="rm-support">${icon("x")}Remover</button>`
         : `<button class="add-row" type="button" data-act="support">${icon("image")}Imagem de apoio (opcional)</button>`}
@@ -307,7 +307,7 @@ async function save(publicado) {
 let preview = [];
 function openPreview() {
   lerMeta();
-  preview = qs.filter((q) => !validar(q)).map((q) => ({ id: q.id, tipo: q.tipo, enunciado: q.enunciado.trim(), ...compilar(q) }));
+  preview = resolverImagens(qs.filter((q) => !validar(q)).map((q) => ({ id: q.id, tipo: q.tipo, enunciado: q.enunciado.trim(), ...compilar(q) })));
   const skipped = qs.length - preview.length;
   $("pv-title").textContent = hw.titulo || "Sem título";
   $("pv-body").innerHTML =
