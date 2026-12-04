@@ -96,6 +96,11 @@ const resumo = (h) => ({ id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h
 // API
 // ============================================================
 
+// O Firestore não aceita "lista dentro de lista" (ex.: lacunas com várias
+// respostas aceitas). Por isso cada gabarito é guardado como texto (JSON).
+const gabParaBanco = (g) => JSON.stringify(g || {});
+const gabDoBanco = (v) => { if (typeof v !== "string") return v || {}; try { return JSON.parse(v); } catch { return {}; } };
+
 const meta = (id, h) => ({
   id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes || "",
   publicado: !!h.publicado, atualizado_em: iso(h.atualizado_em) || new Date(0).toISOString(),
@@ -121,7 +126,7 @@ export async function carregarParaEditar(id) {
   const [h, g] = await Promise.all([F.getDoc(F.doc(fs, "homeworks", id)), F.getDoc(F.doc(fs, "gabaritos", id))]);
   if (!h.exists()) throw new Error("Homework não encontrado.");
   const resp = g.exists() ? g.data().respostas || {} : {};
-  const questoes = (h.data().questoes || []).map((q) => ({ ...q, gabarito: resp[q.id] || {} }));
+  const questoes = (h.data().questoes || []).map((q) => ({ ...q, gabarito: gabDoBanco(resp[q.id]) }));
   await carregarImagens(questoes);
   return { ...meta(id, h.data()), questoes };
 }
@@ -148,7 +153,7 @@ export async function salvar(hw, questoes) {
     questoes: qs.map(({ id, tipo, enunciado, dados }) => ({ id, tipo, enunciado: enunciado || "", dados: dados || {} })),
   });
   batch.set(F.doc(fs, "gabaritos", ref.id), {
-    respostas: Object.fromEntries(qs.map((q) => [q.id, q.gabarito || {}])),
+    respostas: Object.fromEntries(qs.map((q) => [q.id, gabParaBanco(q.gabarito)])),
   });
   await batch.commit();
   return ref.id;
@@ -250,12 +255,13 @@ export async function enviarRespostas(id, respostas) {
   // 2. corrige com o gabarito
   const [h, g] = await Promise.all([F.getDoc(F.doc(fs, "homeworks", id)), F.getDoc(F.doc(fs, "gabaritos", id))]);
   const resp = g.data().respostas || {};
-  const questoes = (h.data().questoes || []).map((q) => ({ ...q, gabarito: resp[q.id] || {} }));
+  const questoes = (h.data().questoes || []).map((q) => ({ ...q, gabarito: gabDoBanco(resp[q.id]) }));
   const res = corrigirLocal(questoes, respostas);
 
   // 3. grava a nota
   const b2 = F.writeBatch(fs);
-  b2.update(entRef, { nota: res.nota, pendente_correcao: res.pendente, detalhes: res.detalhes });
+  // na entrega fica só a pontuação de cada questão (o gabarito já está em gabaritos/)
+  b2.update(entRef, { nota: res.nota, pendente_correcao: res.pendente, detalhes: res.detalhes.map(({ id, pontos }) => ({ id, pontos })) });
   b2.update(resRef, { nota: res.nota, pendente_correcao: res.pendente });
   await b2.commit();
   await carregarImagens(res.detalhes);
