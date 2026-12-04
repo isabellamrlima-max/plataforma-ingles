@@ -746,12 +746,13 @@ a.btn { text-decoration: none; }
 .next-list .row-card b { display: block; font-weight: 500; color: var(--ink); text-transform: capitalize; }
 .next-list .row-card.is-cancel strong { text-decoration: line-through; color: var(--ink-3); }
 
-.slot-wrap { position: relative; }
-.slot-wrap .slot { padding-right: 44px; }
-.slot-ok { position: absolute; top: 7px; right: 7px; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--ok); background: var(--card); color: var(--ok); display: grid; place-items: center; cursor: pointer; }
+.slot-wrap.st-agendada { background: var(--blush-soft); border-left: 3px solid var(--ink); border-radius: 10px; display: grid; }
+.slot-wrap.st-agendada .slot { background: none; border-left: 0; border-radius: 10px 10px 0 0; }
+.slot-wrap.st-agendada:hover { background: var(--blush); }
+.slot-ok { margin: 0 10px 10px; height: 34px; padding: 0 12px; border: 1.5px solid var(--ok); border-radius: 999px; background: var(--card); color: var(--ok); font: 500 .84rem var(--sans); display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
 .slot-ok:hover { background: var(--ok); color: #fff; }
-.slot-ok svg { width: 15px; height: 15px; }
-@media (min-width: 1000px) { .slot-ok { width: 26px; height: 26px; top: 6px; right: 6px; } .slot-wrap .slot { padding-right: 36px; } }
+.slot-ok svg { width: 15px; height: 15px; flex: none; }
+@media (min-width: 1000px) { .slot-ok { margin: 0 8px 8px; height: 30px; font-size: .8rem; } }
 
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {

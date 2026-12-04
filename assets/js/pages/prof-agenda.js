@@ -62,7 +62,7 @@ function render() {
         <button class="day-add" type="button" data-add="${dia}" aria-label="Agendar em ${longa(dia)}">${icon("plus")}</button>
       </header>
       ${doDia.length ? doDia.map((a) => `
-        <div class="slot-wrap">
+        <div class="slot-wrap st-${a.status}">
         <button type="button" class="slot st-${a.status}" data-item="${a.id}">
           <span class="slot-time">${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></span>
           <span class="slot-who">
@@ -71,7 +71,7 @@ function render() {
           </span>
           ${a.status !== "agendada" ? `<span class="slot-tag">${STATUS[a.status]}</span>` : a.local ? `<span class="slot-tag soft">${ehLink(a.local) ? "Online" : "Presencial"}</span>` : ""}
         </button>
-        ${a.status === "agendada" ? `<button type="button" class="slot-ok" data-ok="${a.id}" title="Marcar como dada" aria-label="Marcar aula das ${a.hora} como dada">${icon("check")}</button>` : ""}
+        ${a.status === "agendada" ? `<button type="button" class="slot-ok" data-ok="${a.id}" aria-label="Marcar aula das ${a.hora} como dada">${icon("check")}<span>Pronto</span></button>` : ""}
         </div>`).join("") : `<p class="day-free">Livre</p>`}
     </section>`;
   }).join("");
