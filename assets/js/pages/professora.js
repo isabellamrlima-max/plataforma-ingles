@@ -1,5 +1,7 @@
-import { DEMO, requireRole, logout, renderAvatar, bindSoon, registerSW, setTitle } from "../lib/core.js";
+import { requireRole, logout, renderAvatar, firstName, bindSoon, registerSW, setTitle } from "../lib/core.js";
 import { contarPendentes } from "../lib/convites-api.js";
+import { listarPeriodo, hojeTexto } from "../lib/agenda-api.js";
+import { listarAlunosBasico } from "../lib/alunos-api.js";
 
 setTitle("Área da professora");
 registerSW();
@@ -10,17 +12,19 @@ if (p) {
 
   document.getElementById("logout").addEventListener("click", logout);
 
-  // A agenda real entra num próximo bloco (tabela "aulas"). Exemplo no modo demo:
-  const demo = [
-    { hora: "14:00", aluno: "Ana", turma: "Inglês intermediário" },
-    { hora: "16:00", aluno: "Pedro", turma: "Conversação" },
-  ];
+  // Aulas de hoje (da Agenda)
   const box = document.getElementById("agenda");
-  box.innerHTML = DEMO
-    ? `<div class="agenda">${demo
-        .map((a) => `<a class="row-card" href="#" data-soon="Aula"><strong>${a.hora}</strong><span>${a.aluno} • ${a.turma}</span><svg class="chev"><use href="assets/icons/sprite.svg#chev"/></svg></a>`)
-        .join("")}</div>`
-    : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;
+  try {
+    const hoje = hojeTexto();
+    const [aulas, alunos] = await Promise.all([listarPeriodo(hoje, hoje), listarAlunosBasico()]);
+    const nome = Object.fromEntries(alunos.map((a) => [a.id, firstName(a.nome)]));
+    const ativas = aulas.filter((a) => a.status !== "cancelada");
+    box.innerHTML = ativas.length
+      ? `<div class="agenda">${ativas.map((a) => `<a class="row-card" href="prof-agenda.html"><strong>${a.hora}</strong><span>${a.alunos.map((id) => nome[id]).filter(Boolean).join(", ") || "Aula"}${a.status === "realizada" ? " · dada ✓" : ""}</span><svg class="chev"><use href="assets/icons/sprite.svg#chev"/></svg></a>`).join("")}</div>`
+      : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;
+  } catch {
+    box.innerHTML = `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;
+  }
   bindSoon();
 
   // Quantos alunos ainda não fizeram o primeiro acesso

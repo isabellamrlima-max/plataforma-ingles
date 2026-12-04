@@ -1,0 +1,211 @@
+import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
+import { listarAlunosBasico } from "../lib/alunos-api.js";
+import {
+  STATUS, listarPeriodo, salvarItem, definirStatus, excluirItem, copiarSemanaAnterior,
+  hojeTexto, segundaDe, somarDias, deTexto, horaFim, ehLink,
+} from "../lib/agenda-api.js";
+import { criarSeletor } from "../lib/seletor-alunos.js";
+import { esc, icon } from "../lib/questoes.js";
+
+setTitle("Agenda");
+registerSW();
+
+const $ = (id) => document.getElementById(id);
+const p = await requireRole("professora");
+
+const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+const curta = (s) => deTexto(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+const longa = (s) => {
+  const t = deTexto(s).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const mesCurto = (s) => deTexto(s).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "");
+
+let segunda = segundaDe(new URLSearchParams(location.search).get("semana") || hojeTexto());
+let itens = [];
+let alunos = [];
+let mapa = {};
+let editando = null;
+let seletor = null;
+
+// ---------- Semana ----------
+async function carregar() {
+  $("week").classList.add("is-busy");
+  try { itens = await listarPeriodo(segunda, somarDias(segunda, 6)); }
+  catch (err) { itens = []; toast(friendlyError(err)); }
+  $("week").classList.remove("is-busy");
+  render();
+}
+
+function nomes(ids) {
+  const l = ids.map((id) => mapa[id]).filter(Boolean);
+  return l.length ? l.map((a) => firstName(a.nome)).join(", ") : "Sem aluno";
+}
+
+function render() {
+  const fim = somarDias(segunda, 6);
+  const ano = deTexto(fim).getFullYear();
+  $("wk-label").textContent = `${mesCurto(segunda)} – ${mesCurto(fim)} ${ano}`;
+  const ativas = itens.filter((i) => i.status !== "cancelada").length;
+  const canc = itens.length - ativas;
+  $("wk-sum").textContent = itens.length ? `${ativas} aula(s)${canc ? ` · ${canc} cancelada(s)` : ""}` : "Semana vazia";
+  $("wk-today").hidden = segunda === segundaDe(hojeTexto());
+  history.replaceState(null, "", segunda === segundaDe(hojeTexto()) ? location.pathname : `?semana=${segunda}`);
+
+  const hoje = hojeTexto();
+  $("week").innerHTML = DIAS.map((nome, i) => {
+    const dia = somarDias(segunda, i);
+    const doDia = itens.filter((x) => x.data === dia);
+    return `<section class="day ${dia === hoje ? "is-today" : ""} ${dia < hoje ? "is-past" : ""} ${doDia.length ? "" : "is-empty"}" aria-label="${longa(dia)}">
+      <header class="day-head">
+        <span><strong>${nome}</strong> ${curta(dia)}${dia === hoje ? ' <em class="today-tag">hoje</em>' : ""}</span>
+        <button class="day-add" type="button" data-add="${dia}" aria-label="Agendar em ${longa(dia)}">${icon("plus")}</button>
+      </header>
+      ${doDia.length ? doDia.map((a) => `
+        <button type="button" class="slot st-${a.status}" data-item="${a.id}">
+          <span class="slot-time">${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></span>
+          <span class="slot-who">
+            <span class="stack">${a.alunos.slice(0, 3).map((id) => `<span class="avatar xs" data-av="${esc(id)}"></span>`).join("")}</span>
+            <span class="slot-names">${esc(nomes(a.alunos))}</span>
+          </span>
+          ${a.status !== "agendada" ? `<span class="slot-tag">${STATUS[a.status]}</span>` : a.local ? `<span class="slot-tag soft">${ehLink(a.local) ? "Online" : "Presencial"}</span>` : ""}
+        </button>`).join("") : `<p class="day-free">Livre</p>`}
+    </section>`;
+  }).join("");
+  $("week").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
+}
+
+// ---------- Formulário (agendar / editar) ----------
+const dlgForm = $("dlg-form");
+function abrirForm(item = null, dia = null) {
+  editando = item?.id || null;
+  $("f-title").textContent = item ? "Editar aula" : "Agendar aula";
+  $("f-eyebrow").textContent = item ? longa(item.data) : "Agenda";
+  $("g-save").textContent = item ? "Salvar" : "Agendar";
+  $("g-data").value = item?.data || dia || (segunda <= hojeTexto() && hojeTexto() <= somarDias(segunda, 6) ? hojeTexto() : segunda);
+  $("g-hora").value = item?.hora || "";
+  $("g-dur").value = String(item?.duracao || 60);
+  $("g-local").value = item?.local || "";
+  $("g-obs").value = item?.obs || "";
+  $("g-alert").className = "alert";
+  seletor.set(item?.alunos || []);
+  dlgForm.showModal();
+  if (!item) $("g-hora").focus();
+}
+
+function conflito(dados) {
+  const ini = (h) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
+  const s = ini(dados.hora), e = s + Number(dados.duracao);
+  return itens.find((x) => x.id !== editando && x.data === dados.data && x.status !== "cancelada" && ini(x.hora) < e && s < ini(x.hora) + x.duracao);
+}
+
+$("f-ag").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const dados = { id: editando, data: $("g-data").value, hora: $("g-hora").value, duracao: Number($("g-dur").value), alunos: seletor.get(), local: $("g-local").value, obs: $("g-obs").value };
+  const say = (m) => { $("g-alert").className = "alert err show"; $("g-alert").textContent = m; };
+  if (!dados.data) return say("Escolha a data.");
+  if (!dados.hora) return say("Escolha o horário.");
+  if (!dados.alunos.length) return say("Selecione pelo menos um aluno.");
+  const c = conflito(dados);
+  if (c && !confirm(`Já existe aula às ${c.hora} nesse dia (${nomes(c.alunos)}). Agendar mesmo assim?`)) return;
+  const old = editando ? itens.find((x) => x.id === editando) : null;
+  if (old) dados.status = old.status;
+  $("g-save").disabled = true;
+  try {
+    await salvarItem(dados);
+    dlgForm.close();
+    toast(editando ? "Aula atualizada." : "Aula agendada.");
+    // Se mudou a aula para outra semana, vai junto
+    if (segundaDe(dados.data) !== segunda) segunda = segundaDe(dados.data);
+    await carregar();
+  } catch (err) { say(friendlyError(err)); }
+  $("g-save").disabled = false;
+});
+
+// ---------- Detalhes de uma aula ----------
+const dlgItem = $("dlg-item");
+function abrirItem(id) {
+  const a = itens.find((x) => x.id === id);
+  if (!a) return;
+  $("i-when").textContent = longa(a.data);
+  $("i-title").textContent = `${a.hora} – ${horaFim(a.hora, a.duracao)}`;
+  const quem = a.alunos.map((uid) => mapa[uid] || { id: uid, nome: "Aluno removido" });
+  $("i-body").innerHTML = `
+    <div class="item-status st-${a.status}">${STATUS[a.status]}</div>
+    <ul class="item-people">${quem.map((s) => `<li><span class="avatar sm" data-av="${esc(s.id)}"></span>${esc(s.nome)}</li>`).join("")}</ul>
+    <dl class="item-info">
+      <dt>Duração</dt><dd>${a.duracao} min</dd>
+      ${a.local ? `<dt>Local</dt><dd>${ehLink(a.local) ? `<a href="${esc(a.local)}" target="_blank" rel="noopener">${esc(a.local)}</a>` : esc(a.local)}</dd>` : ""}
+      ${a.obs ? `<dt>Observação</dt><dd>${esc(a.obs)}</dd>` : ""}
+    </dl>`;
+  $("i-body").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
+  const acts = {
+    agendada: `
+      <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
+      <button class="act" type="button" data-do="cancelar">${icon("x")}Cancelar aula</button>
+      <button class="act primary" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
+      <a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("check")}Marcar como dada</a>`,
+    cancelada: `
+      <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
+      <button class="btn btn-primary" type="button" data-do="reativar">Reativar aula</button>`,
+    realizada: `
+      <button class="act" type="button" data-do="reativar">Desfazer “dada”</button>
+      <a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Conteúdos</a>`,
+  };
+  $("i-actions").innerHTML = acts[a.status];
+  $("i-actions").dataset.id = a.id;
+  dlgItem.showModal();
+}
+
+$("i-actions").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-do]");
+  if (!b) return;
+  const a = itens.find((x) => x.id === $("i-actions").dataset.id);
+  const acao = b.dataset.do;
+  if (acao === "editar") { dlgItem.close(); return abrirForm(a); }
+  try {
+    if (acao === "cancelar") {
+      if (!confirm(`Cancelar a aula de ${longa(a.data)} às ${a.hora}? Os alunos verão como cancelada.`)) return;
+      await definirStatus(a.id, "cancelada"); toast("Aula cancelada.");
+    } else if (acao === "reativar") {
+      await definirStatus(a.id, "agendada"); toast("Aula reativada.");
+    } else if (acao === "excluir") {
+      if (!confirm("Excluir esta aula da agenda? Ela some também para os alunos.")) return;
+      await excluirItem(a.id); toast("Aula excluída.");
+    }
+    dlgItem.close();
+    await carregar();
+  } catch (err) { toast(friendlyError(err)); }
+});
+
+// ---------- Início ----------
+if (p) {
+  $("logout").addEventListener("click", logout);
+  try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
+  mapa = Object.fromEntries(alunos.map((a) => [a.id, a]));
+  seletor = criarSeletor("gpick", alunos);
+  await carregar();
+
+  $("wk-prev").addEventListener("click", () => { segunda = somarDias(segunda, -7); carregar(); });
+  $("wk-next").addEventListener("click", () => { segunda = somarDias(segunda, 7); carregar(); });
+  $("wk-today").addEventListener("click", () => { segunda = segundaDe(hojeTexto()); carregar(); });
+  $("btn-new").addEventListener("click", () => abrirForm());
+  $("week").addEventListener("click", (e) => {
+    const add = e.target.closest("[data-add]");
+    if (add) return abrirForm(null, add.dataset.add);
+    const it = e.target.closest("[data-item]");
+    if (it) abrirItem(it.dataset.item);
+  });
+  $("btn-copy").addEventListener("click", async () => {
+    if (!confirm(`Copiar as aulas da semana anterior (${mesCurto(somarDias(segunda, -7))} – ${mesCurto(somarDias(segunda, -1))}) para esta semana? Depois você ajusta o que mudar.`)) return;
+    try {
+      const n = await copiarSemanaAnterior(segunda);
+      toast(n ? `${n} aula(s) copiada(s). Ajuste o que mudar.` : "Nada para copiar: a semana anterior está vazia ou já foi copiada.");
+      await carregar();
+    } catch (err) { toast(friendlyError(err)); }
+  });
+  document.querySelectorAll("dialog").forEach((d) => {
+    d.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => d.close()));
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+  });
+}

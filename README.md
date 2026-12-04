@@ -12,12 +12,14 @@ plataforma-ingles/
 │
 ├── aluno.html                  Área do aluno (início)
 ├── aluno-homework.html         Escolher homework por nível e conteúdo
+├── aluno-agenda.html           Minhas aulas: próximas aulas, link, salvar no calendário
 ├── aluno-conteudos.html        Aulas que o aluno teve (tema, data, observações)
 ├── aluno-homework-fazer.html   Fazer o homework e ver a nota
 │
 ├── professora.html             Área da professora (início)
 ├── prof-alunos.html            Meus Alunos (lista, nível, desempenho)
 ├── prof-aluno.html             Um aluno: tentativas, acertos e erros
+├── prof-agenda.html            Agenda semanal: agendar, remarcar, cancelar, copiar semana
 ├── prof-conteudos.html         Conteúdos: registrar aulas dadas e filtrar por aluno
 ├── prof-convites.html          Pré-cadastro de alunos
 ├── prof-homework.html          Banco de homework (lista)

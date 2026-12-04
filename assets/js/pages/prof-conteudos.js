@@ -2,6 +2,8 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle, render
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarAulas, salvarAula, excluirAula } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { criarSeletor } from "../lib/seletor-alunos.js";
+import { obterItem, definirStatus } from "../lib/agenda-api.js";
 
 setTitle("Conteúdos");
 registerSW();
@@ -20,28 +22,11 @@ const dataLonga = (s) => {
 
 let alunos = [];
 let aulas = [];
-let selecionados = new Set();
+let seletor = null;
+let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "Marcar como dada"
 let editando = null;
 let filtro = "";
 const porId = () => Object.fromEntries(alunos.map((a) => [a.id, a]));
-
-// ---------- Seleção de alunos (com foto) ----------
-function renderPick() {
-  const q = $("pick-q").value.trim().toLowerCase();
-  const lista = alunos.filter((a) => !q || a.nome.toLowerCase().includes(q));
-  $("pick").innerHTML = alunos.length
-    ? lista.map((a) => `
-      <button type="button" class="pick" data-id="${esc(a.id)}" aria-pressed="${selecionados.has(a.id)}">
-        <span class="avatar sm" data-av="${esc(a.id)}"></span>
-        <span class="pick-name">${esc(a.nome)}<small>${a.nivel ? esc(a.nivel) : "Sem nível"}</small></span>
-        <span class="pick-check">${icon("check")}</span>
-      </button>`).join("") || `<p class="hint">Nenhum aluno com esse nome.</p>`
-    : `<p class="hint">Ainda não há alunos. Eles aparecem aqui depois do primeiro acesso.</p>`;
-  lista.forEach((a) => renderAvatar($("pick").querySelector(`[data-av="${CSS.escape(a.id)}"]`), a));
-  const n = selecionados.size;
-  $("pick-count").textContent = n ? `${n} aluno(s) selecionado(s).` : "Nenhum aluno selecionado.";
-  $("pick-all").textContent = n === alunos.length && n ? "Limpar seleção" : "Selecionar todos";
-}
 
 // ---------- Filtro por aluno na lista ----------
 function renderFiltro() {
@@ -86,7 +71,8 @@ function say(msg, kind = "err") {
 
 function limparForm() {
   editando = null;
-  selecionados = new Set();
+  daAgenda = null;
+  seletor.set([]);
   $("f-aula").reset();
   $("a-data").value = hoje();
   $("t-form").textContent = "Nova aula";
@@ -95,7 +81,6 @@ function limparForm() {
   $("btn-cancel").hidden = true;
   $("a-alert").className = "alert";
   setUnsaved(false);
-  renderPick();
   renderAulas();
 }
 
@@ -106,12 +91,11 @@ function editar(id) {
   $("a-tema").value = a.tema;
   $("a-data").value = a.data;
   $("a-obs").value = a.observacoes;
-  selecionados = new Set(a.alunos);
+  seletor.set(a.alunos);
   $("t-form").textContent = "Editar aula";
   $("form-lead").textContent = "Altere e salve.";
   $("btn-save").textContent = "Salvar alterações";
   $("btn-cancel").hidden = false;
-  renderPick();
   renderAulas();
   $("f-aula").closest(".panel").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -126,25 +110,25 @@ if (p) {
   $("logout").addEventListener("click", logout);
   $("a-data").value = hoje();
   try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
-  $("pick-q").hidden = alunos.length < 8;
-  renderPick();
+  seletor = criarSeletor("pick", alunos, { aoMudar: () => setUnsaved(true) });
   await carregar();
 
-  $("pick").addEventListener("click", (e) => {
-    const b = e.target.closest(".pick");
-    if (!b) return;
-    const id = b.dataset.id;
-    selecionados.has(id) ? selecionados.delete(id) : selecionados.add(id);
-    setUnsaved(true);
-    renderPick();
-  });
-  $("pick-q").addEventListener("input", renderPick);
-  $("pick-all").addEventListener("click", () => {
-    selecionados = selecionados.size === alunos.length ? new Set() : new Set(alunos.map((a) => a.id));
-    renderPick();
-  });
+  // Vindo da Agenda: já preenche data e alunos da aula marcada
+  if (daAgenda) {
+    try {
+      const g = await obterItem(daAgenda);
+      if (g) {
+        $("a-data").value = g.data;
+        seletor.set(g.alunos);
+        $("form-lead").textContent = `Aula das ${g.hora} na agenda. Escreva o tema para marcá-la como dada.`;
+        $("btn-cancel").hidden = false;
+        $("a-tema").focus();
+      } else daAgenda = null;
+    } catch { daAgenda = null; }
+  }
+
   $("f-aula").addEventListener("input", () => setUnsaved(true));
-  $("btn-cancel").addEventListener("click", limparForm);
+  $("btn-cancel").addEventListener("click", () => { if (daAgenda) history.replaceState(null, "", location.pathname); limparForm(); });
 
   $("f-aula").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -152,12 +136,16 @@ if (p) {
     const data = $("a-data").value;
     if (!tema) return say("Escreva o tema da aula.");
     if (!data) return say("Informe a data da aula.");
-    if (!selecionados.size) return say("Selecione pelo menos um aluno.");
+    if (!seletor.get().length) return say("Selecione pelo menos um aluno.");
     const btn = $("btn-save");
     btn.disabled = true;
     try {
-      await salvarAula({ id: editando, tema, data, alunos: [...selecionados], observacoes: $("a-obs").value });
-      toast(editando ? "Aula atualizada." : "Aula registrada.");
+      const novoId = await salvarAula({ id: editando, tema, data, alunos: seletor.get(), observacoes: $("a-obs").value });
+      if (daAgenda && !editando) {
+        await definirStatus(daAgenda, "realizada", novoId);
+        history.replaceState(null, "", location.pathname);
+      }
+      toast(editando ? "Aula atualizada." : daAgenda ? "Aula registrada e marcada como dada na agenda." : "Aula registrada.");
       limparForm();
       await carregar();
     } catch (err) {

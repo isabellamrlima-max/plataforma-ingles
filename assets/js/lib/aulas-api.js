@@ -32,19 +32,25 @@ export async function listarAulas() {
   return ordenar(snap.docs.map(daBase));
 }
 
-/** Professora: cria ou atualiza uma aula. */
+/** Professora: cria ou atualiza uma aula. Devolve o id. */
 export async function salvarAula({ id, tema, data, alunos, observacoes }) {
   const dados = { tema: tema.trim(), data, alunos: [...new Set(alunos)], observacoes: (observacoes || "").trim() };
   if (DEMO) {
     const l = demoList();
     const i = l.findIndex((x) => x.id === id);
+    const novo = i >= 0 ? id : uuid();
     if (i >= 0) l[i] = { ...l[i], ...dados };
-    else l.unshift({ id: uuid(), ...dados, criado_em: new Date().toISOString() });
-    return demoSave(l);
+    else l.unshift({ id: novo, ...dados, criado_em: new Date().toISOString() });
+    demoSave(l);
+    return novo;
   }
   const { fs, F } = await fb();
-  if (id) await F.updateDoc(F.doc(fs, "aulas", id), { ...dados, atualizado_em: F.serverTimestamp() });
-  else await F.addDoc(F.collection(fs, "aulas"), { ...dados, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+  if (id) {
+    await F.updateDoc(F.doc(fs, "aulas", id), { ...dados, atualizado_em: F.serverTimestamp() });
+    return id;
+  }
+  const ref = await F.addDoc(F.collection(fs, "aulas"), { ...dados, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+  return ref.id;
 }
 
 export async function excluirAula(id) {

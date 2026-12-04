@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Agenda · ISpeak</title>
+  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <meta name="theme-color" content="#f5f1eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ISpeak">
+  <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="is-loading">
+<div class="loader" role="status" aria-live="polite">
+  <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+  <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  <p class="loader-msg">Don't freak out! It's just loading...</p>
+</div>
+<main class="shell">
+  <header class="topbar">
+    <a class="logo" href="professora.html" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
+    <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
+  </header>
+
+  <div class="page-head with-action">
+    <div>
+      <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
+      <h1 class="page-title">Agenda</h1>
+      <p class="hello-sub">Monte a semana e ajuste quando precisar.</p>
+    </div>
+    <div class="head-actions stack-sm">
+      <button class="btn btn-soft btn-new" type="button" id="btn-copy"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#copy"/></svg>Copiar semana anterior</button>
+      <button class="btn btn-primary btn-new" type="button" id="btn-new"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Agendar aula</button>
+    </div>
+  </div>
+
+  <div class="week-nav">
+    <button class="icon-btn round" type="button" id="wk-prev" aria-label="Semana anterior"><svg aria-hidden="true" class="flip"><use href="assets/icons/sprite.svg#chev"/></svg></button>
+    <div class="week-label"><strong id="wk-label"></strong><small id="wk-sum"></small></div>
+    <button class="icon-btn round" type="button" id="wk-next" aria-label="Próxima semana"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></button>
+    <button class="text-link" type="button" id="wk-today">Esta semana</button>
+  </div>
+
+  <div class="week" id="week" aria-live="polite"></div>
+  <footer class="foot">
+    <p class="tagline">A new language opens new doors.</p>
+    <span class="eyebrow">ISpeak by Isabella</span>
+  </footer>
+</main>
+
+<!-- Agendar / editar aula -->
+<dialog class="sheet" id="dlg-form" aria-labelledby="f-title">
+  <form class="sheet-form" id="f-ag" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow" id="f-eyebrow">Agenda</span><h2 id="f-title">Agendar aula</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <div class="row3">
+        <div class="field"><label for="g-data">Data</label><input class="input" id="g-data" type="date" required></div>
+        <div class="field"><label for="g-hora">Horário</label><input class="input" id="g-hora" type="time" step="300" required></div>
+        <div class="field"><label for="g-dur">Duração</label><select class="input" id="g-dur"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>60 min</option><option value="90">90 min</option><option value="120">120 min</option></select></div>
+      </div>
+      <div class="field">
+        <div class="pick-head">
+          <label id="l-gpick">Alunos</label>
+          <button class="text-link" type="button" id="gpick-all">Selecionar todos</button>
+        </div>
+        <input class="input pick-search" id="gpick-q" type="search" placeholder="Buscar aluno" aria-label="Buscar aluno" hidden>
+        <div class="pick-list" id="gpick" role="group" aria-labelledby="l-gpick"></div>
+        <small class="hint" id="gpick-count"></small>
+      </div>
+      <div class="field">
+        <label for="g-local">Local ou link <span class="opt-label">(opcional)</span></label>
+        <input class="input" id="g-local" type="text" maxlength="500" placeholder="Ex.: https://meet.google.com/… ou endereço">
+      </div>
+      <div class="field">
+        <label for="g-obs">Observação <span class="opt-label">(opcional)</span></label>
+        <input class="input" id="g-obs" type="text" maxlength="1000" placeholder="Ex.: reposição, aula experimental…">
+      </div>
+      <div class="alert" id="g-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="g-save">Agendar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Detalhes de uma aula -->
+<dialog class="sheet" id="dlg-item" aria-labelledby="i-title">
+  <div class="sheet-head">
+    <div><span class="eyebrow" id="i-when"></span><h2 id="i-title"></h2></div>
+    <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+  </div>
+  <div class="pv-body" id="i-body"></div>
+  <div class="sheet-foot item-actions" id="i-actions"></div>
+</dialog>
+<script type="module" src="assets/js/pages/prof-agenda.js"></script>
+</body>
+</html>
