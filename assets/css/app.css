@@ -739,6 +739,20 @@ a.btn { text-decoration: none; }
 .ag-card.st-realizada .ag-when strong { color: var(--ink-2); }
 .slot-tag.ok { background: var(--ok); }
 
+.next-list { margin-top: 12px; background: var(--card); border: 1px solid var(--line); }
+.next-list .row-card + .row-card { border-top-color: var(--line); }
+.next-list .row-card strong { font-size: 1.35rem; min-width: 74px; border-right-color: var(--line); }
+.next-list .row-card span { font-size: .9rem; }
+.next-list .row-card b { display: block; font-weight: 500; color: var(--ink); text-transform: capitalize; }
+.next-list .row-card.is-cancel strong { text-decoration: line-through; color: var(--ink-3); }
+
+.slot-wrap { position: relative; }
+.slot-wrap .slot { padding-right: 44px; }
+.slot-ok { position: absolute; top: 7px; right: 7px; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--ok); background: var(--card); color: var(--ok); display: grid; place-items: center; cursor: pointer; }
+.slot-ok:hover { background: var(--ok); color: #fff; }
+.slot-ok svg { width: 15px; height: 15px; }
+@media (min-width: 1000px) { .slot-ok { width: 26px; height: 26px; top: 6px; right: 6px; } .slot-wrap .slot { padding-right: 36px; } }
+
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {
   position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60;

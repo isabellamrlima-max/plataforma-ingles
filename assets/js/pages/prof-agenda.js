@@ -62,6 +62,7 @@ function render() {
         <button class="day-add" type="button" data-add="${dia}" aria-label="Agendar em ${longa(dia)}">${icon("plus")}</button>
       </header>
       ${doDia.length ? doDia.map((a) => `
+        <div class="slot-wrap">
         <button type="button" class="slot st-${a.status}" data-item="${a.id}">
           <span class="slot-time">${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></span>
           <span class="slot-who">
@@ -69,7 +70,9 @@ function render() {
             <span class="slot-names">${esc(nomes(a.alunos))}</span>
           </span>
           ${a.status !== "agendada" ? `<span class="slot-tag">${STATUS[a.status]}</span>` : a.local ? `<span class="slot-tag soft">${ehLink(a.local) ? "Online" : "Presencial"}</span>` : ""}
-        </button>`).join("") : `<p class="day-free">Livre</p>`}
+        </button>
+        ${a.status === "agendada" ? `<button type="button" class="slot-ok" data-ok="${a.id}" title="Marcar como dada" aria-label="Marcar aula das ${a.hora} como dada">${icon("check")}</button>` : ""}
+        </div>`).join("") : `<p class="day-free">Livre</p>`}
     </section>`;
   }).join("");
   $("week").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
@@ -144,13 +147,16 @@ function abrirItem(id) {
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
       <button class="act" type="button" data-do="cancelar">${icon("x")}Cancelar aula</button>
       <button class="act primary" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
-      <a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("check")}Marcar como dada</a>`,
+      <button class="btn btn-soft" type="button" data-do="dada">${icon("check")}Marcar como dada</button>
+      <a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Dada + registrar conteúdo</a>`,
     cancelada: `
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
       <button class="btn btn-primary" type="button" data-do="reativar">Reativar aula</button>`,
     realizada: `
       <button class="act" type="button" data-do="reativar">Desfazer “dada”</button>
-      <a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Conteúdos</a>`,
+      ${a.conteudo_id
+        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Conteúdos</a>`
+        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar conteúdo</a>`}`,
   };
   $("i-actions").innerHTML = acts[a.status];
   $("i-actions").dataset.id = a.id;
@@ -164,7 +170,9 @@ $("i-actions").addEventListener("click", async (e) => {
   const acao = b.dataset.do;
   if (acao === "editar") { dlgItem.close(); return abrirForm(a); }
   try {
-    if (acao === "cancelar") {
+    if (acao === "dada") {
+      await definirStatus(a.id, "realizada"); toast("Aula marcada como dada.");
+    } else if (acao === "cancelar") {
       if (!confirm(`Cancelar a aula de ${longa(a.data)} às ${a.hora}? Os alunos verão como cancelada.`)) return;
       await definirStatus(a.id, "cancelada"); toast("Aula cancelada.");
     } else if (acao === "reativar") {
@@ -193,6 +201,13 @@ if (p) {
   $("week").addEventListener("click", (e) => {
     const add = e.target.closest("[data-add]");
     if (add) return abrirForm(null, add.dataset.add);
+    const ok = e.target.closest("[data-ok]");
+    if (ok) {
+      ok.disabled = true;
+      return definirStatus(ok.dataset.ok, "realizada")
+        .then(() => { toast("Aula marcada como dada."); return carregar(); })
+        .catch((err) => { ok.disabled = false; toast(friendlyError(err)); });
+    }
     const it = e.target.closest("[data-item]");
     if (it) abrirItem(it.dataset.item);
   });

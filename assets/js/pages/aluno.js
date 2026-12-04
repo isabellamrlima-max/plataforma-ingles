@@ -12,31 +12,45 @@ if (p) {
 
   document.getElementById("logout").addEventListener("click", logout);
 
-  // Próxima aula marcada pela professora
+  // Próximas aulas: a primeira em destaque, as outras em lista
   const box = document.getElementById("next-lesson");
+  const vazio = `<div class="empty"><strong>Nenhuma aula agendada</strong>Quando a professora marcar sua próxima aula, ela aparece aqui.</div>`;
   try {
     const agora = new Date();
     const hhmm = `${String(agora.getHours()).padStart(2, "0")}:${String(agora.getMinutes()).padStart(2, "0")}`;
-    const prox = (await minhaAgenda(p.id)).find((a) => a.status !== "cancelada" && (a.data > hojeTexto() || horaFim(a.hora, a.duracao) > hhmm));
+    const futuras = (await minhaAgenda(p.id)).filter((a) => a.status !== "realizada" && (a.data > hojeTexto() || horaFim(a.hora, a.duracao) > hhmm));
+    const prox = futuras.find((a) => a.status === "agendada");
+    const resto = futuras.filter((a) => a !== prox);
+    const dia = (s, longo) => s === hojeTexto() ? "Hoje" : s === somarDias(hojeTexto(), 1) ? "Amanhã"
+      : deTexto(s).toLocaleDateString("pt-BR", longo ? { weekday: "long", day: "2-digit", month: "2-digit" } : { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "");
+    const tipo = (a) => (a.local ? (ehLink(a.local) ? " · online" : " · presencial") : "");
+    let html = "";
     if (prox) {
-      const dia = prox.data === hojeTexto() ? "Hoje" : prox.data === somarDias(hojeTexto(), 1) ? "Amanhã"
-        : deTexto(prox.data).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "");
       const [h, m] = prox.hora.split(":").map(Number);
       const ini = deTexto(prox.data); ini.setHours(h, m);
       const min = Math.round((ini - agora) / 60000);
-      const falta = min <= 0 ? "Acontecendo agora" : min < 60 ? `Começa em ${min} min` : min < 24 * 60 ? `Em ${Math.round(min / 60)} h` : "Agendada";
-      box.innerHTML = `<a class="lesson" href="aluno-agenda.html">
-        <div class="lesson-when"><small>${dia}</small><strong>${prox.hora}</strong></div>
+      const falta = min <= 0 ? "Acontecendo agora" : min < 60 ? `Começa em ${min} min` : min < 24 * 60 ? `Em ${Math.round(min / 60)} h` : `Em ${Math.round(min / 1440)} dia(s)`;
+      html += `<a class="lesson" href="aluno-agenda.html">
+        <div class="lesson-when"><small>${dia(prox.data)}</small><strong>${prox.hora}</strong></div>
         <div class="lesson-info">
           <h3>Aula de inglês</h3>
-          <span class="lesson-unit"><svg><use href="assets/icons/sprite.svg#calendar"/></svg>${prox.duracao} min${prox.local ? (ehLink(prox.local) ? " · online" : " · presencial") : ""}</span>
+          <span class="lesson-unit"><svg><use href="assets/icons/sprite.svg#calendar"/></svg>${prox.duracao} min${tipo(prox)}</span>
           <span class="pill">${falta}</span>
         </div>
         <svg class="chev"><use href="assets/icons/sprite.svg#chev"/></svg>
       </a>`;
-    } else box.innerHTML = `<div class="empty"><strong>Nenhuma aula agendada</strong>Quando a professora marcar sua próxima aula, ela aparece aqui.</div>`;
+    }
+    if (resto.length) {
+      html += `<div class="agenda next-list">${resto.map((a) => `
+        <a class="row-card ${a.status === "cancelada" ? "is-cancel" : ""}" href="aluno-agenda.html">
+          <strong>${a.hora}</strong>
+          <span><b>${dia(a.data, true)}</b>${a.status === "cancelada" ? "Cancelada" : `${a.duracao} min${tipo(a)}`}</span>
+          <svg class="chev"><use href="assets/icons/sprite.svg#chev"/></svg>
+        </a>`).join("")}</div>`;
+    }
+    box.innerHTML = html || vazio;
   } catch {
-    box.innerHTML = `<div class="empty"><strong>Nenhuma aula agendada</strong>Quando a professora marcar sua próxima aula, ela aparece aqui.</div>`;
+    box.innerHTML = vazio;
   }
   bindSoon();
 }
