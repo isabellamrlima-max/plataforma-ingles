@@ -889,3 +889,5 @@ a.btn { text-decoration: none; }
 body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 .savebar[hidden] { display: none; }
 .nowrap { white-space: nowrap; }
+/* Coluna da direita do aluno: dois blocos (pacote + aulas) que não podem grudar um sobre o outro */
+.side-col .side { position: static; }
