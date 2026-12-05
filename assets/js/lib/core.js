@@ -208,6 +208,13 @@ function avisarNovaVersao() {
   document.body.appendChild(bar);
 }
 
+// App instalado (tela cheia): marca o <html> para o CSS dar respiro no topo.
+// O iPhone não reconhece "display-mode: standalone" em todas as versões; navigator.standalone sim.
+if (typeof window !== "undefined") {
+  const app = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  document.documentElement.classList.toggle("is-app", app);
+}
+
 // Android / Chrome: o navegador avisa cedo que o site pode ser instalado.
 // Guardamos o aviso para mostrar o nosso botão "Instalar app" (lib/instalar.js).
 if (typeof window !== "undefined") {

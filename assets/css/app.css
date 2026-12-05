@@ -58,7 +58,7 @@ code { font-size: .9em; }
 /* ---------- 3. Layout ---------- */
 .shell { max-width: 1120px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 56px; }
 /* App instalado: o iOS desfoca uma faixa logo abaixo do relógio; damos um respiro extra */
-@media (display-mode: standalone) { .shell { padding-top: calc(34px + env(safe-area-inset-top, 0px)); } }
+html.is-app .shell { padding-top: calc(46px + env(safe-area-inset-top, 0px)); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 30px; }
 .icon-btn {
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card);

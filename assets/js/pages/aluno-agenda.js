@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { minhaAgenda, CONSOME, deTexto, hojeTexto, somarDias, horaFim, ehLink, linkGoogleAgenda, arquivoIcs } from "../lib/agenda-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
-setTitle("Minhas aulas");
+setTitle("Próximas aulas");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +28,7 @@ if (p) {
       <span><b>${dataCurta(a.data)}</b>${a.status === "falta" ? "Conta como aula dada" : `${a.duracao} min`}</span>
       ${a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill">${icon("check")}Dada</span>`}
     </div>`).join("")
-    : `<div class="empty"><strong>Nenhuma aula dada ainda</strong>As aulas que você já teve aparecem aqui.</div>`;
+    : `<div class="empty"><strong>Nenhuma aula concluída ainda</strong>As aulas que você já teve aparecem aqui.</div>`;
   $("list").innerHTML = aulas.length ? aulas.map((a) => `
     <article class="ag-card st-${a.status}">
       <div class="ag-when"><small>${quando(a.data)}</small><strong>${a.hora}</strong><span>até ${horaFim(a.hora, a.duracao)}</span></div>
