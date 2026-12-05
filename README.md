@@ -12,7 +12,7 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
   - A chave fica em `config/pix` (tela **Chave Pix** no Financeiro), **nunca no código**: o repositório é público.
   - `lib/pix.js` monta o "Pix Copia e Cola" (BR Code do Banco Central, com CRC16) com o valor de cada pacote e desenha o QR Code no aparelho (`vendor/qrcode.js`, MIT). O dinheiro vai direto para a conta da professora.
   - O aluno toca em **Já paguei** (grava só `aviso_pagamento`); a professora confere no banco e toca em **Marcar como pago**. Ela também pode marcar como pago quando o aluno paga por outro meio.
-- Pacote não pago, ou aulas dadas além de todos os pacotes, deixam a **faixa vermelha de pendência** no topo de todas as páginas do aluno (`avisoPendencia`, chamada em `requireRole`).
+- Pacote não pago, ou aulas dadas além de todos os pacotes, deixam o **aviso de pendência** (cartão logo abaixo da logo) em todas as páginas do aluno (`avisoPendencia`, chamada em `requireRole`).
 
 
 ## Tips, Avisos e sininho

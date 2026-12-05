@@ -158,7 +158,9 @@ export async function avisoPendencia(p) {
     el.innerHTML = soAnalise
       ? `<strong>Pagamento informado.</strong> <span>Aguardando a confirmação da profa Isabella.</span>`
       : `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">${r.naoPagos.length ? "Pagar com Pix" : "Ver detalhes"}</a>`;
-    document.body.prepend(el);
+    // Abaixo da logo (no topo da tela o iPhone borra o texto, e fica agressivo demais)
+    const bar = document.querySelector(".topbar");
+    bar ? bar.after(el) : document.body.prepend(el);
     return r;
   } catch {
     return null;
