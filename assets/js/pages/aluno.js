@@ -26,7 +26,7 @@ if (p) {
         <div><small>Aviso da profa</small><h3>${x.titulo.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</h3><p class="aviso-resumo">${x.texto.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</p></div>
       </a>`).join("");
     const novos = m.naoLidos(posts, p).filter((x) => x.tipo === "tip").length;
-    if (novos) document.getElementById("tips-sub").textContent = `${novos} dica(s) nova(s)`;
+    if (novos) document.getElementById("tips-sub").textContent = novos === 1 ? "1 dica nova" : `${novos} dicas novas`;
   }).catch(() => {});
 
   // Meu pacote (financeiro)

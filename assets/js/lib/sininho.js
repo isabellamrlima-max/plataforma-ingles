@@ -1,9 +1,14 @@
 // ============================================================
 // SININHO — notificações de Tips e Avisos no topo das páginas do aluno.
 // ============================================================
-import { postsPublicados, naoLidos, marcarLidas, TIPOS_POST } from "./mural-api.js";
+import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mural-api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/** Prévia curta do texto: sem **, sem links, uma linha só. */
+const previa = (t, n = 110) => {
+  const s = String(t || "").replace(/\*\*/g, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+  return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s;
+};
 const quando = (s) => {
   const d = new Date(s), min = Math.round((Date.now() - d) / 60000);
   if (min < 1) return "agora";
@@ -23,8 +28,11 @@ export async function instalarSininho(perfil) {
       <svg aria-hidden="true"><use href="assets/icons/sprite.svg#bell"/></svg><span class="bell-count" hidden></span>
     </button>
     <div class="bell-panel" role="dialog" aria-label="Notificações" hidden>
-      <div class="bell-head"><strong>Notificações</strong><a href="aluno-tips.html">Ver tudo</a></div>
-      <div class="bell-list"><p class="hint">Carregando…</p></div>
+      <div class="bell-head">
+        <div><strong>Notificações</strong><small class="bell-sub"></small></div>
+      </div>
+      <div class="bell-list"><p class="hint bell-empty">Carregando…</p></div>
+      <a class="bell-foot" href="aluno-tips.html">Ver todas as dicas e avisos<svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></a>
     </div>`;
   const right = bar.querySelector("#logout");
   right ? bar.insertBefore(wrap, right) : bar.append(wrap);
@@ -42,12 +50,23 @@ export async function instalarSininho(perfil) {
     count.textContent = novos.length > 9 ? "9+" : String(novos.length);
     btn.setAttribute("aria-label", novos.length ? `Notificações: ${novos.length} nova(s)` : "Notificações");
     const ids = new Set(novos.map((p) => p.id));
-    wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 10).map((p) => `
-      <a class="bell-item ${ids.has(p.id) ? "is-new" : ""}" href="aluno-tips.html#post-${esc(p.id)}">
-        <span class="bell-ico ${p.tipo}"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#${p.tipo === "aviso" ? "megaphone" : "bulb"}"/></svg></span>
-        <span class="bell-txt"><small>${TIPOS_POST[p.tipo]} · ${quando(p.publicado_em)}</small><b>${esc(p.titulo)}</b></span>
-      </a>`).join("")
-      : `<p class="hint bell-empty">Nenhuma novidade por enquanto.</p>`;
+    wrap.querySelector(".bell-sub").textContent = novos.length
+      ? `${novos.length} ${novos.length === 1 ? "novidade" : "novidades"}`
+      : posts.length ? "Tudo em dia" : "";
+    wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 8).map((p) => {
+      const img = p.tipo === "tip" && p.imagem ? imgSrc(p.imagem) : "";
+      const txt = previa(p.texto);
+      return `<a class="bell-item ${ids.has(p.id) ? "is-new" : ""}" href="aluno-tips.html#post-${esc(p.id)}">
+        ${img ? `<img class="bell-thumb" src="${esc(img)}" alt="">`
+              : `<span class="bell-ico ${p.tipo}"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#${p.tipo === "aviso" ? "megaphone" : "bulb"}"/></svg></span>`}
+        <span class="bell-txt">
+          <span class="bell-meta"><span class="bell-tag ${p.tipo}">${TIPOS_POST[p.tipo]}</span>${quando(p.publicado_em)}${ids.has(p.id) ? '<span class="bell-dot" aria-label="nova"></span>' : ""}</span>
+          <b>${esc(p.titulo)}</b>
+          ${txt ? `<span class="bell-prev">${esc(txt)}</span>` : ""}
+        </span>
+      </a>`;
+    }).join("")
+      : `<div class="bell-empty-box"><span class="bell-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bell"/></svg></span><b>Nenhuma novidade por enquanto</b><small>Quando a teacher publicar uma dica ou aviso, ele aparece aqui.</small></div>`;
   };
   pintar();
 
