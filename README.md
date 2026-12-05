@@ -14,6 +14,13 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
   - O aluno toca em **Já paguei** (grava só `aviso_pagamento`); a professora confere no banco e toca em **Marcar como pago**. Ela também pode marcar como pago quando o aluno paga por outro meio.
 - Pacote não pago, ou aulas dadas além de todos os pacotes, deixam a **faixa vermelha de pendência** no topo de todas as páginas do aluno (`avisoPendencia`, chamada em `requireRole`).
 
+
+## Tips, Avisos e sininho
+- `posts/<id>` (tipo `tip` ou `aviso`): a professora publica, oculta ou deixa como rascunho; alunos leem só o publicado.
+- Tips têm imagem (guardada em `imagens/`, como no homework) e link opcionais. O texto aceita parágrafos, **negrito** e links automáticos (`formatarTexto`).
+- Avisos ativos aparecem em destaque na página inicial do aluno.
+- **Sininho** (`lib/sininho.js`, instalado por `requireRole` nas páginas do aluno): conta o que foi publicado depois de `perfis/<uid>.notif_lidas_em`. Abrir o sininho marca tudo como lido, valendo em todos os aparelhos.
+
 ## Endereço do site
 **https://ispeakbyisabella.com.br**: domínio no Registro.br apontando para o GitHub Pages.
 - Zona DNS (Registro.br, modo avançado): 4 entradas **A** para `185.199.108.153`, `185.199.109.153`, `185.199.110.153` e `185.199.111.153`, mais um **CNAME** de `www` para `isabellamrlima-max.github.io`.
@@ -31,6 +38,7 @@ plataforma-ingles/
 ├── aluno.html                  Área do aluno (início)
 ├── aluno-homework.html         Escolher homework por nível e conteúdo
 ├── aluno-agenda.html           Minhas aulas: próximas aulas, link, salvar no calendário
+├── aluno-tips.html             Tips (mini blog) e Avisos da professora
 ├── aluno-financeiro.html       Meu pacote: aulas restantes, pagamento, histórico
 ├── aluno-conteudos.html        Aulas que o aluno teve (tema, data, observações)
 ├── aluno-homework-fazer.html   Fazer o homework e ver a nota
@@ -39,6 +47,7 @@ plataforma-ingles/
 ├── prof-alunos.html            Meus Alunos (lista, nível, desempenho)
 ├── prof-aluno.html             Um aluno: tentativas, acertos e erros
 ├── prof-agenda.html            Agenda semanal: agendar, remarcar, cancelar, copiar semana
+├── prof-tips.html              Publicar Tips e Avisos (texto, imagem, link, rascunho)
 ├── prof-financeiro.html        Pacotes de aulas por aluno, pagamentos, a receber
 ├── prof-conteudos.html         Conteúdos: registrar aulas dadas e filtrar por aluno
 ├── prof-convites.html          Pré-cadastro de alunos

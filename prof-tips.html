@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tips e Avisos · ISpeak</title>
+  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <meta name="theme-color" content="#f5f1eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ISpeak">
+  <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="is-loading">
+<div class="loader" role="status" aria-live="polite">
+  <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+  <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  <p class="loader-msg">Don't freak out! It's just loading...</p>
+</div>
+<main class="shell">
+  <header class="topbar">
+    <a class="logo" href="professora.html" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
+    <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
+  </header>
+
+  <div class="page-head">
+    <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
+    <h1 class="page-title">Tips e Avisos</h1>
+    <p class="hello-sub">Dicas, links e recados para os alunos. Cada publicação nova toca o sininho deles.</p>
+  </div>
+
+  <div class="two-col">
+    <section class="panel" aria-labelledby="t-form">
+      <h2 id="t-form">Nova publicação</h2>
+      <form class="form" id="f-post" novalidate>
+        <div class="field">
+          <span class="label-like" id="l-tipo">Tipo</span>
+          <div class="seg" role="group" aria-labelledby="l-tipo">
+            <button type="button" class="seg-btn" data-tipo="tip" aria-pressed="true"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg>Tip</button>
+            <button type="button" class="seg-btn" data-tipo="aviso" aria-pressed="false"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#megaphone"/></svg>Aviso</button>
+          </div>
+          <small class="hint" id="tipo-hint">Uma dica que fica no mural de Tips até você tirar.</small>
+        </div>
+        <div class="field">
+          <label for="p-titulo">Título</label>
+          <input class="input" id="p-titulo" type="text" maxlength="200" placeholder="Ex.: 5 podcasts para treinar o listening" required>
+        </div>
+        <div class="field">
+          <label for="p-texto">Texto</label>
+          <textarea class="input textarea" id="p-texto" rows="6" maxlength="20000" placeholder="Escreva a dica…"></textarea>
+          <small class="hint">Linha em branco separa parágrafos. Use **assim** para negrito. Links viram clicáveis.</small>
+        </div>
+        <div class="tip-only">
+          <div class="field">
+            <span class="label-like">Imagem <span class="opt-label">(opcional)</span></span>
+            <div class="img-pick" id="img-pick">
+              <img id="p-img-prev" alt="" hidden>
+              <div class="img-pick-actions">
+                <label class="btn btn-soft img-btn" for="p-img"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#image"/></svg><span id="img-label">Escolher imagem</span></label>
+                <input id="p-img" type="file" accept="image/*" hidden>
+                <button class="text-link" type="button" id="p-img-rm" hidden>Remover imagem</button>
+              </div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="p-link">Link <span class="opt-label">(opcional)</span></label>
+              <input class="input" id="p-link" type="url" inputmode="url" placeholder="https://…">
+            </div>
+            <div class="field">
+              <label for="p-link-txt">Texto do botão</label>
+              <input class="input" id="p-link-txt" type="text" maxlength="200" placeholder="Ex.: Ouvir o podcast">
+            </div>
+          </div>
+        </div>
+        <label class="check-line"><input type="checkbox" id="p-pub" checked> <span><b>Publicar agora</b><small>Desmarque para salvar como rascunho (os alunos não veem).</small></span></label>
+        <div class="alert" id="p-alert" role="alert"></div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" id="p-save">Publicar</button>
+          <button class="btn btn-soft" type="button" id="p-cancel" hidden>Cancelar edição</button>
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="t-list">
+      <div class="list-head">
+        <h2 id="t-list">Publicações</h2>
+        <span class="hint" id="count"></span>
+      </div>
+      <div class="chips" id="filtros" role="group" aria-label="Filtrar">
+        <button class="chip" type="button" data-f="" aria-pressed="true">Todos</button>
+        <button class="chip" type="button" data-f="tip" aria-pressed="false">Tips</button>
+        <button class="chip" type="button" data-f="aviso" aria-pressed="false">Avisos</button>
+      </div>
+      <div class="posts" id="list"></div>
+    </section>
+  </div>
+  <footer class="foot">
+    <p class="tagline">A new language opens new doors.</p>
+    <span class="eyebrow">ISpeak by Isabella</span>
+  </footer>
+</main>
+<script type="module" src="assets/js/pages/prof-tips.js"></script>
+</body>
+</html>

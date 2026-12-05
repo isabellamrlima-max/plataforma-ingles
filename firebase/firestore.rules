@@ -120,6 +120,11 @@ service cloud.firestore {
         && texto(request.resource.data.data_nascimento, 10)
         && textoOuNulo(request.resource.data.avatar_url, 400000);
 
+      // Sininho: a própria pessoa marca as notificações como lidas
+      allow update: if eu(uid)
+        && muda().hasOnly(['notif_lidas_em'])
+        && request.resource.data.notif_lidas_em == request.time;
+
       // A professora pode definir o nível do aluno
       allow update: if professora() && !eu(uid)
         && muda().hasOnly(['nivel'])
@@ -226,6 +231,21 @@ service cloud.firestore {
         && texto(request.resource.data.inicio, 10)
         && request.resource.data.pago is bool
         && textoOuNulo(request.resource.data.get('obs', ''), 500);
+      allow delete: if professora();
+    }
+
+    // Mural: Tips (mini blog) e Avisos da professora; alunos leem só o que está publicado
+    match /posts/{id} {
+      allow get, list: if professora() || (logado() && resource.data.publicado == true);
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['tipo', 'titulo', 'texto', 'imagem', 'link', 'link_texto', 'publicado', 'publicado_em', 'criado_em', 'atualizado_em'])
+        && request.resource.data.tipo in ['tip', 'aviso']
+        && texto(request.resource.data.titulo, 200)
+        && textoOuNulo(request.resource.data.texto, 20000)
+        && textoOuNulo(request.resource.data.imagem, 100)
+        && textoOuNulo(request.resource.data.link, 1000)
+        && textoOuNulo(request.resource.data.link_texto, 200)
+        && request.resource.data.publicado is bool;
       allow delete: if professora();
     }
 

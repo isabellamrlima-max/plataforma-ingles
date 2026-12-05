@@ -62,7 +62,11 @@ export async function requireRole(papel) {
   if (papel && p.papel !== papel) { location.replace(HOME[p.papel] || "index.html"); return null; }
   document.body.classList.remove("is-loading");
   // Aluno com pagamento pendente: faixa de aviso no topo de todas as páginas
-  if (p.papel === "aluno") import("./financeiro-api.js").then((m) => m.avisoPendencia(p)).catch(() => {});
+  if (p.papel === "aluno") {
+    import("./financeiro-api.js").then((m) => m.avisoPendencia(p)).catch(() => {});
+    // Sininho de notificações (Tips e Avisos)
+    import("./sininho.js").then((m) => m.instalarSininho(p)).catch(() => {});
+  }
   return p;
 }
 

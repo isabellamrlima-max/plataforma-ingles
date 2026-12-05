@@ -14,6 +14,21 @@ if (p) {
 
   document.getElementById("logout").addEventListener("click", logout);
 
+  // Avisos da professora (em destaque) e contagem de Tips
+  import("../lib/mural-api.js").then(async (m) => {
+    const posts = await m.postsPublicados();
+    const avisos = posts.filter((x) => x.tipo === "aviso").slice(0, 3);
+    const box = document.getElementById("home-avisos");
+    box.hidden = !avisos.length;
+    box.innerHTML = avisos.map((x) => `
+      <a class="aviso-card" href="aluno-tips.html#post-${x.id}">
+        <span class="aviso-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#megaphone"/></svg></span>
+        <div><small>Aviso da profa</small><h3>${x.titulo.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</h3><p class="aviso-resumo">${x.texto.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</p></div>
+      </a>`).join("");
+    const novos = m.naoLidos(posts, p).filter((x) => x.tipo === "tip").length;
+    if (novos) document.getElementById("tips-sub").textContent = `${novos} dica(s) nova(s)`;
+  }).catch(() => {});
+
   // Meu pacote (financeiro)
   meuResumo(p.id)
     .then((r) => { document.getElementById("pack").innerHTML = cartaoAtual(r, { aluno: true }); })
