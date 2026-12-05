@@ -147,8 +147,11 @@ Por dia: 50 mil leituras, 20 mil gravações, 20 mil exclusões. Total: 1 GB de 
 
 ## Instalar como app
 
-- **Android (Chrome):** menu ⋮ → *Instalar app*.
-- **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
+- `lib/instalar.js` identifica o aparelho e mostra um convite no login e nas páginas iniciais:
+  - **iPhone/iPad:** passo a passo (Compartilhar → *Adicionar à Tela de Início*). A Apple não permite um botão de instalar.
+  - **Android (Chrome):** botão **Instalar app**. O aviso do navegador (`beforeinstallprompt`) é guardado cedo em `core.js`.
+  - **Navegador interno** (WhatsApp, Instagram): pede para abrir no Safari ou no Chrome.
+- Não aparece mais para quem já instalou: ao abrir pelo app, grava `perfis/<uid>.app_instalado = true`, que vale em todos os navegadores da conta. "Agora não" esconde por 7 dias; o botão **Instalar o app** do Perfil mostra de novo.
 
 ## Testar no computador
 

@@ -90,7 +90,14 @@ const abrirNoNavegador = () => `
  * Mostra o convite para instalar, se fizer sentido neste aparelho.
  * forcar = true ignora o "Agora não" (botão "Instalar o app" do Perfil).
  */
-export function convidarInstalacao({ forcar = false, atraso = 1500 } = {}) {
+const appJaUsado = (perfil) => {
+  try { if (localStorage.getItem("ispeak_app_instalado") === "1") return true; } catch {}
+  return !!perfil?.app_instalado;
+};
+
+export function convidarInstalacao({ forcar = false, atraso = 1500, perfil = null } = {}) {
+  // Já instalou (neste aparelho ou em qualquer aparelho desta conta): não convida mais
+  if (!forcar && appJaUsado(perfil)) return null;
   if (jaInstalado()) return forcar ? montar(`<p class="install-note">O ISpeak já está instalado e aberto como app neste aparelho. 🎉</p>`) : null;
   if (!forcar && dispensadoRecentemente()) return null;
 
@@ -117,5 +124,5 @@ export function convidarInstalacao({ forcar = false, atraso = 1500 } = {}) {
 
 window.addEventListener("appinstalled", () => {
   document.querySelector(".install-sheet")?.remove();
-  try { localStorage.setItem(KEY, String(Date.now() + 3650 * 864e5)); } catch {}
+  try { localStorage.setItem("ispeak_app_instalado", "1"); } catch {}
 });

@@ -61,6 +61,12 @@ export async function requireRole(papel) {
   if (!p) { location.replace("index.html"); return null; }
   if (papel && p.papel !== papel) { location.replace(HOME[p.papel] || "index.html"); return null; }
   document.body.classList.remove("is-loading");
+  // Abriu pelo app instalado: guarda na conta, para não convidar a instalar de novo em nenhum navegador
+  const noApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (noApp) {
+    try { localStorage.setItem("ispeak_app_instalado", "1"); } catch {}
+    if (!p.app_instalado) { p.app_instalado = true; atualizarPerfil(p, { app_instalado: true }).catch(() => {}); }
+  }
   // Aluno com pagamento pendente: faixa de aviso no topo de todas as páginas
   if (p.papel === "aluno") {
     import("./financeiro-api.js").then((m) => m.avisoPendencia(p)).catch(() => {});

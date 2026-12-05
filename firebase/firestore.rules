@@ -120,6 +120,11 @@ service cloud.firestore {
         && texto(request.resource.data.data_nascimento, 10)
         && textoOuNulo(request.resource.data.avatar_url, 400000);
 
+      // Instalar como app: a própria pessoa registra que já usa o app (para não ser convidada de novo)
+      allow update: if eu(uid)
+        && muda().hasOnly(['app_instalado'])
+        && request.resource.data.app_instalado == true;
+
       // Sininho: a própria pessoa marca as notificações como lidas
       allow update: if eu(uid)
         && muda().hasOnly(['notif_lidas_em'])

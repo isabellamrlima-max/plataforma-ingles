@@ -79,4 +79,4 @@ if (p) {
 }
 
 // Convite para instalar como app (iPhone: passo a passo; Android: botão)
-convidarInstalacao();
+if (p) convidarInstalacao({ perfil: p });
