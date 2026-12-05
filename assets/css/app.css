@@ -56,7 +56,9 @@ code { font-size: .9em; }
 .logo.lg .logo-by { font-size: .78rem; margin-top: 4px; }
 
 /* ---------- 3. Layout ---------- */
-.shell { max-width: 1120px; margin: 0 auto; padding: 18px 20px 56px; }
+.shell { max-width: 1120px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 56px; }
+/* Com a faixa de pendência no topo, ela já ocupa a área do relógio do iPhone */
+.pay-banner ~ .shell { padding-top: 18px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 30px; }
 .icon-btn {
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card);
@@ -757,7 +759,9 @@ a.btn { text-decoration: none; }
 /* ============================================================
    14. FINANCEIRO (pacotes de aulas)
    ============================================================ */
-.pay-banner { position: relative; z-index: 50; background: var(--err); color: #fff; text-align: center; padding: 11px 18px; font-size: .92rem; line-height: 1.4; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+.pay-banner { position: relative; z-index: 50; background: var(--err); color: #fff; text-align: center; padding: calc(9px + env(safe-area-inset-top, 0px)) 16px 9px; font-size: .84rem; line-height: 1.35; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 8px; }
+.pay-banner strong { font-weight: 600; }
+.pay-banner span { opacity: .92; }
 .pay-banner a { color: #fff; font-weight: 500; text-underline-offset: 3px; }
 .side-col { display: grid; gap: 28px; align-content: start; }
 .side-col .side + .side { border-top: 0; padding-top: 0; }
