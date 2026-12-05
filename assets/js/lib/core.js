@@ -202,6 +202,16 @@ function avisarNovaVersao() {
   document.body.appendChild(bar);
 }
 
+// Android / Chrome: o navegador avisa cedo que o site pode ser instalado.
+// Guardamos o aviso para mostrar o nosso botão "Instalar app" (lib/instalar.js).
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    window.__ispeakInstalar = e;
+    document.dispatchEvent(new Event("ispeak:instalavel"));
+  });
+}
+
 export function registerSW() {
   const params = new URLSearchParams(location.search);
   if (params.has("atualizar")) { forceUpdate(); return; }

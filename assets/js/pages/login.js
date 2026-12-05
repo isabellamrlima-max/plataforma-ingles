@@ -1,3 +1,4 @@
+import { convidarInstalacao } from "../lib/instalar.js";
 import { DEMO, HOME, getProfile, store, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { fb } from "../lib/firebase.js";
 import { verificarConvite, criarConta } from "../lib/convites-api.js";
@@ -173,3 +174,6 @@ $("f-forgot").addEventListener("submit", async (e) => {
   }
   busy(e.target, false);
 });
+
+// Convite para instalar como app (iPhone: passo a passo; Android: botão)
+convidarInstalacao();

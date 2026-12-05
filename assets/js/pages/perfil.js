@@ -1,3 +1,4 @@
+import { convidarInstalacao } from "../lib/instalar.js";
 import {
   HOME, PAPEL_LABEL, requireRole, logout, renderAvatar, atualizarPerfil,
   toast, friendlyError, registerSW, setTitle, forceUpdate,
@@ -110,6 +111,7 @@ if (p) {
   // "Início" e logo levam para a área certa
   document.querySelectorAll("[data-home]").forEach((a) => (a.href = HOME[p.papel]));
   $("logout").addEventListener("click", logout);
+  $("btn-install").addEventListener("click", () => convidarInstalacao({ forcar: true }));
   $("btn-update").addEventListener("click", () => { $("btn-update").textContent = "Atualizando…"; forceUpdate(); });
   paint();
   fillForm();

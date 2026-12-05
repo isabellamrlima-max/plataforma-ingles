@@ -1,3 +1,4 @@
+import { convidarInstalacao } from "../lib/instalar.js";
 import { requireRole, logout, firstName, renderAvatar, bindSoon, registerSW, setTitle } from "../lib/core.js";
 
 import { meuResumo } from "../lib/financeiro-api.js";
@@ -76,3 +77,6 @@ if (p) {
   }
   bindSoon();
 }
+
+// Convite para instalar como app (iPhone: passo a passo; Android: botão)
+convidarInstalacao();

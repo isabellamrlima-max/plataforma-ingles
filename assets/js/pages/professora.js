@@ -1,3 +1,4 @@
+import { convidarInstalacao } from "../lib/instalar.js";
 import { requireRole, logout, renderAvatar, firstName, bindSoon, registerSW, setTitle } from "../lib/core.js";
 import { contarPendentes } from "../lib/convites-api.js";
 import { listarPeriodo, hojeTexto } from "../lib/agenda-api.js";
@@ -43,3 +44,6 @@ if (p) {
     if (pend) document.getElementById("pend-count").textContent = `${pend} aguardando primeiro acesso`;
   } catch {}
 }
+
+// Convite para instalar como app (iPhone: passo a passo; Android: botão)
+convidarInstalacao();
