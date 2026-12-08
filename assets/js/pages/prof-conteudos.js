@@ -3,6 +3,8 @@ import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarAulas, salvarAula, excluirAula } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
+import { criarBuscaHomework } from "../lib/busca-homework.js";
+import { listarTodos } from "../lib/homework-api.js";
 import { obterItem, definirStatus, aulasConsumidas, CONSOME } from "../lib/agenda-api.js";
 
 setTitle("Conteúdos");
@@ -23,6 +25,7 @@ const dataLonga = (s) => {
 let alunos = [];
 let aulas = [];
 let seletor = null;
+let buscaHw = null;   // exercícios do banco ligados à aula
 let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "Marcar como dada"
 let daAgendaStatus = null;
 let pendentes = [];      // aulas dadas na Agenda que ainda não têm tema registrado
@@ -71,6 +74,7 @@ function renderAulas() {
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDoConteudo[a.id])}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
+      ${a.homeworks?.length ? `<div class="lesson-hws">${a.homeworks.map((h) => `<a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>`).join("")}</div>` : ""}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
         <button class="act primary" type="button" data-edit="${a.id}">${icon("edit")}Editar</button>
@@ -94,6 +98,7 @@ function limparForm() {
   daAgenda = null;
   daAgendaStatus = null;
   seletor.set([]);
+  buscaHw?.set([]);
   $("f-aula").reset();
   $("a-data").value = hoje();
   $("t-form").textContent = "Nova aula";
@@ -113,6 +118,7 @@ function editar(id) {
   $("a-data").value = a.data;
   $("a-obs").value = a.observacoes;
   seletor.set(a.alunos);
+  buscaHw?.set(a.homeworks);
   $("t-form").textContent = "Editar aula";
   $("form-lead").textContent = "Altere e salve.";
   $("btn-save").textContent = "Salvar alterações";
@@ -137,6 +143,9 @@ if (p) {
   $("a-data").value = hoje();
   try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
   seletor = criarSeletor("pick", alunos, { aoMudar: () => setUnsaved(true) });
+  let banco = [];
+  try { banco = await listarTodos(); } catch { /* sem banco: a busca mostra vazio */ }
+  buscaHw = criarBuscaHomework("hw", banco, { aoMudar: () => setUnsaved(true) });
   await carregar();
 
   // Vindo da Agenda: já preenche data e alunos da aula marcada
@@ -167,7 +176,7 @@ if (p) {
     const btn = $("btn-save");
     btn.disabled = true;
     try {
-      const novoId = await salvarAula({ id: editando, tema, data, alunos: seletor.get(), observacoes: $("a-obs").value });
+      const novoId = await salvarAula({ id: editando, tema, data, alunos: seletor.get(), observacoes: $("a-obs").value, homeworks: buscaHw?.get() || [] });
       if (daAgenda && !editando) {
         await definirStatus(daAgenda, CONSOME.includes(daAgendaStatus) ? daAgendaStatus : "realizada", novoId);
         history.replaceState(null, "", location.pathname);

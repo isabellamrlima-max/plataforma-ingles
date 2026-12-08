@@ -193,11 +193,14 @@ service cloud.firestore {
     match /aulas/{id} {
       allow get, list: if professora() || (logado() && request.auth.uid in resource.data.alunos);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['tema', 'data', 'alunos', 'observacoes', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['tema', 'data', 'alunos', 'observacoes', 'homeworks', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.tema, 200)
         && texto(request.resource.data.data, 10)
         && request.resource.data.alunos is list && request.resource.data.alunos.size() <= 200
-        && textoOuNulo(request.resource.data.observacoes, 3000);
+        && textoOuNulo(request.resource.data.observacoes, 3000)
+        // exercícios do banco ligados à aula (o aluno abre direto)
+        && request.resource.data.get('homeworks', []) is list
+        && request.resource.data.get('homeworks', []).size() <= 10;
       allow delete: if professora();
     }
 

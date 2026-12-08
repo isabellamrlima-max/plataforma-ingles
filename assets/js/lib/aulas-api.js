@@ -21,7 +21,7 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 
 const daBase = (d) => {
   const a = d.data();
-  return { id: d.id, tema: a.tema, data: a.data, alunos: a.alunos || [], observacoes: a.observacoes || "", criado_em: iso(a.criado_em) };
+  return { id: d.id, tema: a.tema, data: a.data, alunos: a.alunos || [], observacoes: a.observacoes || "", homeworks: a.homeworks || [], criado_em: iso(a.criado_em) };
 };
 
 /** Professora: todas as aulas, da mais recente para a mais antiga. */
@@ -33,8 +33,10 @@ export async function listarAulas() {
 }
 
 /** Professora: cria ou atualiza uma aula. Devolve o id. */
-export async function salvarAula({ id, tema, data, alunos, observacoes }) {
-  const dados = { tema: tema.trim(), data, alunos: [...new Set(alunos)], observacoes: (observacoes || "").trim() };
+/** homeworks: exercícios do banco ligados à aula, [{ id, titulo }] (o aluno abre direto). */
+export async function salvarAula({ id, tema, data, alunos, observacoes, homeworks = [] }) {
+  const hws = homeworks.filter((h) => h?.id).slice(0, 10).map((h) => ({ id: String(h.id), titulo: String(h.titulo || "").slice(0, 200) }));
+  const dados = { tema: tema.trim(), data, alunos: [...new Set(alunos)], observacoes: (observacoes || "").trim(), homeworks: hws };
   if (DEMO) {
     const l = demoList();
     const i = l.findIndex((x) => x.id === id);

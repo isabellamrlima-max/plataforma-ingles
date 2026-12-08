@@ -991,6 +991,32 @@ a.btn { text-decoration: none; }
 .danger-solid:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 600px) { .danger-row { flex-direction: column; align-items: stretch; } .danger-row .btn { width: 100%; justify-content: center; } }
 
+/* Exercícios ligados à aula (Conteúdos) */
+.hw-search { position: relative; }
+.hw-results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 40; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: 0 16px 36px rgba(30, 27, 27, .14); max-height: 320px; overflow: auto; padding: 6px; }
+.hw-opt { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; border-radius: 10px; cursor: pointer; font: inherit; color: var(--ink); }
+.hw-opt b { font-weight: 500; font-size: .94rem; }
+.hw-opt small { color: var(--ink-3); font-size: .8rem; }
+.hw-opt em { color: var(--err); font-style: normal; }
+.hw-opt:hover, .hw-opt.is-active { background: var(--blush-soft); }
+.hw-none { margin: 0; padding: 10px 12px; }
+.hw-linked { display: flex; flex-wrap: wrap; gap: 8px; }
+.hw-linked:not(:empty) { margin-bottom: 10px; }
+.hw-chip { display: inline-flex; align-items: center; gap: 8px; background: var(--blush-soft); border-radius: 12px; padding: 7px 6px 7px 12px; max-width: 100%; }
+.hw-chip > svg { width: 16px; height: 16px; flex: none; }
+.hw-chip span { font-size: .88rem; font-weight: 500; min-width: 0; }
+.hw-chip small { display: block; font-weight: 400; color: var(--ink-3); font-size: .76rem; }
+.hw-chip.warn small { color: var(--err); }
+.hw-chip button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--card); display: grid; place-items: center; cursor: pointer; flex: none; padding: 0; }
+.hw-chip button svg { width: 12px; height: 12px; }
+.lesson-hws { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-hws-label { flex-basis: 100%; font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.hw-pill { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; padding: 5px 12px; border-radius: 999px; background: var(--blush-soft); color: var(--ink); text-decoration: none; }
+.hw-pill svg { width: 14px; height: 14px; }
+.hw-go { width: 100%; height: auto; min-height: 48px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; justify-content: flex-start; text-align: left; letter-spacing: normal; font-size: .92rem; }
+.hw-go span { flex: 1; }
+.hw-go svg { width: 18px; height: 18px; flex: none; }
+
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {
   position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60;

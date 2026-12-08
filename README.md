@@ -4,6 +4,12 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 
 
 
+
+## Conteúdos + exercícios
+- No formulário de Conteúdos, **Exercícios desta aula** busca no banco de homework (`lib/busca-homework.js`), por título, conteúdo ou nível, e liga até 10 exercícios à aula.
+- Fica salvo em `aulas/<id>.homeworks = [{ id, titulo }]`. O título vai junto para o aluno ver o nome sem precisar ler o homework.
+- Na página Conteúdos do aluno, cada exercício vira um botão que abre `aluno-homework-fazer.html?id=…`. Rascunhos aparecem marcados para a professora (o aluno não consegue abri-los até serem publicados).
+
 ## Financeiro (pacotes de aulas)
 - Cada aluno compra **pacotes** (`pacotes/<id>`: aulas, valor, início, pago).
 - O consumo **não é gravado**: `financeiro-api.js` calcula a partir da Agenda. Cada aula com status **dada** (`realizada`) ou **falta** gasta 1 aula, na ordem das datas, do pacote mais antigo com saldo. Desfazer devolve a aula ao pacote.

@@ -59,6 +59,15 @@
           <label for="a-obs">Observações <span class="opt-label">(opcional)</span></label>
           <textarea class="input textarea" id="a-obs" rows="3" maxlength="3000" placeholder="Ex.: páginas do livro, vocabulário, o que revisar…"></textarea>
         </div>
+        <div class="field">
+          <label for="hw-q">Exercícios desta aula <span class="opt-label">(opcional)</span></label>
+          <div class="hw-linked" id="hw-linked"></div>
+          <div class="hw-search">
+            <input class="input" id="hw-q" type="search" placeholder="Buscar homework por título, conteúdo ou nível" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hw-results">
+            <div class="hw-results" id="hw-results" role="listbox" hidden></div>
+          </div>
+          <small class="hint">O aluno vê um botão em Conteúdos que abre o exercício direto.</small>
+        </div>
         <div class="alert" id="a-alert" role="alert"></div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit" id="btn-save">Registrar aula</button>

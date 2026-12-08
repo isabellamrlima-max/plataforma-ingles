@@ -33,6 +33,10 @@ if (p) {
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDe[a.id])}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
+      ${a.homeworks?.length ? `<div class="lesson-hws">
+        <span class="lesson-hws-label">Exercícios desta aula</span>
+        ${a.homeworks.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span>${icon("chev")}</a>`).join("")}
+      </div>` : ""}
     </article>`).join("")
     : `<div class="empty"><strong>Nenhuma aula registrada ainda</strong>Os temas das suas aulas aparecem aqui.</div>`;
   $("count").textContent = itens.length ? `${itens.length} aula(s)` : "";
