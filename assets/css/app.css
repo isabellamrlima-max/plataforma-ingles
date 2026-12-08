@@ -823,6 +823,8 @@ a.btn { text-decoration: none; }
 .done-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); white-space: nowrap; flex: none; }
 .done-pill svg { width: 12px; height: 12px; }
 .done-pill.miss { background: var(--err-bg); color: var(--err); }
+.done-pill.warn { background: #fbeedd; color: #9a5b12; }
+#a-alert a { color: var(--err); font-weight: 600; }
 .lesson-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lesson-card.is-pending { border-style: dashed; }
 .hw-title.muted { color: var(--ink-3); font-style: italic; }

@@ -6,6 +6,7 @@ import {
 } from "../lib/agenda-api.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { esc, icon } from "../lib/questoes.js";
+import { alunosSemPacote } from "../lib/financeiro-api.js";
 
 setTitle("Agenda");
 registerSW();
@@ -78,6 +79,18 @@ function render() {
   $("week").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
 }
 
+// ---------- Pacote: aula só é descontada se o aluno tiver pacote ativo ----------
+async function exigirPacote(uids) {
+  const falta = await alunosSemPacote(uids);
+  if (!falta.length) return true;
+  const n = falta.map((id) => firstName(mapa[id]?.nome || "Aluno")).join(", ");
+  const verbo = falta.length > 1 ? "não têm" : "não tem";
+  if (confirm(`${n} ${verbo} pacote ativo (ou o pacote acabou). É preciso criar um pacote para a aula ser descontada.\n\nIr para o Financeiro criar o pacote agora?`)) {
+    location.href = `prof-financeiro.html?novo=${encodeURIComponent(falta[0])}`;
+  }
+  return false;
+}
+
 // ---------- Formulário (agendar / editar) ----------
 const dlgForm = $("dlg-form");
 function abrirForm(item = null, dia = null) {
@@ -109,9 +122,17 @@ $("f-ag").addEventListener("submit", async (e) => {
   if (!dados.data) return say("Escolha a data.");
   if (!dados.hora) return say("Escolha o horário.");
   if (!dados.alunos.length) return say("Selecione pelo menos um aluno.");
+  const old = editando ? itens.find((x) => x.id === editando) : null;
+  // Agendar sem pacote é permitido (pode comprar até o dia), mas avisa
+  const novos = dados.alunos.filter((uid) => !(old?.alunos || []).includes(uid));
+  if (!editando || novos.length) {
+    try {
+      const falta = await alunosSemPacote(editando ? novos : dados.alunos);
+      if (falta.length && !confirm(`${falta.map((id) => firstName(mapa[id]?.nome || "Aluno")).join(", ")} ainda não ${falta.length > 1 ? "têm" : "tem"} pacote ativo. A aula fica agendada, mas para marcá-la como dada será preciso criar o pacote em Financeiro.\n\nAgendar mesmo assim?`)) return;
+    } catch { /* sem conexão com o financeiro: segue */ }
+  }
   const c = conflito(dados);
   if (c && !confirm(`Já existe aula às ${c.hora} nesse dia (${nomes(c.alunos)}). Agendar mesmo assim?`)) return;
-  const old = editando ? itens.find((x) => x.id === editando) : null;
   if (old) dados.status = old.status;
   $("g-save").disabled = true;
   try {
@@ -177,6 +198,7 @@ $("i-actions").addEventListener("click", async (e) => {
   const acao = b.dataset.do;
   if (acao === "editar") { dlgItem.close(); return abrirForm(a); }
   try {
+    if ((acao === "dada" || acao === "falta") && !(await exigirPacote(a.alunos))) return;
     if (acao === "dada") {
       await definirStatus(a.id, "realizada"); toast("Aula marcada como dada.");
     } else if (acao === "falta") {
@@ -214,9 +236,12 @@ if (p) {
     const ok = e.target.closest("[data-ok]");
     if (ok) {
       ok.disabled = true;
-      return definirStatus(ok.dataset.ok, "realizada")
+      const item = itens.find((x) => x.id === ok.dataset.ok);
+      return exigirPacote(item?.alunos || [])
+        .then((pode) => { if (!pode) { ok.disabled = false; throw null; } })
+        .then(() => definirStatus(ok.dataset.ok, "realizada"))
         .then(() => { toast("Aula marcada como dada."); return carregar(); })
-        .catch((err) => { ok.disabled = false; toast(friendlyError(err)); });
+        .catch((err) => { ok.disabled = false; if (err) toast(friendlyError(err)); });
     }
     const it = e.target.closest("[data-item]");
     if (it) abrirItem(it.dataset.item);

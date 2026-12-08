@@ -208,7 +208,7 @@ service cloud.firestore {
     match /agenda/{id} {
       allow get, list: if professora() || (logado() && request.auth.uid in resource.data.alunos);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['data', 'hora', 'duracao', 'alunos', 'local', 'obs', 'status', 'conteudo_id', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['data', 'hora', 'duracao', 'alunos', 'local', 'obs', 'status', 'conteudo_id', 'origem', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.data, 10)
         && texto(request.resource.data.hora, 5)
         && request.resource.data.duracao is int && request.resource.data.duracao > 0 && request.resource.data.duracao <= 600

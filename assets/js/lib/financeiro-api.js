@@ -139,6 +139,19 @@ export async function resumoGeral() {
   return { porAluno: out, pacotes };
 }
 
+/**
+ * Professora: dos alunos informados, quem NÃO tem aula disponível no pacote
+ * (sem pacote, pacote acabado ou já com aulas além do pacote). Devolve os uids.
+ */
+export async function alunosSemPacote(uids) {
+  if (!uids?.length) return [];
+  const { porAluno } = await resumoGeral();
+  return uids.filter((uid) => {
+    const r = porAluno[uid];
+    return !r || !r.atual || r.atual.restantes < 1 || r.semPacote.length > 0;
+  });
+}
+
 /** Aluno: o próprio resumo. */
 export async function meuResumo(uid) {
   const [pacotes, aulas] = await Promise.all([pacotesDoAluno(uid), minhaAgenda(uid, { todas: true })]);

@@ -13,6 +13,9 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 ## Financeiro (pacotes de aulas)
 - Cada aluno compra **pacotes** (`pacotes/<id>`: aulas, valor, início, pago).
 - O consumo **não é gravado**: `financeiro-api.js` calcula a partir da Agenda. Cada aula com status **dada** (`realizada`) ou **falta** gasta 1 aula, na ordem das datas, do pacote mais antigo com saldo. Desfazer devolve a aula ao pacote.
+- **Aula registrada em Conteúdos sempre entra na Agenda** (`registrarDada`, `origem: "conteudos"`) já como dada. Assim desconta do pacote e aparece nas aulas concluídas do aluno. Excluir o registro em Conteúdos devolve a aula ao pacote.
+- **Pacote obrigatório:** registrar em Conteúdos, "Pronto", "Aula dada" e "Faltou" exigem pacote com aula disponível (`alunosSemPacote`). Sem pacote, o registro é bloqueado e aparece um atalho para `prof-financeiro.html?novo=<uid>`. Agendar só avisa.
+- Aulas antigas, de antes dessa regra, aparecem como "Não descontada do pacote", com o botão **Descontar do pacote**.
 - **Falta / aviso em cima da hora** = conta como dada. **Cancelada** (aviso com antecedência) não consome.
 - ### Pix
   - A chave fica em `config/pix` (tela **Chave Pix** no Financeiro), **nunca no código**: o repositório é público.

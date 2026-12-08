@@ -189,6 +189,12 @@ if (p) {
   await carregar();
 
   $("btn-new").addEventListener("click", () => abrir());
+  // Atalho vindo de Conteúdos/Agenda: já abre "Novo pacote" para o aluno
+  const novoPara = new URLSearchParams(location.search).get("novo");
+  if (novoPara && alunos.some((a) => a.id === novoPara)) {
+    history.replaceState(null, "", location.pathname);
+    abrir({ uid: novoPara });
+  }
   $("btn-pix").addEventListener("click", abrirPix);
   $("pix-alert").addEventListener("click", (e) => { if (e.target.closest("#pix-now")) abrirPix(); });
   verPix();

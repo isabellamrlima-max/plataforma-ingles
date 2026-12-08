@@ -5,7 +5,8 @@ import { esc, icon } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { criarBuscaHomework } from "../lib/busca-homework.js";
 import { listarTodos } from "../lib/homework-api.js";
-import { obterItem, definirStatus, aulasConsumidas, CONSOME } from "../lib/agenda-api.js";
+import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME } from "../lib/agenda-api.js";
+import { alunosSemPacote } from "../lib/financeiro-api.js";
 
 setTitle("Conteúdos");
 registerSW();
@@ -16,6 +17,8 @@ const hoje = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+const agoraHora = () => `${String(new Date().getHours()).padStart(2, "0")}:00`;
+const horaDe = (isoTxt) => { const d = new Date(isoTxt || Date.now()); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const dataLonga = (s) => {
   const [y, m, d] = s.split("-").map(Number);
   const txt = new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
@@ -30,6 +33,8 @@ let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "M
 let daAgendaStatus = null;
 let pendentes = [];      // aulas dadas na Agenda que ainda não têm tema registrado
 let statusDoConteudo = {}; // id do conteúdo -> "realizada" | "falta"
+let agendaDe = {};         // id do conteúdo -> item da agenda ligado (o que desconta do pacote)
+let daAgendaItem = null;
 let editando = null;
 let filtro = "";
 const porId = () => Object.fromEntries(alunos.map((a) => [a.id, a]));
@@ -46,6 +51,7 @@ function renderFiltro() {
 }
 
 const selo = (st) => (st === "falta" ? `<span class="done-pill miss">Falta · consumida</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
+const seloNaoDescontada = `<span class="done-pill warn">Não descontada do pacote</span>`;
 
 function renderAulas() {
   const mapa = porId();
@@ -71,12 +77,13 @@ function renderAulas() {
       </div>
     </article>` : `
     <article class="lesson-card ${editando === a.id ? "is-editing" : ""}">
-      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDoConteudo[a.id])}</div>
+      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}${agendaDe[a.id] ? ` · ${agendaDe[a.id].hora}` : ""}</span>${agendaDe[a.id] ? selo(statusDoConteudo[a.id]) : seloNaoDescontada}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
       ${a.homeworks?.length ? `<div class="lesson-hws">${a.homeworks.map((h) => `<a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>`).join("")}</div>` : ""}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
+        ${agendaDe[a.id] ? "" : `<button class="act primary" type="button" data-descontar="${a.id}">${icon("check")}Descontar do pacote</button>`}
         <button class="act primary" type="button" data-edit="${a.id}">${icon("edit")}Editar</button>
         <button class="act danger" type="button" data-del="${a.id}">${icon("trash")}Excluir</button>
       </div>
@@ -85,6 +92,21 @@ function renderAulas() {
   $("list").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
   const total = aulas.length + pendentes.length;
   $("count").textContent = total ? `${itens.length} de ${total}` : "";
+}
+
+/** Bloqueia o registro quando algum aluno está sem pacote, com atalho para criar. */
+async function exigirPacote(uids) {
+  const falta = await alunosSemPacote(uids);
+  if (!falta.length) return true;
+  const mapa = porId();
+  const nomes = falta.map((id) => firstName(mapa[id]?.nome || "Aluno"));
+  const a = $("a-alert");
+  a.className = "alert err show";
+  a.innerHTML = `<b>${esc(nomes.join(", "))} ${falta.length > 1 ? "não têm" : "não tem"} pacote ativo</b> (ou o pacote acabou). `
+    + `Para a aula ser descontada, crie um pacote em Financeiro antes de registrar.<br>`
+    + falta.map((id) => `<a class="text-link" href="prof-financeiro.html?novo=${encodeURIComponent(id)}">Criar pacote de ${esc(firstName(mapa[id]?.nome || "aluno"))}</a>`).join(" · ");
+  a.scrollIntoView({ behavior: "smooth", block: "center" });
+  return false;
 }
 
 function say(msg, kind = "err") {
@@ -97,10 +119,12 @@ function limparForm() {
   editando = null;
   daAgenda = null;
   daAgendaStatus = null;
+  daAgendaItem = null;
   seletor.set([]);
   buscaHw?.set([]);
   $("f-aula").reset();
   $("a-data").value = hoje();
+  $("a-hora").value = agoraHora();
   $("t-form").textContent = "Nova aula";
   $("form-lead").textContent = "Tema, data e os alunos da aula.";
   $("btn-save").textContent = "Registrar aula";
@@ -116,6 +140,7 @@ function editar(id) {
   editando = id;
   $("a-tema").value = a.tema;
   $("a-data").value = a.data;
+  $("a-hora").value = agendaDe[id]?.hora || horaDe(a.criado_em);
   $("a-obs").value = a.observacoes;
   seletor.set(a.alunos);
   buscaHw?.set(a.homeworks);
@@ -133,7 +158,8 @@ async function carregar() {
     const dadas = await aulasConsumidas();
     pendentes = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));
     statusDoConteudo = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
-  } catch { pendentes = []; }
+    agendaDe = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g]));
+  } catch { pendentes = []; agendaDe = {}; }
   renderFiltro();
   renderAulas();
 }
@@ -141,6 +167,7 @@ async function carregar() {
 if (p) {
   $("logout").addEventListener("click", logout);
   $("a-data").value = hoje();
+  $("a-hora").value = agoraHora();
   try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
   seletor = criarSeletor("pick", alunos, { aoMudar: () => setUnsaved(true) });
   let banco = [];
@@ -154,7 +181,9 @@ if (p) {
       const g = await obterItem(daAgenda);
       if (g) {
         $("a-data").value = g.data;
+        $("a-hora").value = g.hora;
         daAgendaStatus = g.status;
+        daAgendaItem = g;
         seletor.set(g.alunos);
         $("form-lead").textContent = `Aula das ${g.hora} na agenda. Escreva o tema para marcá-la como dada.`;
         $("btn-cancel").hidden = false;
@@ -170,18 +199,36 @@ if (p) {
     e.preventDefault();
     const tema = $("a-tema").value.trim();
     const data = $("a-data").value;
+    const hora = $("a-hora").value;
+    const sel = seletor.get();
     if (!tema) return say("Escreva o tema da aula.");
     if (!data) return say("Informe a data da aula.");
-    if (!seletor.get().length) return say("Selecione pelo menos um aluno.");
+    if (!hora) return say("Informe o horário da aula.");
+    if (!sel.length) return say("Selecione pelo menos um aluno.");
     const btn = $("btn-save");
     btn.disabled = true;
     try {
-      const novoId = await salvarAula({ id: editando, tema, data, alunos: seletor.get(), observacoes: $("a-obs").value, homeworks: buscaHw?.get() || [] });
-      if (daAgenda && !editando) {
-        await definirStatus(daAgenda, CONSOME.includes(daAgendaStatus) ? daAgendaStatus : "realizada", novoId);
+      const ligado = editando ? agendaDe[editando] : daAgendaItem;
+      // Quem ainda não teve esta aula descontada precisa de pacote com aula disponível
+      const jaDescontados = ligado && CONSOME.includes(ligado.status) ? ligado.alunos : [];
+      const novos = sel.filter((uid) => !jaDescontados.includes(uid));
+      const precisaConferir = editando ? (ligado ? novos : []) : novos;
+      if (precisaConferir.length && !(await exigirPacote(precisaConferir))) { btn.disabled = false; return; }
+
+      const dadosAula = { id: editando, tema, data, alunos: sel, observacoes: $("a-obs").value, homeworks: buscaHw?.get() || [] };
+      const conteudoId = await salvarAula(dadosAula);
+      if (editando) {
+        // mantém a aula da agenda igual ao registro (alunos, data, horário)
+        if (ligado) await salvarItem({ ...ligado, alunos: sel, data, hora });
+      } else if (daAgendaItem) {
+        const status = CONSOME.includes(daAgendaStatus) ? daAgendaStatus : "realizada";
+        await salvarItem({ ...daAgendaItem, alunos: sel, data, hora, status });
+        await definirStatus(daAgendaItem.id, status, conteudoId);
         history.replaceState(null, "", location.pathname);
+      } else {
+        await registrarDada({ data, hora, alunos: sel, conteudo_id: conteudoId });
       }
-      toast(editando ? "Aula atualizada." : daAgenda ? "Aula registrada e marcada como dada na agenda." : "Aula registrada.");
+      toast(editando ? "Aula atualizada." : "Aula registrada e descontada do pacote.");
       limparForm();
       await carregar();
     } catch (err) {
@@ -201,12 +248,29 @@ if (p) {
   $("list").addEventListener("click", async (e) => {
     const ed = e.target.closest("[data-edit]");
     if (ed) return editar(ed.dataset.edit);
+    const desc = e.target.closest("[data-descontar]");
+    if (desc) {
+      const a = aulas.find((x) => x.id === desc.dataset.descontar);
+      if (!a) return;
+      desc.disabled = true;
+      try {
+        if (!(await exigirPacote(a.alunos))) { desc.disabled = false; return; }
+        await registrarDada({ data: a.data, hora: horaDe(a.criado_em), alunos: a.alunos, conteudo_id: a.id });
+        toast("Aula descontada do pacote.");
+        await carregar();
+      } catch (err) { desc.disabled = false; toast(friendlyError(err)); }
+      return;
+    }
     const del = e.target.closest("[data-del]");
     if (!del) return;
     const a = aulas.find((x) => x.id === del.dataset.del);
-    if (!confirm(`Excluir a aula “${a.tema}” de ${a.data.split("-").reverse().join("/")}?`)) return;
+    const g = agendaDe[a.id];
+    const volta = g?.origem === "conteudos" ? " A aula volta para o pacote do aluno." : "";
+    if (!confirm(`Excluir a aula “${a.tema}” de ${a.data.split("-").reverse().join("/")}?${volta}`)) return;
     try {
       await excluirAula(a.id);
+      // aula criada aqui: some da agenda (devolve ao pacote); aula da agenda: só perde o tema
+      if (g) g.origem === "conteudos" ? await excluirItem(g.id) : await desligarConteudo(g.id);
       if (editando === a.id) limparForm();
       toast("Aula excluída.");
       await carregar();

@@ -41,7 +41,7 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 
 const daBase = (d) => {
   const a = d.data();
-  return { id: d.id, data: a.data, hora: a.hora, duracao: a.duracao || 60, alunos: a.alunos || [], local: a.local || "", obs: a.obs || "", status: a.status || "agendada", conteudo_id: a.conteudo_id || null };
+  return { id: d.id, data: a.data, hora: a.hora, duracao: a.duracao || 60, alunos: a.alunos || [], local: a.local || "", obs: a.obs || "", status: a.status || "agendada", conteudo_id: a.conteudo_id || null, origem: a.origem || "agenda" };
 };
 const limpar = ({ data, hora, duracao, alunos, local, obs, status }) => ({
   data, hora, duracao: Number(duracao) || 60, alunos: [...new Set(alunos)], local: (local || "").trim(), obs: (obs || "").trim(), status: status || "agendada",
@@ -95,6 +95,25 @@ export async function definirStatus(id, status, conteudo_id = null) {
   const ch = { status, atualizado_em: F.serverTimestamp() };
   if (conteudo_id) ch.conteudo_id = conteudo_id;
   await F.updateDoc(F.doc(fs, "agenda", id), ch);
+}
+
+/**
+ * Aula registrada direto em Conteúdos: entra na Agenda já como dada,
+ * para descontar do pacote e aparecer nas aulas concluídas do aluno.
+ */
+export async function registrarDada({ data, hora, alunos, conteudo_id, duracao = 60 }) {
+  const dados = { ...limpar({ data, hora, duracao, alunos, local: "", obs: "", status: "realizada" }), conteudo_id, origem: "conteudos" };
+  if (DEMO) { const l = demoList(); const id = uuid(); l.push({ id, ...dados }); demoSave(l); return id; }
+  const { fs, F } = await fb();
+  const ref = await F.addDoc(F.collection(fs, "agenda"), { ...dados, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+  return ref.id;
+}
+
+/** Tira a ligação com o registro de Conteúdos (que foi excluído). */
+export async function desligarConteudo(id) {
+  if (DEMO) { const l = demoList(); const a = l.find((x) => x.id === id); if (a) a.conteudo_id = null; return demoSave(l); }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "agenda", id), { conteudo_id: null, atualizado_em: F.serverTimestamp() });
 }
 
 export async function excluirItem(id) {
