@@ -10,6 +10,11 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - Fica salvo em `aulas/<id>.homeworks = [{ id, titulo }]`. O título vai junto para o aluno ver o nome sem precisar ler o homework.
 - Na página Conteúdos do aluno, cada exercício vira um botão que abre `aluno-homework-fazer.html?id=…`. Rascunhos aparecem marcados para a professora (o aluno não consegue abri-los até serem publicados).
 
+
+## Homework: refazer só o que errou + salvamento automático
+- Ao reabrir um homework, ou tocar em **Refazer só as que errei**, as questões que o aluno acertou no último envio (`entregas.detalhes`, pontos = 1) vêm preenchidas e travadas. As erradas vêm em branco. Há também a opção **Refazer tudo do zero**.
+- **Rascunho:** enquanto o aluno responde, as respostas são salvas sozinhas, cerca de 1 segundo depois de cada mudança, em `rascunhos/<hw>_<uid>` e no aparelho. Ao voltar, ele continua de onde parou, mesmo em outro aparelho. Ao enviar, o rascunho é apagado e vira o envio oficial.
+
 ## Financeiro (pacotes de aulas)
 - Cada aluno compra **pacotes** (`pacotes/<id>`: aulas, valor, início, pago).
 - O consumo **não é gravado**: `financeiro-api.js` calcula a partir da Agenda. Cada aula com status **dada** (`realizada`) ou **falta** gasta 1 aula, na ordem das datas, do pacote mais antigo com saldo. Desfazer devolve a aula ao pacote.

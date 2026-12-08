@@ -158,8 +158,8 @@ export async function limparHistorico(uid, { homework = false, aulas = false, fi
   const ops = [];
   const q = (col, campo, op = "==") => F.getDocs(F.query(F.collection(fs, col), F.where(campo, op, uid)));
   if (homework) {
-    const [ent, res] = await Promise.all([q("entregas", "aluno"), q("resultados", "aluno")]);
-    [...ent.docs, ...res.docs].forEach((d) => ops.push((b) => b.delete(d.ref)));
+    const [ent, res, ras] = await Promise.all([q("entregas", "aluno"), q("resultados", "aluno"), q("rascunhos", "aluno")]);
+    [...ent.docs, ...res.docs, ...ras.docs].forEach((d) => ops.push((b) => b.delete(d.ref)));
   }
   if (aulas) {
     const [ag, au] = await Promise.all([q("agenda", "alunos", "array-contains"), q("aulas", "alunos", "array-contains")]);

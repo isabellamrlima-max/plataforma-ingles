@@ -265,6 +265,19 @@ service cloud.firestore {
       allow delete: if professora();
     }
 
+    // Rascunho do homework em andamento: só o próprio aluno grava; a professora pode ler e apagar
+    match /rascunhos/{id} {
+      allow get: if professora() || (logado() && (resource == null || resource.data.aluno == request.auth.uid));
+      allow list: if professora();
+      allow create, update: if logado()
+        && id == request.resource.data.hw + '_' + request.auth.uid
+        && request.resource.data.aluno == request.auth.uid
+        && request.resource.data.keys().hasOnly(['hw', 'aluno', 'respostas', 'atualizado_em'])
+        && texto(request.resource.data.respostas, 200000)
+        && request.resource.data.atualizado_em == request.time;
+      allow delete: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+    }
+
     // Cada tentativa enviada
     match /entregas/{id} {
       allow get: if professora() || (logado() && resource.data.aluno == request.auth.uid);

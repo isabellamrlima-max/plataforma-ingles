@@ -244,7 +244,45 @@ export async function carregarParaFazer(id) {
   if (!h.exists() || !h.data().publicado) throw new Error("Homework indisponível.");
   const questoes = h.data().questoes || [];
   await carregarImagens(questoes);
-  return { ...meta(id, h.data()), questoes: resolverImagens(questoes), entrega: r?.exists() ? entregaResumo(r.data()) : null };
+  // último envio completo (respostas + o que acertou), para "Fazer de novo" manter o que já está certo
+  let ultima = null;
+  if (r?.exists() && r.data().entrega) {
+    try {
+      const e = await F.getDoc(F.doc(fs, "entregas", r.data().entrega));
+      if (e.exists()) ultima = { respostas: e.data().respostas || {}, detalhes: e.data().detalhes || [], enviado_em: iso(e.data().enviado_em) };
+    } catch { /* sem o último envio, abre em branco */ }
+  }
+  return { ...meta(id, h.data()), questoes: resolverImagens(questoes), entrega: r?.exists() ? entregaResumo(r.data()) : null, ultima };
+}
+
+// ---------- Rascunho: respostas salvas enquanto o aluno faz (vale em qualquer aparelho) ----------
+const rascunhoId = (hw, uid) => `${hw}_${uid}`;
+const KR = (hw) => `ispeak_rascunho_${hw}`;
+export async function lerRascunho(hw) {
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(KR(hw))); } catch {}
+  if (DEMO) return local;
+  try {
+    const { auth, fs, F } = await fb();
+    const d = await F.getDoc(F.doc(fs, "rascunhos", rascunhoId(hw, auth.currentUser.uid)));
+    const nuvem = d.exists() ? { respostas: JSON.parse(d.data().respostas || "{}"), em: iso(d.data().atualizado_em) || "" } : null;
+    // fica com o mais recente
+    if (local && (!nuvem || String(local.em) > String(nuvem.em))) return local;
+    return nuvem;
+  } catch { return local; }
+}
+export async function salvarRascunho(hw, respostas) {
+  const item = { respostas, em: new Date().toISOString() };
+  try { localStorage.setItem(KR(hw), JSON.stringify(item)); } catch {}
+  if (DEMO) return;
+  const { auth, fs, F } = await fb();
+  const uid = auth.currentUser.uid;
+  await F.setDoc(F.doc(fs, "rascunhos", rascunhoId(hw, uid)), { hw, aluno: uid, respostas: JSON.stringify(respostas), atualizado_em: F.serverTimestamp() });
+}
+export async function apagarRascunho(hw) {
+  try { localStorage.removeItem(KR(hw)); } catch {}
+  if (DEMO) return;
+  try { const { auth, fs, F } = await fb(); await F.deleteDoc(F.doc(fs, "rascunhos", rascunhoId(hw, auth.currentUser.uid))); } catch {}
 }
 
 /** Aluno: envia respostas. Depois do envio o gabarito é liberado e a nota é calculada. */

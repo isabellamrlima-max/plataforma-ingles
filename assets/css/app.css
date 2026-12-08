@@ -1019,6 +1019,15 @@ a.btn { text-decoration: none; }
 .hw-go span { flex: 1; }
 .hw-go svg { width: 18px; height: 18px; flex: none; }
 
+/* Homework: questões já acertadas ficam prontas e travadas */
+.q.is-locked { border-color: var(--ok); background: #f4f8f4; }
+.q.is-locked label, .q.is-locked .chip-word, .q.is-locked input, .q.is-locked select { opacity: .85; }
+.locked-note { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--ok); font-size: .86rem; font-weight: 500; }
+.locked-note svg { width: 15px; height: 15px; }
+.autosave { color: var(--ok); }
+@media (max-width: 520px) { .autosave { display: none; } }
+.last-try .text-link { margin-left: 4px; }
+
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {
   position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60;
