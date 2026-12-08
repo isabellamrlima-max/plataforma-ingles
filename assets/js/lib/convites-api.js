@@ -35,7 +35,19 @@ export async function criarConta({ email, nascimento, nome, telefone, senha }) {
   if (!conv.exists() || conv.data().usado_em) throw new Error("Cadastro não autorizado.");
   const c = conv.data();
 
-  const cred = await A.createUserWithEmailAndPassword(auth, email, senha);
+  let cred;
+  try {
+    cred = await A.createUserWithEmailAndPassword(auth, email, senha);
+  } catch (err) {
+    // Aluno excluído e convidado de novo: o login antigo ainda existe.
+    // Com a mesma senha de antes, reaproveitamos esse login.
+    if (err?.code !== "auth/email-already-in-use") throw err;
+    try { cred = await A.signInWithEmailAndPassword(auth, email, senha); }
+    catch { throw new Error("Este e-mail já teve uma conta. Use a mesma senha de antes ou toque em “Esqueci minha senha” na tela de entrada."); }
+    const antigo = await F.getDoc(F.doc(fs, "perfis", cred.user.uid));
+    if (antigo.exists()) { await auth.signOut(); throw new Error("Você já tem uma conta. Volte e entre com seu e-mail e senha."); }
+    cred.reaproveitado = true;
+  }
   try {
     const batch = F.writeBatch(fs);
     batch.set(F.doc(fs, "perfis", cred.user.uid), {
@@ -46,8 +58,8 @@ export async function criarConta({ email, nascimento, nome, telefone, senha }) {
     batch.update(convRef, { usado_em: F.serverTimestamp(), uid: cred.user.uid });
     await batch.commit();
   } catch (err) {
-    // não deixa uma conta "pela metade": desfaz o login criado
-    await cred.user.delete().catch(() => {});
+    // não deixa uma conta "pela metade": desfaz o login criado (o reaproveitado fica)
+    if (!cred.reaproveitado) await cred.user.delete().catch(() => {});
     throw err;
   }
   return c.papel;

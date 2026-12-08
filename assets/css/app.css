@@ -977,6 +977,20 @@ a.btn { text-decoration: none; }
 .install-actions .btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .install-actions .btn svg { width: 17px; height: 17px; }
 
+/* Zona de cuidado (limpar histórico / excluir aluno) */
+.danger-zone { margin-top: 40px; border: 1px solid #e7c3bd; border-radius: var(--radius); padding: 6px 20px; background: var(--card); }
+.danger-zone .section-title { margin: 16px 0 4px; font-size: 1.25rem; color: var(--err); }
+.danger-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); }
+.danger-row:first-of-type { border-top: 0; }
+.danger-row b { display: block; font-weight: 500; }
+.danger-row small { display: block; color: var(--ink-2); font-size: .86rem; margin-top: 2px; }
+.danger-row .btn { width: auto; flex: none; padding: 0 20px; display: inline-flex; align-items: center; gap: 8px; }
+.danger-row .btn svg, .danger-solid svg { width: 16px; height: 16px; }
+.danger-btn { color: var(--err); }
+.danger-solid { background: var(--err); color: #fff; border: 0; }
+.danger-solid:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 600px) { .danger-row { flex-direction: column; align-items: stretch; } .danger-row .btn { width: 100%; justify-content: center; } }
+
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {
   position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60;

@@ -21,6 +21,13 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - Avisos ativos aparecem em destaque na página inicial do aluno.
 - **Sininho** (`lib/sininho.js`, instalado por `requireRole` nas páginas do aluno): conta o que foi publicado depois de `perfis/<uid>.notif_lidas_em`. Abrir o sininho marca tudo como lido, valendo em todos os aparelhos.
 
+
+## Limpar histórico / excluir aluno
+- Fica na página de cada aluno (**Meus Alunos → aluno → Zona de cuidado**). Usa `limparHistorico` e `excluirAluno`, em `alunos-api.js`.
+- **Limpar histórico:** a professora escolhe homeworks (`entregas`, `resultados`), aulas (`agenda`, `aulas`) e/ou financeiro (`pacotes`). Aulas em grupo não são apagadas: o aluno só sai da lista.
+- **Excluir aluno:** apaga tudo isso mais `perfis/<uid>` e o convite. Para confirmar, é preciso digitar o primeiro nome do aluno.
+- O login do aluno continua existindo no Firebase Authentication, mas sem perfil ele não entra ("Sua conta não tem perfil"). Se ele for pré-cadastrado de novo, o primeiro acesso reaproveita esse login quando ele usa a mesma senha. Para apagar o login de vez: Firebase → Authentication → Usuários → excluir.
+
 ## Endereço do site
 **https://ispeakbyisabella.com.br**: domínio no Registro.br apontando para o GitHub Pages.
 - Zona DNS (Registro.br, modo avançado): 4 entradas **A** para `185.199.108.153`, `185.199.109.153`, `185.199.110.153` e `185.199.111.153`, mais um **CNAME** de `www` para `isabellamrlima-max.github.io`.

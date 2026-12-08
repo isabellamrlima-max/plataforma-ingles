@@ -123,3 +123,68 @@ export async function listarAlunosBasico() {
   return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome, email: d.data().email, nivel: d.data().nivel ?? null, avatar_url: d.data().avatar_url || null }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
+
+// ============================================================
+// LIMPAR HISTÓRICO / EXCLUIR ALUNO (professora)
+// ============================================================
+/** Quantos registros o aluno tem em cada parte (para a tela de confirmação). */
+export async function contarHistorico(uid) {
+  if (DEMO) return { homework: 0, aulas: 0, financeiro: 0 };
+  const { fs, F } = await fb();
+  const q = (col, campo, op = "==") => F.getDocs(F.query(F.collection(fs, col), F.where(campo, op, uid)));
+  const [ent, ag, au, pac] = await Promise.all([
+    q("entregas", "aluno"), q("agenda", "alunos", "array-contains"), q("aulas", "alunos", "array-contains"), q("pacotes", "aluno"),
+  ]);
+  return { homework: ent.size, aulas: ag.size + au.size, financeiro: pac.size };
+}
+
+/** Aplica operações em lotes (o Firestore aceita até 500 por lote). */
+async function emLotes(ops) {
+  const { fs, F } = await fb();
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = F.writeBatch(fs);
+    ops.slice(i, i + 400).forEach((op) => op(b));
+    await b.commit();
+  }
+}
+
+/**
+ * Apaga o histórico do aluno. partes = { homework, aulas, financeiro }.
+ * Aulas em grupo não são apagadas: o aluno só é tirado da lista daquela aula.
+ */
+export async function limparHistorico(uid, { homework = false, aulas = false, financeiro = false } = {}) {
+  if (DEMO) return { apagados: 0 };
+  const { fs, F } = await fb();
+  const ops = [];
+  const q = (col, campo, op = "==") => F.getDocs(F.query(F.collection(fs, col), F.where(campo, op, uid)));
+  if (homework) {
+    const [ent, res] = await Promise.all([q("entregas", "aluno"), q("resultados", "aluno")]);
+    [...ent.docs, ...res.docs].forEach((d) => ops.push((b) => b.delete(d.ref)));
+  }
+  if (aulas) {
+    const [ag, au] = await Promise.all([q("agenda", "alunos", "array-contains"), q("aulas", "alunos", "array-contains")]);
+    [...ag.docs, ...au.docs].forEach((d) => {
+      const resto = (d.data().alunos || []).filter((x) => x !== uid);
+      ops.push((b) => (resto.length ? b.update(d.ref, { alunos: resto, atualizado_em: F.serverTimestamp() }) : b.delete(d.ref)));
+    });
+  }
+  if (financeiro) {
+    const pac = await q("pacotes", "aluno");
+    pac.docs.forEach((d) => ops.push((b) => b.delete(d.ref)));
+  }
+  await emLotes(ops);
+  return { apagados: ops.length };
+}
+
+/** Exclui o aluno: todo o histórico, o perfil e o convite. Ele perde o acesso. */
+export async function excluirAluno(uid) {
+  if (DEMO) return;
+  await limparHistorico(uid, { homework: true, aulas: true, financeiro: true });
+  const { fs, F } = await fb();
+  const perfil = await F.getDoc(F.doc(fs, "perfis", uid));
+  const conviteId = perfil.exists() ? perfil.data().convite : null;
+  const b = F.writeBatch(fs);
+  if (conviteId) b.delete(F.doc(fs, "convites", conviteId));
+  b.delete(F.doc(fs, "perfis", uid));
+  await b.commit();
+}

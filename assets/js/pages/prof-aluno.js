@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar } from "../lib/core.js";
-import { carregarAluno, definirNivel } from "../lib/alunos-api.js";
+import { carregarAluno, definirNivel, contarHistorico, limparHistorico, excluirAluno } from "../lib/alunos-api.js";
 import { niveisPermitidos } from "../lib/homework-api.js";
 import { esc, renderQuestao, preencherRespostas, mostrarCorrecao } from "../lib/questoes.js";
 
@@ -125,4 +125,72 @@ if (p) {
   });
 
   $("attempts").addEventListener("toggle", (e) => { if (e.target.open) abrir(e.target); }, true);
+}
+
+// ---------- Limpar histórico / excluir aluno ----------
+if (p && dados) {
+  const nome = dados.aluno.nome || "Aluno";
+  const primeiro = nome.split(/\s+/)[0];
+  const fecharTudo = () => document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  document.querySelectorAll("dialog").forEach((d) => {
+    d.querySelectorAll("[data-close]").forEach((x) => x.addEventListener("click", () => d.close()));
+    d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); });
+  });
+
+  $("btn-limpar").addEventListener("click", async () => {
+    $("l-nome").textContent = nome;
+    ["l-hw", "l-aulas", "l-fin"].forEach((id) => { $(id).checked = false; });
+    $("l-alert").className = "alert";
+    $("dlg-limpar").showModal();
+    try {
+      const n = await contarHistorico(uid);
+      $("l-hw-n").textContent = `${n.homework} envio(s) de homework, com notas e acertos/erros.`;
+      $("l-aulas-n").textContent = `${n.aulas} registro(s) de agenda e conteúdos. Aulas em grupo continuam para os outros alunos.`;
+      $("l-fin-n").textContent = `${n.financeiro} pacote(s) e pagamentos.`;
+    } catch { /* os textos padrão continuam */ }
+  });
+  $("f-limpar").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const partes = { homework: $("l-hw").checked, aulas: $("l-aulas").checked, financeiro: $("l-fin").checked };
+    if (!partes.homework && !partes.aulas && !partes.financeiro) {
+      $("l-alert").className = "alert err show"; $("l-alert").textContent = "Marque pelo menos uma opção."; return;
+    }
+    const nomes = [partes.homework && "homeworks", partes.aulas && "aulas", partes.financeiro && "financeiro"].filter(Boolean).join(", ");
+    if (!confirm(`Apagar ${nomes} de ${nome}? Isso não pode ser desfeito.`)) return;
+    $("l-ok").disabled = true;
+    try {
+      await limparHistorico(uid, partes);
+      fecharTudo();
+      toast("Histórico apagado.");
+      setTimeout(() => location.reload(), 700);
+    } catch (err) { $("l-alert").className = "alert err show"; $("l-alert").textContent = friendlyError(err); }
+    $("l-ok").disabled = false;
+  });
+
+  $("btn-excluir").addEventListener("click", () => {
+    $("x-nome").textContent = nome;
+    $("x-palavra").textContent = primeiro;
+    $("x-confirma").value = "";
+    $("x-ok").disabled = true;
+    $("x-alert").className = "alert";
+    $("dlg-excluir").showModal();
+    $("x-confirma").focus();
+  });
+  $("x-confirma").addEventListener("input", () => {
+    $("x-ok").disabled = $("x-confirma").value.trim().toLowerCase() !== primeiro.toLowerCase();
+  });
+  $("f-excluir").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if ($("x-ok").disabled) return;
+    $("x-ok").disabled = true;
+    try {
+      await excluirAluno(uid);
+      fecharTudo();
+      toast(`${primeiro} foi excluído(a).`);
+      setTimeout(() => location.replace("prof-alunos.html"), 900);
+    } catch (err) {
+      $("x-alert").className = "alert err show"; $("x-alert").textContent = friendlyError(err);
+      $("x-ok").disabled = false;
+    }
+  });
 }

@@ -56,11 +56,64 @@
     <h2>Homeworks feitos</h2>
   </div>
   <div class="attempts" id="attempts"></div>
+
+  <section class="danger-zone" aria-labelledby="t-danger">
+    <h2 class="section-title" id="t-danger">Zona de cuidado</h2>
+    <div class="danger-row">
+      <div><b>Limpar histórico</b><small>Apaga homeworks, aulas e/ou financeiro deste aluno. Ele continua com acesso à plataforma.</small></div>
+      <button class="btn btn-soft danger-btn" type="button" id="btn-limpar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg>Limpar histórico</button>
+    </div>
+    <div class="danger-row">
+      <div><b>Excluir aluno</b><small>Apaga todo o histórico, o perfil e o convite. O aluno perde o acesso. Não dá para desfazer.</small></div>
+      <button class="btn danger-solid" type="button" id="btn-excluir"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg>Excluir aluno</button>
+    </div>
+  </section>
   <footer class="foot">
     <p class="tagline">A new language opens new doors.</p>
     <span class="eyebrow">ISpeak by Isabella</span>
   </footer>
 </main>
+<dialog class="sheet" id="dlg-limpar" aria-labelledby="l-title">
+  <form class="sheet-form" id="f-limpar" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow" id="l-nome"></span><h2 id="l-title">Limpar histórico</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">Escolha o que apagar. O aluno continua cadastrado e pode seguir usando a plataforma.</p>
+      <label class="check-line"><input type="checkbox" id="l-hw"> <span><b>Homeworks</b><small id="l-hw-n">Envios, notas e acertos/erros.</small></span></label>
+      <label class="check-line"><input type="checkbox" id="l-aulas"> <span><b>Aulas</b><small id="l-aulas-n">Agenda e Conteúdos. Aulas em grupo continuam para os outros alunos.</small></span></label>
+      <label class="check-line"><input type="checkbox" id="l-fin"> <span><b>Financeiro</b><small id="l-fin-n">Pacotes e pagamentos.</small></span></label>
+      <div class="alert" id="l-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn danger-solid" type="submit" id="l-ok">Apagar selecionados</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="dlg-excluir" aria-labelledby="x-title">
+  <form class="sheet-form" id="f-excluir" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Não dá para desfazer</span><h2 id="x-title">Excluir aluno</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p>Isto apaga <b>todo o histórico</b> (homeworks, aulas, financeiro), o <b>perfil</b> e o <b>convite</b> de <b id="x-nome"></b>. Ele perde o acesso à plataforma.</p>
+      <p class="hint">Se ele voltar a estudar, é só fazer um novo pré-cadastro. Ele recomeça do zero.</p>
+      <div class="field">
+        <label for="x-confirma">Para confirmar, digite <b id="x-palavra"></b></label>
+        <input class="input" id="x-confirma" type="text" autocomplete="off">
+      </div>
+      <div class="alert" id="x-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn danger-solid" type="submit" id="x-ok" disabled>Excluir aluno</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="assets/js/pages/prof-aluno.js"></script>
 </body>
 </html>

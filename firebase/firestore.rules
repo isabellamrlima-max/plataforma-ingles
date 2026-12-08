@@ -91,6 +91,8 @@ service cloud.firestore {
         && resource.data.papel == 'aluno' && resource.data.usado_em == null
         && muda().hasOnly(['nivel']);
       allow delete: if professora() && resource.data.papel == 'aluno' && resource.data.usado_em == null;
+      // Excluir aluno: a professora apaga também o convite já usado
+      allow delete: if professora() && resource.data.papel == 'aluno';
     }
 
     // ---------- Perfis ----------
@@ -134,6 +136,9 @@ service cloud.firestore {
       allow update: if professora() && !eu(uid)
         && muda().hasOnly(['nivel'])
         && textoOuNulo(request.resource.data.nivel, 40);
+
+      // Excluir aluno (nunca a própria professora)
+      allow delete: if professora() && !eu(uid) && resource.data.papel == 'aluno';
     }
 
     // ---------- Homework ----------
@@ -179,6 +184,9 @@ service cloud.firestore {
 
       // A professora avalia (nota da professora e comentário)
       allow update: if professora() && muda().hasOnly(['nota_professora', 'comentario', 'pendente_correcao']);
+
+      // Limpar histórico / excluir aluno
+      allow delete: if professora();
     }
 
     // Aulas dadas (Conteúdos): a professora registra; cada aluno vê só as aulas dele
@@ -272,6 +280,9 @@ service cloud.firestore {
         && muda().hasOnly(['nota', 'pendente_correcao', 'detalhes']);
 
       allow update: if professora() && muda().hasOnly(['nota_professora', 'comentario']);
+
+      // Limpar histórico / excluir aluno
+      allow delete: if professora();
     }
   }
 }
