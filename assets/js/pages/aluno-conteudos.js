@@ -34,7 +34,7 @@ if (p) {
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
       ${a.homeworks?.length ? `<div class="lesson-hws">
-        <span class="lesson-hws-label">Exercícios desta aula</span>
+        <span class="lesson-hws-label">Homework desta aula</span>
         ${a.homeworks.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span>${icon("chev")}</a>`).join("")}
       </div>` : ""}
     </article>`).join("")

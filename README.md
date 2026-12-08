@@ -6,7 +6,7 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 
 
 ## Conteúdos + exercícios
-- No formulário de Conteúdos, **Exercícios desta aula** busca no banco de homework (`lib/busca-homework.js`), por título, conteúdo ou nível, e liga até 10 exercícios à aula.
+- No formulário de Conteúdos, **Homework desta aula** busca no banco de homework (`lib/busca-homework.js`), por título, conteúdo ou nível, e liga até 10 exercícios à aula.
 - Fica salvo em `aulas/<id>.homeworks = [{ id, titulo }]`. O título vai junto para o aluno ver o nome sem precisar ler o homework.
 - Na página Conteúdos do aluno, cada exercício vira um botão que abre `aluno-homework-fazer.html?id=…`. Rascunhos aparecem marcados para a professora (o aluno não consegue abri-los até serem publicados).
 
