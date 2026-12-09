@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { folhasDoAluno } from "../lib/folhas-api.js";
+import { folhasDoAluno, visiveisAoAluno } from "../lib/folhas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
 setTitle("Meus Boards");
@@ -11,7 +11,7 @@ const p = await requireRole("aluno");
 if (p) {
   $("logout").addEventListener("click", logout);
   let folhas = [];
-  try { folhas = await folhasDoAluno(p.id); } catch (err) { toast(friendlyError(err)); }
+  try { folhas = await folhasDoAluno(p.id).then(visiveisAoAluno); } catch (err) { toast(friendlyError(err)); }
   $("list").innerHTML = folhas.length ? folhas.map((f) => `
     <a class="mat-card" href="folha.html?id=${encodeURIComponent(f.id)}">
       ${f.capa ? `<img src="${esc(f.capa)}" alt="" loading="lazy">` : `<span class="mat-nocapa">Sem capa</span>`}

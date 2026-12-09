@@ -26,6 +26,7 @@ const daBase = (d) => {
   const a = d.data();
   return { id: d.id, material: a.material, titulo: a.titulo || "Material", capa: a.capa || "", aluno: a.aluno,
     aluno_nome: a.aluno_nome || "", aula: a.aula || null, data: a.data || "", hora: a.hora || "", concluida: !!a.concluida, importado: !!a.importado, liberado_ate: a.liberado_ate ?? null,
+    preparada: !!a.preparada, iniciado_em: iso(a.iniciado_em) || "",
     criado_em: iso(a.criado_em) || "", atualizado_em: iso(a.atualizado_em) || "" };
 };
 const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || b.criado_em.localeCompare(a.criado_em));
@@ -69,8 +70,9 @@ export const iguais = (a, b) => canon(norm(a)) === canon(norm(b));
  * opcoes: { concluida, importado } (usado ao importar um PDF já preenchido).
  */
 export async function criarFolhas(material, alunos, aula, { concluida = false, importado = false } = {}) {
+  // Board novo nasce "Preparado": fica ligado à aula, mas o aluno só vê depois de "Iniciar aula".
   const base = { material: material.id, titulo: material.titulo, capa: material.capa || "", aula: aula.id || null,
-    data: aula.data, hora: aula.hora || "", concluida, importado };
+    data: aula.data, hora: aula.hora || "", concluida, importado, preparada: !concluida && !importado };
   if (DEMO) {
     const l = demoList();
     const ids = alunos.map((a) => {
@@ -206,8 +208,18 @@ export async function ouvirPresenca(id, aoMudar) {
  * Conclui (trava para o aluno) ou reabre. liberado_ate = última página que o aluno pode ver
  * depois de concluído (null = todas). Reabrir libera todas de novo.
  */
+/** "Iniciar aula": libera o Board preparado para o aluno. */
+export async function iniciarFolha(id) {
+  if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) Object.assign(f, { preparada: false, iniciado_em: new Date().toISOString() }); return demoSave(l); }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "folhas", id), { preparada: false, iniciado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+}
+
+/** O que o aluno pode ver: Boards preparados ficam escondidos até a teacher iniciar a aula. */
+export const visiveisAoAluno = (lista) => (lista || []).filter((f) => !f.preparada);
+
 export async function concluirFolha(id, concluida, liberado_ate = null) {
-  const ch = { concluida: !!concluida, liberado_ate: concluida ? liberado_ate : null };
+  const ch = { concluida: !!concluida, liberado_ate: concluida ? liberado_ate : null, ...(concluida ? { preparada: false } : {}) };
   if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) Object.assign(f, ch); return demoSave(l); }
   const { fs, F } = await fb();
   await F.updateDoc(F.doc(fs, "folhas", id), { ...ch, atualizado_em: F.serverTimestamp() });

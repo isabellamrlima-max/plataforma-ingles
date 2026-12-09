@@ -2,7 +2,7 @@
 // SININHO — notificações de Tips, Avisos e Boards novos no topo das páginas do aluno.
 // ============================================================
 import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mural-api.js";
-import { folhasDoAluno } from "./folhas-api.js";
+import { folhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Prévia curta do texto: sem **, sem links, uma linha só. */
@@ -42,10 +42,10 @@ export async function instalarSininho(perfil) {
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
   let posts = [], novos = [];
   try {
-    const [ps, boards] = await Promise.all([postsPublicados(), folhasDoAluno(perfil.id).catch(() => [])]);
+    const [ps, boards] = await Promise.all([postsPublicados(), folhasDoAluno(perfil.id).catch(() => []).then(visiveisAoAluno)]);
     // Board criado para uma aula do aluno vira notificação com botão para abrir
     const itensBoard = boards.filter((f) => !f.importado).map((f) => ({
-      id: "board-" + f.id, tipo: "board", folha: f.id, titulo: f.titulo, publicado_em: f.criado_em,
+      id: "board-" + f.id, tipo: "board", folha: f.id, titulo: f.titulo, publicado_em: f.iniciado_em || f.criado_em,
       texto: `Board da aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}.`,
     }));
     posts = [...ps, ...itensBoard].sort((a, b) => String(b.publicado_em).localeCompare(String(a.publicado_em)));

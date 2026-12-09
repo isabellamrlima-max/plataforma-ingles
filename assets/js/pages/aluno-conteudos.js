@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { minhasAulas } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { minhaAgenda, CONSOME } from "../lib/agenda-api.js";
-import { folhasDoAluno } from "../lib/folhas-api.js";
+import { folhasDoAluno, visiveisAoAluno } from "../lib/folhas-api.js";
 
 setTitle("Minhas Aulas");
 registerSW();
@@ -20,7 +20,7 @@ if (p) {
   let aulas = [], agenda = [];
   try { [aulas, agenda] = await Promise.all([minhasAulas(p.id), minhaAgenda(p.id, { todas: true })]); } catch (err) { toast(friendlyError(err)); }
   let folhas = [];
-  try { folhas = await folhasDoAluno(p.id); } catch {}
+  try { folhas = await folhasDoAluno(p.id).then(visiveisAoAluno); } catch {}
   const folhasDe = (data, aulaAgenda) => {
     const l = folhas.filter((f) => (f.aula ? f.aula === aulaAgenda : f.data === data));
     return l.length ? `<div class="lesson-hws">

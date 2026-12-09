@@ -125,7 +125,7 @@ if (p && mat) {
       <a class="folha-row" href="folha.html?id=${encodeURIComponent(f.id)}">
         <span class="avatar sm" data-av="${esc(f.aluno)}"></span>
         <span class="nome"><b>${esc(f.aluno_nome || "Aluno")}</b><small>Aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` · ${esc(f.hora)}` : ""}${f.importado ? " · PDF importado" : ""}</small></span>
-        ${f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>` : `<span class="done-pill warn">Em andamento</span>`}
+        ${f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>` : f.preparada ? `<span class="done-pill prep">Preparado</span>` : `<span class="done-pill warn">Em andamento</span>`}
         ${icon("chev")}
       </a>`).join("");
     folhas.forEach((f) => { const a = alunos.find((x) => x.id === f.aluno); const el = $("folhas").querySelector(`[data-av="${CSS.escape(f.aluno)}"]`); if (el) renderAvatar(el, a || { nome: f.aluno_nome }); });

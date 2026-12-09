@@ -3,7 +3,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, TAMANHOS } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -39,7 +39,17 @@ if (p) {
     toast(friendlyError(err));
   }
 
-  if (folha && mat) {
+  if (folha && mat && !prof && folha.preparada) {
+    // Board preparado: o aluno só vê depois que a teacher iniciar a aula
+    $("voltar").href = "aluno-conteudos.html";
+    $("voltar-txt").textContent = "Minhas Aulas";
+    $("titulo").textContent = mat.titulo;
+    setTitle(mat.titulo);
+    $("info").textContent = `Aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}`;
+    $("aviso-trava").textContent = "A teacher ainda vai iniciar este Board. Deixe esta página aberta: ele aparece aqui sozinho quando a aula começar.";
+    $("aviso-trava").hidden = false;
+    await ouvirFolha(folha.id, (f) => { if (!f.preparada) location.reload(); });
+  } else if (folha && mat) {
     $("voltar").href = prof ? `prof-material.html?id=${encodeURIComponent(folha.material)}` : "aluno-conteudos.html";
     $("voltar-txt").textContent = prof ? "Board original" : "Minhas Aulas";
     $("titulo").textContent = mat.titulo;
@@ -116,12 +126,14 @@ if (p) {
     let travaAtual = null;
     function aplicarTrava() {
       const trava = folha.concluida;
-      $("status").className = trava ? "done-pill" : "done-pill warn";
-      $("status").textContent = trava ? "✓ Concluída" : "Em andamento";
+      const prep = !trava && folha.preparada;
+      $("status").className = trava ? "done-pill" : prep ? "done-pill prep" : "done-pill warn";
+      $("status").textContent = trava ? "✓ Concluída" : prep ? "Preparado · o aluno ainda não vê" : "Em andamento";
       $("aviso-trava").hidden = !trava || prof;
       $("bar").hidden = trava && !prof;
       $("btn-concluir").hidden = !prof;
-      $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : "Concluir aula";
+      $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : prep ? "Iniciar aula" : "Concluir aula";
+      $("btn-concluir").classList.toggle("is-iniciar", prep);
       $("btn-lib").hidden = !(prof && trava);
       $("btn-lib").textContent = folha.liberado_ate && folha.liberado_ate < total ? `Aluno vê até a página ${folha.liberado_ate} · alterar` : "Aluno vê todas as páginas · alterar";
       // a professora sempre pode mexer; o aluno só enquanto a folha estiver aberta
@@ -129,6 +141,7 @@ if (p) {
     }
     aplicarTrava();
     await ouvirFolha(folha.id, (f) => {
+      if (!prof && f.preparada) { location.reload(); return; }
       const mudou = f.concluida !== folha.concluida;
       const mudouLimite = (f.concluida && f.liberado_ate) !== (folha.concluida && folha.liberado_ate);
       folha = f; aplicarTrava();
@@ -270,6 +283,13 @@ if (p) {
     });
     $("btn-lib").addEventListener("click", () => abrirConcluir(true));
     $("btn-concluir").addEventListener("click", async () => {
+      if (!folha.concluida && folha.preparada) {
+        $("btn-concluir").disabled = true;
+        try { await iniciarFolha(folha.id); Object.assign(folha, { preparada: false }); aplicarTrava(); toast("Aula iniciada: o aluno já vê o Board."); }
+        catch (err) { toast(friendlyError(err)); }
+        finally { $("btn-concluir").disabled = false; }
+        return;
+      }
       if (!folha.concluida) return abrirConcluir(false);
       if (!confirm("Reabrir o Board? O aluno volta a poder escrever e vê todas as páginas.")) return;
       $("btn-concluir").disabled = true;

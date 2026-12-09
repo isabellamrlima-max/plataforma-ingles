@@ -1422,3 +1422,5 @@ body.em-apresentacao { overflow: hidden; }
 .vigia p { margin: 0; color: var(--ink-2); font-size: .92rem; }
 .vigia small { color: var(--ink-3); font-size: .76rem; word-break: break-word; }
 .vigia button { border: 0; background: var(--ink); color: var(--ivory); border-radius: 999px; padding: 10px 20px; font: 500 .9rem var(--sans); cursor: pointer; }
+.done-pill.prep { background: var(--blush, #f3e4e1); color: var(--ink-2); }
+.folha-concluir.is-iniciar { background: var(--ink); color: var(--ivory); }
