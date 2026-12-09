@@ -11,6 +11,24 @@ export const DEMO = !FIREBASE_CONFIG?.apiKey || !FIREBASE_CONFIG?.projectId;
 
 let ready = null;
 
+/** Em que passo da conexão estamos (aparece na mensagem de erro, para diagnóstico). */
+export let etapa = "sdk";
+
+/** Testa se o IndexedDB abre em até 3 s (no iOS ele às vezes trava sem erro). */
+function idbFunciona() {
+  return new Promise((resolve) => {
+    let feito = false;
+    const fim = (ok) => { if (!feito) { feito = true; resolve(ok); } };
+    setTimeout(() => fim(false), 3000);
+    try {
+      const req = indexedDB.open("ispeak-teste", 1);
+      req.onsuccess = () => { try { req.result.close(); } catch {} fim(true); };
+      req.onerror = () => fim(false);
+      req.onblocked = () => fim(false);
+    } catch { fim(false); }
+  });
+}
+
 /** Carrega o Firebase uma única vez e devolve { auth, fs, A (auth), F (firestore) }. */
 export function fb() {
   if (DEMO) return Promise.resolve(null);
@@ -21,8 +39,17 @@ export function fb() {
         import(`${SDK}/firebase-auth.js`),
         import(`${SDK}/firebase-firestore.js`),
       ]);
+      etapa = "app";
       const app = initializeApp(FIREBASE_CONFIG);
-      const auth = A.getAuth(app);
+      // No iPhone o armazenamento interno (IndexedDB) às vezes trava e o login
+      // fica esperando para sempre. Testa antes; se não responder, guarda o
+      // login no armazenamento simples do navegador.
+      const idbOk = await idbFunciona();
+      const auth = A.initializeAuth(app, {
+        persistence: idbOk ? [A.indexedDBLocalPersistence, A.browserLocalPersistence] : [A.browserLocalPersistence, A.inMemoryPersistence],
+        popupRedirectResolver: undefined,
+      });
+      etapa = "sessao";
       auth.languageCode = "pt-BR"; // e-mails do Firebase em português
       const fs = F.getFirestore(app);
 
@@ -32,7 +59,8 @@ export function fb() {
         A.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
         F.connectFirestoreEmulator(fs, "127.0.0.1", 8080);
       }
-      await auth.authStateReady();
+      await Promise.race([auth.authStateReady(), new Promise((r) => setTimeout(r, 8000))]);
+      etapa = "pronto";
       return { app, auth, fs, A, F };
     })();
   }

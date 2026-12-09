@@ -1,6 +1,6 @@
 import { convidarInstalacao } from "../lib/instalar.js";
 import { DEMO, HOME, getProfile, store, friendlyError, registerSW, destinoDepoisLogin } from "../lib/core.js";
-import { fb } from "../lib/firebase.js";
+import { fb, etapa } from "../lib/firebase.js";
 import { verificarConvite, criarConta } from "../lib/convites-api.js";
 
 // título vem do index.html (página inicial do curso)
@@ -92,15 +92,18 @@ $("f-login").addEventListener("submit", async (e) => {
   busy(e.target, true, "Entrando...");
   try {
     // sem resposta em 25 s: avisa em vez de ficar "Entrando..." para sempre
-    const limite = (pr) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("sem-resposta"), { code: "sem-resposta" })), 25000))]);
+    let passo = "conexao";
+    const limite = (pr) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("sem-resposta"), { code: "sem-resposta", passo })), 25000))]);
     const { auth, A } = await limite(fb());
+    passo = "login";
     await limite(A.signInWithEmailAndPassword(auth, email, password));
+    passo = "perfil";
     const p = await limite(getProfile());
     if (!p) { await (await fb()).auth.signOut(); throw new Error("Perfil não encontrado."); }
     location.replace(destinoDepoisLogin(p.papel));
   } catch (err) {
     alertMsg("a-login", err.message === "Perfil não encontrado." ? "Sua conta não tem perfil. Fale com a professora."
-      : err.code === "sem-resposta" ? "O servidor não respondeu. Confira a internet e tente de novo. Se continuar, abra o site com ?atualizar=1 no fim do endereço."
+      : err.code === "sem-resposta" ? `O servidor não respondeu. Feche o navegador por completo (deslize para cima) e abra de novo. (passo: ${err.passo === "conexao" ? "conexao-" + etapa : err.passo})`
       : `${friendlyError(err)}${err?.code ? ` (${err.code})` : ""}`);
     busy(e.target, false);
   }
