@@ -69,6 +69,7 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - **Celular:** com caneta ou marca-texto, um dedo desenha e dois dedos rolam a página.
 - **✓ e ✗:** carimbos verde e vermelho (`selos` no estado da página). A borracha apaga.
 - **Tamanho:** A− e A+ (de 60% a 300%), logo depois do lápis. Vale para o texto em que o cursor está e para os próximos textos, traços de caneta e marca-texto (`s` no traço), ✓ e ✗.
+- **Setinha** (primeiro botão): clique para selecionar e arraste para mover textos, ✓/✗, traços e imagens. Delete apaga o que está selecionado, e desfazer traz de volta. Os campos continuam aceitando digitação.
 - **Camadas:** a página fica no fundo; por cima, as imagens coladas; depois a tinta; e na frente, campos, textos e ✓/✗. Os controles da imagem (✥ mover, × apagar, canto para o tamanho) ficam sempre por cima, com Aa ou T.
 - **Tela cheia** (botão ⛶, `lib/apresentacao.js`): uma página por tela, com as mesmas ferramentas, ‹ › e as setas do teclado para trocar de página, e Esc para sair. No iPhone, onde o navegador não permite tela cheia, a página ocupa a tela toda.
 - **Colar imagem (professora):** Ctrl+V ou o botão de imagem cola o print ou a figura copiada na página que está na tela. No celular, o botão abre a galeria. A imagem é reduzida para até 1000 px e fica em `folhas/<id>/imagens/<id>`. Arrastar move, o canto muda o tamanho, e × ou a borracha apagam.

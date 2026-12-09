@@ -28,7 +28,8 @@ const SVG_SELO = {
 export function montarLousa(raiz, paginas, opcoes = {}) {
   const { aoMudar, aoMudarCampos, aoMudarImagem, somenteLeitura = false, podeImagens = false } = opcoes;
   let modo = opcoes.modo || "testar";          // "testar" | "ajustar"
-  let ferramenta = "digitar";                  // digitar | texto | caneta | marca | borracha | certo | errado
+  let ferramenta = "digitar";                  // mover | digitar | texto | caneta | marca | borracha | certo | errado
+  let selecionado = null;                      // { tipo: "texto"|"selo"|"traco", id } com a setinha
   let cor = CORES.vermelho;
   let corMarca = CORES_MARCA.amarelo;
   let travada = somenteLeitura;
@@ -98,7 +99,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           <span class="img-h" data-ih="${esc(im.id)}" title="Puxe para mudar o tamanho"></span>
         </div>`).join("") : "";
     svg.innerHTML = estado.tracos.filter((t) => t.n === n).map((t) => `<path data-k="${esc(t.id)}" d="${esc(t.d)}"
-        class="${t.tipo === "marca" ? "tr-marca" : "tr-caneta"}" stroke="${esc(t.cor)}" style="stroke-width:${espessura(t.tipo, t.s)}"/>`).join("");
+        class="${t.tipo === "marca" ? "tr-marca" : "tr-caneta"}" stroke="${esc(t.cor)}" style="stroke-width:${espessura(t.tipo, t.s)}"/>
+      <path class="tr-hit" data-k="${esc(t.id)}" d="${esc(t.d)}" style="stroke-width:${Math.max(16, espessura(t.tipo, t.s) + 10)}"/>`).join("");
+    marcarSelecao(n);
   }
   const pintarTudo = () => paginas.forEach((p) => pintarPagina(p.n));
 
@@ -151,6 +154,20 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const n = Number(st.parentElement.dataset.n);
 
     if (modo === "ajustar") return iniciarAjuste(ev, st, n);
+
+    if (ferramenta === "mover") {
+      const alvo = ev.target.closest(".texto-livre, .selo, path[data-k], .lousa-img, .img-ctl");
+      if (!alvo) { selecionar(null); return; }
+      if (alvo.matches(".lousa-img, .img-ctl")) { if (podeImagens) iniciarImagem(ev, st, n, alvo); return; }
+      ev.preventDefault();
+      try { st.setPointerCapture?.(ev.pointerId); } catch {}
+      const tipo = alvo.dataset.t ? "texto" : alvo.dataset.sl ? "selo" : "traco";
+      const id = alvo.dataset.t || alvo.dataset.sl || alvo.dataset.k;
+      selecionar({ tipo, id, n });
+      const els = tipo === "traco" ? [...st.querySelectorAll(`.lousa-ink path[data-k="${CSS.escape(id)}"]`)] : [alvo];
+      arrastoObj = { tipo, id, n, st, els, f0: fracao(ev, st), dx: 0, dy: 0 };
+      return;
+    }
 
     if (ferramenta === "borracha") {
       const alvo = ev.target.closest("path[data-k], .texto-livre, .selo, .lousa-img");
@@ -309,6 +326,58 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("pointerup", fimAjuste);
   raiz.addEventListener("pointercancel", fimAjuste);
 
+  // ---------- setinha: selecionar e mover textos, ✓/✗ e traços ----------
+  let arrastoObj = null;
+  function marcarSelecao(n) {
+    const st = stage(n);
+    st?.querySelectorAll(".sel").forEach((el) => el.classList.remove("sel"));
+    if (!selecionado || selecionado.n !== n || !st) return;
+    const sel = selecionado.tipo === "texto" ? `.texto-livre[data-t="${CSS.escape(selecionado.id)}"]`
+      : selecionado.tipo === "selo" ? `.selo[data-sl="${CSS.escape(selecionado.id)}"]` : `.tr-hit[data-k="${CSS.escape(selecionado.id)}"]`;
+    st.querySelector(sel)?.classList.add("sel");
+  }
+  function selecionar(s) {
+    const antes = selecionado;
+    selecionado = s;
+    if (antes) marcarSelecao(antes.n);
+    if (s) marcarSelecao(s.n);
+  }
+  /** Desloca todos os pontos de um caminho SVG (só M, L e Q, sempre em pares x y). */
+  const deslocar = (d, dx, dy) => { let i = 0; return d.replace(/-?\d+(?:\.\d+)?/g, (m) => (+m + (i++ % 2 ? dy : dx)).toFixed(1)); };
+  raiz.addEventListener("pointermove", (ev) => {
+    if (!arrastoObj) return;
+    const a = arrastoObj, f = fracao(ev, a.st);
+    a.dx = f.x - a.f0.x; a.dy = f.y - a.f0.y;
+    if (a.tipo === "traco") a.els.forEach((el) => el.setAttribute("transform", `translate(${a.dx * 1000} ${a.dy * altVB(a.n)})`));
+    else a.els.forEach((el) => { el.style.translate = `${a.dx * a.st.clientWidth}px ${a.dy * a.st.clientHeight}px`; });
+  });
+  const fimObj = () => {
+    if (!arrastoObj) return;
+    const a = arrastoObj; arrastoObj = null;
+    if (Math.abs(a.dx) < 0.002 && Math.abs(a.dy) < 0.002) { a.els.forEach((el) => { el.removeAttribute("transform"); el.style.translate = ""; }); return; }
+    guardar();
+    const lim = (v) => Math.min(Math.max(v, 0), 0.99);
+    if (a.tipo === "texto") { const t = estado.textos.find((x) => x.id === a.id); if (t) { t.x = lim(t.x + a.dx); t.y = lim(t.y + a.dy); } }
+    else if (a.tipo === "selo") { const t = estado.selos.find((x) => x.id === a.id); if (t) { t.x = lim(t.x + a.dx); t.y = lim(t.y + a.dy); } }
+    else { const t = estado.tracos.find((x) => x.id === a.id); if (t) t.d = deslocar(t.d, a.dx * 1000, a.dy * altVB(a.n)); }
+    pintarPagina(a.n); avisar();
+  };
+  raiz.addEventListener("pointerup", fimObj);
+  raiz.addEventListener("pointercancel", fimObj);
+  // Delete / Backspace apaga o que está selecionado com a setinha
+  document.addEventListener("keydown", (ev) => {
+    if (ferramenta !== "mover" || !selecionado || travada) return;
+    if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
+    if (ev.key !== "Delete" && ev.key !== "Backspace") return;
+    ev.preventDefault();
+    const s = selecionado; selecionado = null;
+    guardar();
+    if (s.tipo === "texto") estado.textos = estado.textos.filter((t) => t.id !== s.id);
+    else if (s.tipo === "selo") estado.selos = estado.selos.filter((t) => t.id !== s.id);
+    else estado.tracos = estado.tracos.filter((t) => t.id !== s.id);
+    pintarPagina(s.n); avisar();
+  });
+
   // ---------- imagens coladas ----------
   let arrastoImg = null;
   function apagarImagem(id) {
@@ -321,6 +390,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   function iniciarImagem(ev, st, n, el) {
     const img = imagens.find((x) => x.id === el.dataset.i);
     if (!img || travada) return;
+    selecionar(null);
     ev.preventDefault(); ev.stopPropagation();
     if (ev.target.closest("[data-irm]")) return apagarImagem(img.id);
     try { st.setPointerCapture?.(ev.pointerId); } catch {}
@@ -411,7 +481,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       }
     },
     setModo(m) { modo = m; aplicarClasses(); pintarTudo(); },
-    setFerramenta(t) { ferramenta = t; aplicarClasses(); },
+    setFerramenta(t) { ferramenta = t; if (t !== "mover") selecionar(null); aplicarClasses(); },
     setCor(c) { cor = c; },
     setCorMarca(c) { corMarca = c; },
     setTravada(v) { travada = !!v; aplicarClasses(); pintarTudo(); },

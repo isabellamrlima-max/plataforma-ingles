@@ -1095,10 +1095,8 @@ a.btn { text-decoration: none; }
 .lousa[data-ferramenta="caneta"] .lousa-layer > *, .lousa[data-ferramenta="marca"] .lousa-layer > * { pointer-events: none; }
 .lousa[data-ferramenta="texto"] .lousa-stage { cursor: text; }
 .lousa[data-ferramenta="borracha"] .lousa-stage { cursor: pointer; }
-.lousa[data-ferramenta="borracha"] .lousa-ink path { pointer-events: stroke; stroke-width: 14; }
-.lousa[data-ferramenta="borracha"] .lousa-ink path.tr-marca { stroke-width: 26; }
 .lousa[data-ferramenta="borracha"] .campo { pointer-events: none; }
-.lousa[data-ferramenta="borracha"] .lousa-ink path:hover { opacity: .25; }
+.lousa[data-ferramenta="borracha"] .lousa-ink .tr-hit:hover { stroke: rgba(192, 57, 43, .22); }
 .lousa[data-ferramenta="borracha"] .texto-livre:hover { text-decoration: line-through; }
 .lousa[data-ferramenta="travada"] .lousa-ink path { pointer-events: none; }
 
@@ -1256,10 +1254,23 @@ body.em-apresentacao { overflow: hidden; }
 .img-ctl:hover > *, .lousa-img:hover ~ * { opacity: 1; }
 .lousa-imgctl:hover .img-ctl > * { opacity: 1; }
 @media (pointer: coarse) { .img-mv { opacity: 1; } }
-.lousa:not([data-ferramenta="digitar"]):not([data-ferramenta="texto"]) .lousa-imgctl { display: none; }
+.lousa:not([data-ferramenta="digitar"]):not([data-ferramenta="texto"]):not([data-ferramenta="mover"]) .lousa-imgctl { display: none; }
 .img-ctl .img-x, .img-ctl .img-h, .img-ctl .img-mv { opacity: 1; }
 @media (max-width: 600px) {
   .is-apresentacao .tool { width: 36px; height: 36px; border-radius: 10px; }
   .is-apresentacao .tools { gap: 4px; justify-content: center; }
   .is-apresentacao .tool-sep { display: none; }
 }
+
+/* setinha (selecionar e mover) e área de toque dos traços */
+.lousa-ink .tr-hit { fill: none; stroke: transparent; pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
+.lousa[data-ferramenta="borracha"] .lousa-ink .tr-hit, .lousa[data-ferramenta="mover"] .lousa-ink .tr-hit { pointer-events: stroke; cursor: pointer; }
+.lousa[data-ferramenta="mover"] .lousa-ink .tr-hit { cursor: move; }
+.lousa[data-ferramenta="mover"] .lousa-ink .tr-hit:hover { stroke: rgba(31, 95, 191, .14); }
+.lousa-ink .tr-hit.sel { stroke: rgba(31, 95, 191, .22); }
+.lousa[data-ferramenta="mover"] .lousa-stage { cursor: default; }
+.lousa[data-ferramenta="mover"] .texto-livre, .lousa[data-ferramenta="mover"] .selo { pointer-events: auto; cursor: move; }
+.lousa[data-ferramenta="mover"] .texto-livre:hover, .lousa[data-ferramenta="mover"] .selo:hover { outline: 1px dashed rgba(31, 95, 191, .6); outline-offset: 2px; }
+.texto-livre.sel, .selo.sel { outline: 2px dashed #1f5fbf !important; outline-offset: 3px; border-radius: 4px; }
+.lousa[data-ferramenta="mover"] .lousa-img { cursor: move; }
+.tool-mover svg { width: 19px; height: 19px; }
