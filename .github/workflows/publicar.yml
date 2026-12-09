@@ -35,6 +35,13 @@ jobs:
             /*
             !/firebase/
             !/.github/
+      # Carimba a versão nos estilos e scripts de cada página: a página nova
+      # sempre pede o estilo novo (o navegador guarda arquivos por até 10 min).
+      - name: Carimbar versão
+        run: |
+          V="${GITHUB_SHA::8}"
+          sed -i -E "s#(href=\"assets/css/[a-z-]+\.css)\"#\1?v=$V\"#g; s#(src=\"assets/js/pages/[a-z-]+\.js)\"#\1?v=$V\"#g" *.html
+          grep -o 'app.css?v=[0-9a-f]*' index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: .
