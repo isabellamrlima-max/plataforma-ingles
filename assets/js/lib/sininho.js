@@ -1,7 +1,8 @@
 // ============================================================
-// SININHO — notificações de Tips e Avisos no topo das páginas do aluno.
+// SININHO — notificações de Tips, Avisos e Boards novos no topo das páginas do aluno.
 // ============================================================
 import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mural-api.js";
+import { folhasDoAluno } from "./folhas-api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Prévia curta do texto: sem **, sem links, uma linha só. */
@@ -41,7 +42,13 @@ export async function instalarSininho(perfil) {
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
   let posts = [], novos = [];
   try {
-    posts = await postsPublicados();
+    const [ps, boards] = await Promise.all([postsPublicados(), folhasDoAluno(perfil.id).catch(() => [])]);
+    // Board criado para uma aula do aluno vira notificação com botão para abrir
+    const itensBoard = boards.filter((f) => !f.importado).map((f) => ({
+      id: "board-" + f.id, tipo: "board", folha: f.id, titulo: f.titulo, publicado_em: f.criado_em,
+      texto: `Board da aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}.`,
+    }));
+    posts = [...ps, ...itensBoard].sort((a, b) => String(b.publicado_em).localeCompare(String(a.publicado_em)));
     novos = naoLidos(posts, perfil);
   } catch { /* sem conexão: o sininho fica sem número */ }
 
@@ -56,6 +63,17 @@ export async function instalarSininho(perfil) {
     wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 8).map((p) => {
       const img = p.tipo === "tip" && p.imagem ? imgSrc(p.imagem) : "";
       const txt = previa(p.texto);
+      if (p.tipo === "board") {
+        return `<a class="bell-item ${ids.has(p.id) ? "is-new" : ""}" href="folha.html?id=${encodeURIComponent(p.folha)}">
+          <span class="bell-ico board"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></span>
+          <span class="bell-txt">
+            <span class="bell-meta"><span class="bell-tag board">Board novo</span>${quando(p.publicado_em)}${ids.has(p.id) ? '<span class="bell-dot" aria-label="nova"></span>' : ""}</span>
+            <b>${esc(p.titulo)}</b>
+            <span class="bell-prev">${esc(p.texto)}</span>
+            <span class="bell-btn">Abrir meu Board</span>
+          </span>
+        </a>`;
+      }
       return `<a class="bell-item ${ids.has(p.id) ? "is-new" : ""}" href="aluno-tips.html#post-${esc(p.id)}">
         ${img ? `<img class="bell-thumb" src="${esc(img)}" alt="">`
               : `<span class="bell-ico ${p.tipo}"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#${p.tipo === "aviso" ? "megaphone" : "bulb"}"/></svg></span>`}
@@ -66,7 +84,7 @@ export async function instalarSininho(perfil) {
         </span>
       </a>`;
     }).join("")
-      : `<div class="bell-empty-box"><span class="bell-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bell"/></svg></span><b>Nenhuma novidade por enquanto</b><small>Quando a teacher publicar uma dica ou aviso, ele aparece aqui.</small></div>`;
+      : `<div class="bell-empty-box"><span class="bell-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bell"/></svg></span><b>Nenhuma novidade por enquanto</b><small>Quando a teacher publicar uma dica, um aviso ou um Board da sua aula, ele aparece aqui.</small></div>`;
   };
   pintar();
 

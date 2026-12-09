@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Material · ISpeak</title>
+  <title>Board · ISpeak</title>
   <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
   <meta name="theme-color" content="#f5f1eb">
   <link rel="manifest" href="manifest.webmanifest">
@@ -28,7 +28,7 @@
   </header>
 
   <div class="page-head">
-    <a class="back" href="prof-materiais.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Materiais</a>
+    <a class="back" href="prof-materiais.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Boards</a>
     <div class="mat-title-row">
       <textarea class="mat-title-input" id="titulo" rows="1" maxlength="160" aria-label="Título do material"></textarea>
       <select class="input mat-nivel" id="nivel" aria-label="Nível">
@@ -38,12 +38,13 @@
     <p class="hello-sub" id="mat-info"></p>
     <div class="mat-acoes">
       <button class="btn btn-primary" type="button" id="btn-usar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Usar em aula</button>
+      <button class="btn btn-soft" type="button" id="btn-importar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#upload"/></svg>Importar PDF preenchido</button>
     </div>
   </div>
 
   <section class="narrow" id="sec-folhas" aria-labelledby="t-folhas" hidden>
-    <h2 class="section-title" id="t-folhas">Folhas dos alunos</h2>
-    <p class="hint">Cada aula ganha uma cópia em branco deste material. O original abaixo fica sempre em branco.</p>
+    <h2 class="section-title" id="t-folhas">Boards dos alunos</h2>
+    <p class="hint">Cada aula ganha uma cópia em branco deste Board. O original abaixo fica sempre em branco.</p>
     <div class="folha-lista" id="folhas"></div>
   </section>
 
@@ -66,6 +67,7 @@
       <button type="button" class="tool" id="undo" title="Desfazer">↶</button>
       <button type="button" class="tool" id="limpar" title="Limpar esta página"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg></button>
     </div>
+    <p class="hint pen-hint" id="pen-hint" hidden>Um dedo desenha · dois dedos rolam a página</p>
     <p class="hint ajuste-hint" id="ajuste-hint" hidden>Arraste no vazio para criar um campo · arraste o campo para mover · puxe o canto para mudar o tamanho · × apaga. Tudo é salvo sozinho.</p>
   </div>
 
@@ -73,7 +75,7 @@
 
   <section class="danger-zone mat-danger">
     <div class="danger-row">
-      <div><b>Excluir material</b><small>Apaga as páginas e os campos deste material.</small></div>
+      <div><b>Excluir Board</b><small>Apaga as páginas e os campos deste Board.</small></div>
       <button class="btn danger-solid" type="button" id="btn-del"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg>Excluir</button>
     </div>
   </section>
@@ -85,26 +87,41 @@
 <dialog class="sheet" id="dlg-usar" aria-labelledby="u-title">
   <form class="sheet-form" id="f-usar" novalidate>
     <div class="sheet-head">
-      <div><span class="eyebrow">Material</span><h2 id="u-title">Usar em aula</h2></div>
+      <div><span class="eyebrow">Board</span><h2 id="u-title">Usar em aula</h2></div>
       <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
     </div>
     <div class="pv-body form">
-      <p class="hint">Cada aluno recebe uma cópia em branco, só dele. Vocês dois preenchem juntos, ao vivo.</p>
-      <div class="field"><label for="u-data">Data da aula</label><input class="input" id="u-data" type="date" required></div>
+      <p class="hint">Escolha a aula da agenda. Cada aluno dessa aula recebe uma cópia em branco do Board, só dele, ligada à aula e ao pacote.</p>
       <div class="field">
-        <div class="pick-head">
-          <label id="l-upick">Alunos</label>
-          <button class="text-link" type="button" id="upick-all">Selecionar todos</button>
-        </div>
-        <input class="input pick-search" id="upick-q" type="search" placeholder="Buscar aluno" aria-label="Buscar aluno" hidden>
-        <div class="pick-list" id="upick" role="group" aria-labelledby="l-upick"></div>
-        <small class="hint" id="upick-count"></small>
+        <label id="l-uaulas">Aula</label>
+        <div class="aula-lista" id="u-aulas" role="radiogroup" aria-labelledby="l-uaulas"></div>
+        <small class="hint">Aulas de 2 semanas atrás até 2 semanas à frente. A aula não está aqui? <a class="text-link" href="prof-agenda.html">Agende na Agenda</a>.</small>
       </div>
       <div class="alert" id="u-alert" role="alert"></div>
     </div>
     <div class="sheet-foot">
       <button class="btn btn-soft" type="button" data-close>Cancelar</button>
-      <button class="btn btn-primary" type="submit" id="u-save">Criar folha</button>
+      <button class="btn btn-primary" type="submit" id="u-save">Criar Board do aluno</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="sheet" id="dlg-imp" aria-labelledby="m-title">
+  <form class="sheet-form" id="f-imp" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Board</span><h2 id="m-title">Importar PDF preenchido</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">Para guardar gabaritos antigos: o que foi digitado, riscado e marcado no PDF vira o Board daquele aluno (já concluído). Use o PDF deste mesmo material.</p>
+      <div class="field"><label for="m-aluno">Aluno</label><select class="input" id="m-aluno" required></select></div>
+      <div class="field"><label for="m-aula">Aula</label><select class="input" id="m-aula"></select></div>
+      <div class="field" id="m-data-box" hidden><label for="m-data">Data da aula</label><input class="input" id="m-data" type="date"></div>
+      <div class="field"><label for="m-pdf">PDF preenchido</label><input class="input" id="m-pdf" type="file" accept="application/pdf,.pdf"></div>
+      <div class="alert" id="m-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="m-save">Importar</button>
     </div>
   </form>
 </dialog>

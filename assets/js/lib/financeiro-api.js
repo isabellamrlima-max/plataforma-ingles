@@ -152,6 +152,16 @@ export async function alunosSemPacote(uids) {
   });
 }
 
+/**
+ * Professora: dos alunos de uma aula da agenda, quem não tem pacote para ela.
+ * Aula já dada/falta: precisa estar dentro de um pacote. Aula agendada: precisa de aula disponível.
+ */
+export async function alunosSemPacoteParaAula(aula) {
+  if (!CONSOME.includes(aula.status)) return alunosSemPacote(aula.alunos);
+  const { porAluno } = await resumoGeral();
+  return aula.alunos.filter((uid) => !porAluno[uid] || porAluno[uid].semPacote.some((x) => x.id === aula.id));
+}
+
 /** Aluno: o próprio resumo. */
 export async function meuResumo(uid) {
   const [pacotes, aulas] = await Promise.all([pacotesDoAluno(uid), minhaAgenda(uid, { todas: true })]);

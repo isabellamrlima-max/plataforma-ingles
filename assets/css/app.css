@@ -1161,3 +1161,31 @@ body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
 #list .post-card .post-img { max-height: 220px; }
 #list.feed .post-card .post-img { max-height: 420px; }
+
+/* Board: escolher a aula da agenda */
+.aula-lista { display: grid; gap: 8px; max-height: 46vh; overflow: auto; padding: 2px; }
+.aula-opt { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; }
+.aula-opt:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.aula-opt input { margin-top: 4px; accent-color: var(--ink); }
+.aula-opt span { display: grid; gap: 2px; }
+.aula-opt small { color: var(--ink-3); font-size: .82rem; }
+.item-boards { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.item-boards .lesson-hws-label { flex-basis: 100%; }
+.item-boards .text-link { display: inline-flex; align-items: center; gap: 6px; }
+.item-boards .text-link svg { width: 14px; height: 14px; }
+.aula-banner { background: var(--blush-soft); border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: .92rem; }
+.mat-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 18px; }
+.mat-filtros input { flex: 1 1 240px; }
+.mat-filtros select { flex: 0 1 220px; width: auto; }
+.bell-ico.board { background: var(--ok-bg); color: var(--ok); }
+.bell-tag.board { background: var(--ok-bg); color: var(--ok); }
+.bell-btn { justify-self: start; margin-top: 6px; background: var(--ink); color: var(--ivory); border-radius: 999px; padding: 5px 14px; font-size: .8rem; font-weight: 500; }
+.pen-hint { margin: 0; flex-basis: 100%; font-size: .8rem; }
+.presenca { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 14px; font: 500 .82rem var(--sans); color: var(--ink-3); cursor: default; }
+.presenca::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--taupe); }
+.presenca.on { color: var(--ok); border-color: var(--ok); cursor: pointer; }
+.presenca.on::before { background: #2e9d5b; box-shadow: 0 0 0 3px rgba(46, 157, 91, .2); }
+.lousa-num.aluno-aqui { background: #2e9d5b; }
+.lousa-num.aluno-aqui::after { content: attr(data-quem); }
+.lousa-num.aluno-aqui { font-size: 0; padding: 3px 10px; }
+.lousa-num.aluno-aqui::after { font-size: .72rem; }

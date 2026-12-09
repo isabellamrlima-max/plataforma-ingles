@@ -10,12 +10,13 @@ import { alunosSemPacote } from "../lib/financeiro-api.js";
 import { todasAsFolhas } from "../lib/folhas-api.js";
 
 let folhas = [];          // cópias de materiais usadas nas aulas (ligadas pela data + aluno)
-const folhasDaAula = (a) => {
-  const l = folhas.filter((f) => f.data === a.data && (a.alunos || []).includes(f.aluno));
+const folhasDaAula = (a, aulaAgenda) => {
+  // ligado pela aula da agenda; Boards antigos (sem aula) pela data + aluno
+  const l = folhas.filter((f) => (f.aula ? f.aula === aulaAgenda : f.data === a.data && (a.alunos || []).includes(f.aluno)));
   return l.length ? `<div class="lesson-hws">${l.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")}</div>` : "";
 };
 
-setTitle("Conteúdos");
+setTitle("Minhas Aulas");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -78,7 +79,7 @@ function renderAulas() {
     <article class="lesson-card is-pending">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
       <h3 class="hw-title muted">Tema ainda não registrado</h3>
-      ${folhasDaAula(a)}
+      ${folhasDaAula(a, a.id)}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
         <a class="act primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("edit")}Registrar tema</a>
@@ -90,7 +91,7 @@ function renderAulas() {
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
       ${a.homeworks?.length ? `<div class="lesson-hws">${a.homeworks.map((h) => `<a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>`).join("")}</div>` : ""}
-      ${folhasDaAula(a)}
+      ${folhasDaAula(a, agendaDe[a.id]?.id)}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
         ${agendaDe[a.id] ? "" : `<button class="act primary" type="button" data-descontar="${a.id}">${icon("check")}Descontar do pacote</button>`}

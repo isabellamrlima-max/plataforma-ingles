@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { folhasDoAluno } from "../lib/folhas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
-setTitle("Materiais");
+setTitle("Meus Boards");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -21,5 +21,5 @@ if (p) {
         ${f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>` : `<span class="done-pill warn">Em andamento</span>`}
       </span>
     </a>`).join("")
-    : `<div class="empty"><strong>Nenhum material ainda</strong>Quando a teacher usar um material na sua aula, ele aparece aqui.</div>`;
+    : `<div class="empty"><strong>Nenhum Board ainda</strong>Quando a teacher usar um Board na sua aula, ele aparece aqui.</div>`;
 }

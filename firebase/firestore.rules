@@ -302,7 +302,8 @@ service cloud.firestore {
     match /folhas/{id} {
       allow get, list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['material', 'titulo', 'capa', 'aluno', 'aluno_nome', 'data', 'concluida', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['material', 'titulo', 'capa', 'aluno', 'aluno_nome', 'aula', 'data', 'hora', 'concluida', 'importado', 'criado_em', 'atualizado_em'])
+        && textoOuNulo(request.resource.data.get('aula', null), 60)
         && texto(request.resource.data.material, 60) && texto(request.resource.data.aluno, 128)
         && texto(request.resource.data.titulo, 200) && texto(request.resource.data.data, 10)
         && request.resource.data.concluida is bool;
@@ -318,6 +319,17 @@ service cloud.firestore {
           && request.resource.data.get('campos', {}) is map && request.resource.data.get('textos', {}) is map
           && request.resource.data.get('tracos', {}) is map
           && request.resource.data.get('tracos', {}).size() <= 2000 && request.resource.data.get('textos', {}).size() <= 500;
+        allow delete: if professora();
+      }
+
+      // em qual página o aluno está agora (a professora vê ao vivo)
+      match /presenca/{quem} {
+        function folhaP() { return get(/databases/$(database)/documents/folhas/$(id)).data; }
+        allow get, list: if professora() || (logado() && folhaP().aluno == request.auth.uid);
+        allow create, update: if quem == 'aluno' && logado() && folhaP().aluno == request.auth.uid
+          && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'em'])
+          && request.resource.data.pagina is int && request.resource.data.ativo is bool
+          && request.resource.data.em == request.time;
         allow delete: if professora();
       }
     }

@@ -145,7 +145,7 @@ if (p && dados) {
     try {
       const n = await contarHistorico(uid);
       $("l-hw-n").textContent = `${n.homework} envio(s) de homework, com notas e acertos/erros.`;
-      $("l-aulas-n").textContent = `${n.aulas} registro(s) de agenda e conteúdos. Aulas em grupo continuam para os outros alunos.`;
+      $("l-aulas-n").textContent = `${n.aulas} registro(s) de agenda e aulas. Aulas em grupo continuam para os outros alunos.`;
       $("l-fin-n").textContent = `${n.financeiro} pacote(s) e pagamentos.`;
     } catch { /* os textos padrão continuam */ }
   });

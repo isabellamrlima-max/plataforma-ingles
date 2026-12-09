@@ -5,7 +5,7 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 
 
 
-## Conteúdos + exercícios
+## Minhas Aulas (antes "Conteúdos") + exercícios
 - No formulário de Conteúdos, **Homework desta aula** busca no banco de homework (`lib/busca-homework.js`), por título, conteúdo ou nível, e liga até 10 exercícios à aula.
 - Fica salvo em `aulas/<id>.homeworks = [{ id, titulo }]`. O título vai junto para o aluno ver o nome sem precisar ler o homework.
 - Na página Conteúdos do aluno, cada exercício vira um botão que abre `aluno-homework-fazer.html?id=…`. Rascunhos aparecem marcados para a professora (o aluno não consegue abri-los até serem publicados).
@@ -43,8 +43,8 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - O login do aluno continua existindo no Firebase Authentication, mas sem perfil ele não entra ("Sua conta não tem perfil"). Se ele for pré-cadastrado de novo, o primeiro acesso reaproveita esse login quando ele usa a mesma senha. Para apagar o login de vez: Firebase → Authentication → Usuários → excluir.
 
 
-## Materiais (PDF → atividade web)
-- A professora envia o PDF em **Materiais**. A conversão acontece **no navegador dela** (`lib/materiais-api.js` + `vendor/pdfjs`, pdf.js, Apache-2.0):
+## Boards (PDF → atividade web)
+- A professora envia o PDF em **Boards**. A conversão acontece **no navegador dela** (`lib/materiais-api.js` + `vendor/pdfjs`, pdf.js, Apache-2.0):
   - cada página vira uma imagem JPEG de 1600 px, **sem as anotações do PDF**, ou seja, sem o que foi preenchido;
   - as lacunas `____` viram campos de resposta;
   - os links (ex.: vídeo do YouTube) viram botões.
@@ -53,13 +53,23 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - Lacunas que já vêm com a resposta impressa (páginas de gabarito do livro) não viram campos.
 - **O original fica sempre em branco**: o modo Testar não grava nada.
 
-## Folhas (a cópia do material para cada aluno, na aula)
-- No material, **Usar em aula** → data + alunos. Cada aluno ganha uma **folha** em branco (`lib/folhas-api.js`), que é o gabarito dele.
-- `folhas/<id>` guarda material, aluno, data e `concluida`. O que foi escrito e riscado fica em `folhas/<id>/estado/pNNN`, em mapas (`campos`, `textos`, `tracos`), não em listas.
-- **Tempo real** (`folha.html`): professora e aluno abrem a mesma folha. Cada lado grava só o que mudou (`setDoc` com `merge` + `deleteField`) e escuta o outro (`onSnapshot`). Quem está digitando não perde o cursor quando chega mudança do outro lado.
-- **Concluir aula** trava a folha para o aluno (só consulta). **Reabrir** libera de novo. A professora sempre pode mexer.
-- Onde aparece: em **Materiais**, "Folhas dos alunos"; em **Conteúdos** (professora e aluno), na aula do mesmo dia; e para o aluno em **Materiais**, na tela inicial.
-- Excluir o material apaga as folhas feitas com ele. Limpar as aulas de um aluno (ou excluí-lo) apaga as folhas dele.
+## Board do aluno (a cópia do Board para cada aluno, na aula)
+- No Board, **Usar em aula** → escolhe uma **aula da agenda** (2 semanas para trás e para frente). Cada aluno da aula ganha um Board em branco (`lib/folhas-api.js`), ligado à aula (`aula` = id na agenda).
+- **Pacote obrigatório:** sem pacote ativo para aquela aula, não cria, e mostra o atalho para criar o pacote em Financeiro.
+- **Concluir aula** trava o Board para o aluno (fica como gabarito). Se a aula ainda estiver só agendada, ela também é marcada como **dada** na Agenda, o que desconta do pacote. **Reabrir** libera de novo.
+- `folhas/<id>` guarda material, aluno, aula, data, hora, `concluida` e `importado`. O que foi escrito e riscado fica em `folhas/<id>/estado/pNNN`, em mapas (`campos`, `textos`, `tracos`).
+- **Tempo real** (`folha.html`): cada lado grava só o que mudou (`setDoc` com `merge` + `deleteField`) e escuta o outro (`onSnapshot`).
+- **Onde o aluno está:** a página do aluno grava `folhas/<id>/presenca/aluno` (`pagina`, `ativo`, `em`) ao rolar e a cada 25 s. A professora vê "Ana está na página 3", e o número da página fica verde.
+- **Celular:** com caneta ou marca-texto, um dedo desenha e dois dedos rolam a página.
+- **Importar PDF preenchido:** para guardar gabaritos antigos. A professora escolhe o aluno e a aula (ou uma data, se a aula não estiver na agenda). As anotações do PDF viram o Board concluído do aluno:
+  - texto digitado em cima de uma lacuna vira a resposta do campo; o resto vira texto livre;
+  - caneta vira traço; marca-texto vira marca-texto.
+- **Onde aparece:**
+  - Boards → "Boards dos alunos";
+  - Agenda → na aula, "Boards desta aula" e "Usar um Board nesta aula";
+  - Minhas Aulas (professora e aluno);
+  - para o aluno: Meus Boards, "Abrir meu Board" em Próximas aulas e no sininho ("Board novo").
+- **Exclusão:** excluir um Board apaga os Boards dos alunos feitos com ele. Limpar as aulas de um aluno (ou excluí-lo) apaga os Boards dele.
 
 ## Endereço do site
 **https://ispeakbyisabella.com.br**: domínio no Registro.br apontando para o GitHub Pages.

@@ -82,6 +82,36 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     return { x: Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1), y: Math.min(Math.max((ev.clientY - r.top) / r.height, 0), 1) };
   }
 
+  // ---------- dois dedos rolam a página (com caneta, marca-texto ou ajustando campos) ----------
+  const toques = new Map();     // pointerId → {x, y} dos dedos na tela
+  let rolando = null;           // { y } altura média dos dedos no último movimento
+  const media = () => { let y = 0; toques.forEach((t) => { y += t.y; }); return y / toques.size; };
+  raiz.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType !== "touch") return;
+    toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (toques.size < 2) return;
+    // segundo dedo: desfaz o risco que o primeiro dedo começou e passa a rolar
+    if (riscando) { riscando.path.remove(); riscando = null; }
+    if (ajuste) { ajuste = null; pintarTudo(); }
+    rolando = { y: media() };
+    ev.stopImmediatePropagation(); ev.preventDefault();
+  }, true);
+  raiz.addEventListener("pointermove", (ev) => {
+    if (!toques.has(ev.pointerId)) return;
+    toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (!rolando || toques.size < 2) return;
+    const y = media();
+    window.scrollBy(0, rolando.y - y);
+    rolando.y = y;
+    ev.stopImmediatePropagation();
+  }, true);
+  const soltarToque = (ev) => {
+    if (!toques.delete(ev.pointerId)) return;
+    if (rolando) { ev.stopImmediatePropagation(); if (toques.size < 2) rolando = null; }
+  };
+  raiz.addEventListener("pointerup", soltarToque, true);
+  raiz.addEventListener("pointercancel", soltarToque, true);
+
   // ---------- caneta / marca-texto ----------
   let riscando = null;
   raiz.addEventListener("pointerdown", (ev) => {
@@ -104,7 +134,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (ferramenta === "texto") return; // o texto nasce no "click" (depois de soltar o botão)
     if (ferramenta !== "caneta" && ferramenta !== "marca") return;
     ev.preventDefault();
-    st.setPointerCapture?.(ev.pointerId);
+    try { st.setPointerCapture?.(ev.pointerId); } catch {}
     const f = fracao(ev, st);
     const H = altVB(n);
     const svg = st.querySelector(".lousa-ink");
@@ -196,7 +226,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const rm = ev.target.closest("[data-rm]");
     if (rm) { ev.preventDefault(); p.campos = p.campos.filter((c) => c.id !== rm.dataset.rm); pintarPagina(n); mudouCampos(n); return; }
     ev.preventDefault();
-    st.setPointerCapture?.(ev.pointerId);
+    try { st.setPointerCapture?.(ev.pointerId); } catch {}
     const f = fracao(ev, st);
     const h = ev.target.closest("[data-h]");
     const box = ev.target.closest(".campo-edit");

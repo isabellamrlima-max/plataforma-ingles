@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { listarMateriais, converterPdf, salvarMaterial } from "../lib/materiais-api.js";
 import { esc } from "../lib/questoes.js";
 
-setTitle("Materiais");
+setTitle("Boards");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -10,12 +10,17 @@ const p = await requireRole("professora");
 const dataBr = (s) => (s ? new Date(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).replace(".", "") : "");
 let ocupado = false;
 
-async function carregar() {
-  let lista = [];
-  try { lista = await listarMateriais(); } catch (err) { toast(friendlyError(err)); }
-  $("count").textContent = lista.length ? `${lista.length} material(is)` : "";
+let todos = [];
+const aulaPedida = new URLSearchParams(location.search).get("aula"); // veio da Agenda: escolher o Board para esta aula
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function render() {
+  const q = semAcento($("busca").value.trim());
+  const nv = $("f-nivel").value;
+  const lista = todos.filter((m) => (!q || semAcento(m.titulo).includes(q)) && (!nv || (nv === "-" ? !m.nivel : m.nivel === nv)));
+  $("count").textContent = todos.length ? (lista.length === todos.length ? `${todos.length} Board(s)` : `${lista.length} de ${todos.length}`) : "";
   $("list").innerHTML = lista.length ? lista.map((m) => `
-    <a class="mat-card ${m.capa ? "" : "is-broken"}" href="prof-material.html?id=${encodeURIComponent(m.id)}">
+    <a class="mat-card ${m.capa ? "" : "is-broken"}" href="prof-material.html?id=${encodeURIComponent(m.id)}${aulaPedida ? `&aula=${encodeURIComponent(aulaPedida)}` : ""}">
       ${m.capa ? `<img src="${esc(m.capa)}" alt="" loading="lazy">` : `<span class="mat-nocapa">Cadastro incompleto</span>`}
       <span class="mat-body">
         <b>${esc(m.titulo)}</b>
@@ -23,7 +28,13 @@ async function carregar() {
         <small>${dataBr(m.criado_em)}</small>
       </span>
     </a>`).join("")
-    : `<div class="empty"><strong>Nenhum material ainda</strong>Envie o primeiro PDF acima.</div>`;
+    : todos.length ? `<div class="empty"><strong>Nenhum Board encontrado</strong>Tente outro nome ou nível.</div>`
+    : `<div class="empty"><strong>Nenhum Board ainda</strong>Envie o primeiro PDF acima.</div>`;
+}
+
+async function carregar() {
+  try { todos = await listarMateriais(); } catch (err) { todos = []; toast(friendlyError(err)); }
+  render();
 }
 
 async function enviar(file) {
@@ -38,7 +49,7 @@ async function enviar(file) {
     const id = await salvarMaterial(mat, { aoProgresso: (n, t) => passo(`Salvando página ${n} de ${t}…`, 0.6 + (n / t) * 0.4) });
     passo(`Pronto! ${mat.paginas.length} páginas e ${campos} campos de resposta.`, 1);
     ocupado = false; // já salvou: abrir o material não precisa de aviso
-    toast("Material criado. Confira os campos.");
+    toast("Board criado. Confira os campos.");
     setTimeout(() => location.assign(`prof-material.html?id=${encodeURIComponent(id)}`), 600);
   } catch (err) {
     console.error(err);
@@ -50,6 +61,12 @@ async function enviar(file) {
 
 if (p) {
   $("logout").addEventListener("click", logout);
+  $("busca").addEventListener("input", render);
+  $("f-nivel").addEventListener("change", render);
+  if (aulaPedida) {
+    $("aula-banner").hidden = false;
+    $("aula-banner").textContent = "Escolha o Board para usar na aula que você abriu na Agenda.";
+  }
   await carregar();
   $("pdf").addEventListener("change", () => enviar($("pdf").files[0]));
   const drop = $("drop");

@@ -130,6 +130,75 @@ export async function converterPdf(file, { aoProgresso } = {}) {
   return { titulo, capa, paginas };
 }
 
+// ---------- PDF já preenchido → o que foi feito nele (para o Board de um aluno) ----------
+const hex = (c, padrao) => (c && c.length >= 3 ? "#" + [...c].slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("") : padrao);
+const rid = () => Math.random().toString(36).slice(2, 9);
+/** Pontos do traço, aceitando os dois formatos do pdf.js ([{x,y}] ou [x0,y0,x1,y1…]). */
+function pontosDe(lista) {
+  if (!lista) return [];
+  if (lista.length && typeof lista[0] === "object" && "x" in lista[0]) return [...lista].map((p) => [p.x, p.y]);
+  const r = []; for (let i = 0; i + 1 < lista.length; i += 2) r.push([lista[i], lista[i + 1]]);
+  return r;
+}
+/**
+ * Lê as anotações de um PDF preenchido (texto digitado, caneta, marca-texto) e devolve
+ * o estado do Board, página por página: { n: { campos, textos, tracos } }.
+ * O texto que cai em cima de um campo de resposta vira a resposta daquele campo.
+ */
+export async function lerPdfPreenchido(file, paginasDados) {
+  const Lib = await pdfjs();
+  const doc = await Lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const porN = Object.fromEntries(paginasDados.map((p) => [p.n, p]));
+  const out = {};
+  let total = 0;
+  for (let n = 1; n <= Math.min(doc.numPages, paginasDados.length); n++) {
+    const page = await doc.getPage(n);
+    const vp = page.getViewport({ scale: 1 });
+    const fr = ([x, y]) => { const [a, b] = vp.convertToViewportPoint(x, y); return [a / vp.width, b / vp.height]; };
+    const pg = porN[n];
+    const H = Math.round(1000 * pg.h / pg.w);
+    const est = { campos: {}, textos: {}, tracos: {} };
+    for (const a of await page.getAnnotations()) {
+      if (a.subtype === "FreeText") {
+        const t = String(a.contentsObj?.str || "").replace(/\r\n?/g, "\n").trim();
+        if (!t) continue;
+        const [x1, y1] = fr([a.rect[0], a.rect[3]]), [x2, y2] = fr([a.rect[2], a.rect[1]]);
+        const box = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+        const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+        const campo = !t.includes("\n") && (pg.campos || []).find((c) => cx >= c.x - 0.01 && cx <= c.x + c.w + 0.01 && cy >= c.y - 0.012 && cy <= c.y + c.h + 0.012);
+        if (campo) est.campos[campo.id] = est.campos[campo.id] ? `${est.campos[campo.id]} ${t}` : t;
+        else est.textos[rid()] = { x: box.x, y: box.y, t };
+        total++;
+      } else if (a.subtype === "Ink") {
+        for (const linha of a.inkLists || []) {
+          const pts = pontosDe(linha).map((p) => { const [x, y] = fr(p); return [x * 1000, y * H]; });
+          if (!pts.length) continue;
+          let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+          for (let i = 1; i < pts.length; i++) d += ` L${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)}`;
+          if (pts.length === 1) d += ` L${(pts[0][0] + 0.5).toFixed(1)} ${(pts[0][1] + 0.5).toFixed(1)}`;
+          est.tracos[rid()] = { tipo: "caneta", cor: hex(a.color, "#c0392b"), d };
+          total++;
+        }
+      } else if (a.subtype === "Highlight") {
+        const q = a.quadPoints ? [...a.quadPoints] : [];
+        const quads = q.length && typeof q[0] === "object" ? q.map((p) => [p.x, p.y]).flat() : q;
+        for (let i = 0; i + 7 < quads.length; i += 8) {
+          const pts = [0, 2, 4, 6].map((k) => fr([quads[i + k], quads[i + k + 1]]));
+          const xs = pts.map((p) => p[0] * 1000), ys = pts.map((p) => p[1] * H);
+          const y = (Math.min(...ys) + Math.max(...ys)) / 2;
+          est.tracos[rid()] = { tipo: "marca", cor: hex(a.color, "#ffe14d"), d: `M${Math.min(...xs).toFixed(1)} ${y.toFixed(1)} L${Math.max(...xs).toFixed(1)} ${y.toFixed(1)}` };
+          total++;
+        }
+      }
+    }
+    if (Object.keys(est.campos).length || Object.keys(est.textos).length || Object.keys(est.tracos).length) out[n] = est;
+    page.cleanup();
+  }
+  const paginasPdf = doc.numPages;
+  await doc.destroy();
+  return { paginas: out, total, paginasPdf };
+}
+
 // ---------- Banco ----------
 const daBase = (d) => {
   const a = d.data();
@@ -169,7 +238,7 @@ export async function salvarMaterial({ titulo, nivel = null, capa, paginas }, { 
 export async function carregarMaterial(id) {
   if (DEMO) {
     const m = demoList().find((x) => x.id === id);
-    if (!m) throw new Error("Material não encontrado.");
+    if (!m) throw new Error("Board não encontrado.");
     const { paginasDados, ...meta } = m;
     return { ...meta, paginasDados };
   }
@@ -178,7 +247,7 @@ export async function carregarMaterial(id) {
     F.getDoc(F.doc(fs, "materiais", id)),
     F.getDocs(F.collection(fs, "materiais", id, "paginas")),
   ]);
-  if (!d.exists()) throw new Error("Material não encontrado.");
+  if (!d.exists()) throw new Error("Board não encontrado.");
   const paginasDados = ps.docs.map((x) => x.data()).sort((a, b) => a.n - b.n);
   return { ...daBase(d), paginasDados };
 }

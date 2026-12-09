@@ -1,6 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { minhaAgenda, CONSOME, deTexto, hojeTexto, somarDias, horaFim, ehLink, linkGoogleAgenda, arquivoIcs } from "../lib/agenda-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { folhasDoAluno } from "../lib/folhas-api.js";
 
 setTitle("Próximas aulas");
 registerSW();
@@ -19,6 +20,10 @@ if (p) {
   $("logout").addEventListener("click", logout);
   let todas = [];
   try { todas = await minhaAgenda(p.id, { todas: true }); } catch (err) { toast(friendlyError(err)); }
+  let boards = [];
+  try { boards = await folhasDoAluno(p.id); } catch {}
+  const boardsDe = (a) => boards.filter((f) => f.aula === a.id)
+    .map((f) => `<a class="btn btn-soft" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}Abrir meu Board</a>`).join("");
   const aulas = todas.filter((a) => !CONSOME.includes(a.status) && a.data >= hojeTexto());
   const dadas = todas.filter((a) => CONSOME.includes(a.status)).reverse();
   const dataCurta = (s) => { const t = deTexto(s).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", ""); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -37,6 +42,7 @@ if (p) {
         ${a.local ? `<p class="ag-local">${ehLink(a.local) ? "Aula online" : esc(a.local)}</p>` : `<p class="ag-local">${a.duracao} min</p>`}
         ${a.obs ? `<p class="hint">${esc(a.obs)}</p>` : ""}
         ${a.status !== "agendada" ? "" : `<div class="ag-actions">
+          ${boardsDe(a)}
           ${ehLink(a.local) ? `<a class="btn btn-primary" href="${esc(a.local)}" target="_blank" rel="noopener">Entrar na aula</a>` : ""}
           <a class="act" href="${linkGoogleAgenda(a)}" target="_blank" rel="noopener">${icon("calendar")}Google Agenda</a>
           <button class="act" type="button" data-ics="${esc(a.id)}">${icon("calendar")}Salvar no celular</button>

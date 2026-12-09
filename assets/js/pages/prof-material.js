@@ -1,12 +1,13 @@
-import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar } from "../lib/core.js";
-import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial } from "../lib/materiais-api.js";
+import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
+import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido } from "../lib/materiais-api.js";
 import { montarLousa, CORES, CORES_MARCA } from "../lib/lousa.js";
-import { criarFolhas, folhasDoMaterial, excluirFolhasDe } from "../lib/folhas-api.js";
+import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
-import { criarSeletor } from "../lib/seletor-alunos.js";
+import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
+import { alunosSemPacoteParaAula } from "../lib/financeiro-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
-setTitle("Material");
+setTitle("Board");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +27,7 @@ function pintarCores() {
   const marca = ferramenta === "marca";
   const lista = marca ? CORES_MARCA : CORES;
   $("cores").hidden = !(ferramenta === "caneta" || marca);
+  $("pen-hint").hidden = !((ferramenta === "caneta" || marca) && matchMedia("(pointer: coarse)").matches);
   $("cores").innerHTML = Object.entries(lista).map(([nome, c], i) =>
     `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${i === 0}"></button>`).join("");
   if (marca) lousa.setCorMarca(Object.values(lista)[0]); else lousa.setCor(Object.values(lista)[0]);
@@ -36,7 +38,7 @@ if (p) {
   try {
     mat = await carregarMaterial(id);
   } catch (err) {
-    $("titulo").value = "Material não encontrado";
+    $("titulo").value = "Board não encontrado";
     $("bar").hidden = true;
   }
 }
@@ -103,14 +105,13 @@ if (p && mat) {
 
   // ---------- folhas dos alunos ----------
   let alunos = [], folhas = [];
-  const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   async function carregarFolhas() {
     try { folhas = await folhasDoMaterial(mat.id); } catch (err) { folhas = []; toast(friendlyError(err)); }
     $("sec-folhas").hidden = !folhas.length;
     $("folhas").innerHTML = folhas.map((f) => `
       <a class="folha-row" href="folha.html?id=${encodeURIComponent(f.id)}">
         <span class="avatar sm" data-av="${esc(f.aluno)}"></span>
-        <span class="nome"><b>${esc(f.aluno_nome || "Aluno")}</b><small>Aula de ${f.data.split("-").reverse().join("/")}</small></span>
+        <span class="nome"><b>${esc(f.aluno_nome || "Aluno")}</b><small>Aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` · ${esc(f.hora)}` : ""}${f.importado ? " · PDF importado" : ""}</small></span>
         ${f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>` : `<span class="done-pill warn">Em andamento</span>`}
         ${icon("chev")}
       </a>`).join("");
@@ -121,31 +122,107 @@ if (p && mat) {
 
   const dlg = $("dlg-usar");
   dlg.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));
-  const seletor = criarSeletor("upick", alunos);
-  $("btn-usar").addEventListener("click", () => {
-    $("u-data").value = hoje(); seletor.set([]); $("u-alert").textContent = ""; dlg.showModal();
-  });
+  const mapa = Object.fromEntries(alunos.map((x) => [x.id, x]));
+  const nomeDe = (uid) => mapa[uid]?.nome || "Aluno";
+  const dataCurta = (d) => { const [y, m, dd] = d.split("-").map(Number); const t = new Date(y, m - 1, dd).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  let aulasAgenda = [];
+  async function abrirUsar(preId) {
+    $("u-alert").className = "alert"; $("u-alert").textContent = "";
+    $("u-aulas").innerHTML = `<p class="hint">Carregando aulas…</p>`;
+    dlg.showModal();
+    const h = hojeTexto();
+    try { aulasAgenda = (await listarPeriodo(somarDias(h, -14), somarDias(h, 14))).filter((x) => x.status !== "cancelada" && x.alunos.length); }
+    catch (err) { aulasAgenda = []; toast(friendlyError(err)); }
+    // hoje primeiro, depois as próximas, depois as que já passaram (da mais recente)
+    const peso = (x) => (x.data === h ? 0 : x.data > h ? 1 : 2);
+    aulasAgenda.sort((x, y) => peso(x) - peso(y) || (peso(x) === 2 ? y.data.localeCompare(x.data) || y.hora.localeCompare(x.hora) : x.data.localeCompare(y.data) || x.hora.localeCompare(y.hora)));
+    $("u-aulas").innerHTML = aulasAgenda.length ? aulasAgenda.map((x) => {
+      const ja = folhas.filter((f) => f.aula === x.id).map((f) => f.aluno);
+      return `<label class="aula-opt">
+        <input type="radio" name="u-aula" value="${esc(x.id)}" ${x.id === preId ? "checked" : ""}>
+        <span><b>${x.data === h ? "Hoje" : dataCurta(x.data)} · ${esc(x.hora)}</b>
+        <small>${esc(x.alunos.map((u) => firstName(nomeDe(u))).join(", "))} · ${STATUS[x.status]}${ja.length ? ` · já tem Board: ${esc(ja.map((u) => firstName(nomeDe(u))).join(", "))}` : ""}</small></span>
+      </label>`;
+    }).join("") : `<p class="hint">Nenhuma aula na agenda nestas 4 semanas.</p>`;
+  }
+  $("btn-usar").addEventListener("click", () => abrirUsar(null));
   $("f-usar").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const ids = seletor.get();
-    if (!$("u-data").value) { $("u-alert").textContent = "Escolha a data da aula."; return; }
-    if (!ids.length) { $("u-alert").textContent = "Escolha pelo menos um aluno."; return; }
+    const alerta = (html) => { $("u-alert").className = "alert err show"; $("u-alert").innerHTML = html; };
+    const aula = aulasAgenda.find((x) => x.id === $("f-usar").querySelector("[name=u-aula]:checked")?.value);
+    if (!aula) return alerta("Escolha a aula.");
     $("u-save").disabled = true;
     try {
-      const novas = await criarFolhas(mat, ids.map((i) => alunos.find((a) => a.id === i)), $("u-data").value);
+      // a aula precisa estar coberta pelo pacote de cada aluno
+      const falta = await alunosSemPacoteParaAula(aula);
+      if (falta.length) {
+        return alerta(`<b>${esc(falta.map((u) => firstName(nomeDe(u))).join(", "))} ${falta.length > 1 ? "não têm" : "não tem"} pacote ativo para esta aula.</b> Crie o pacote em Financeiro antes.<br>`
+          + falta.map((u) => `<a class="text-link" href="prof-financeiro.html?novo=${encodeURIComponent(u)}">Criar pacote de ${esc(firstName(nomeDe(u)))}</a>`).join(" · "));
+      }
+      const ja = folhas.filter((f) => f.aula === aula.id);
+      const novos = aula.alunos.filter((u) => !ja.some((f) => f.aluno === u));
+      if (!novos.length) { dlg.close(); location.href = `folha.html?id=${encodeURIComponent(ja[0].id)}`; return; }
+      const ids = await criarFolhas(mat, novos.map((u) => ({ id: u, nome: nomeDe(u) })), aula);
       dlg.close();
-      if (novas.length === 1) { location.href = `folha.html?id=${encodeURIComponent(novas[0])}`; return; }
-      toast(`${novas.length} folhas criadas.`);
+      if (ids.length === 1 && !ja.length) { location.href = `folha.html?id=${encodeURIComponent(ids[0])}`; return; }
+      toast(`${ids.length} Board(s) criado(s).`);
       await carregarFolhas();
       $("sec-folhas").scrollIntoView({ behavior: "smooth" });
-    } catch (err) { $("u-alert").textContent = friendlyError(err); }
+    } catch (err) { alerta(esc(friendlyError(err))); }
     finally { $("u-save").disabled = false; }
   });
+  // ---------- importar um PDF já preenchido como Board de um aluno ----------
+  const dlgImp = $("dlg-imp");
+  dlgImp.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlgImp.close()));
+  let aulasAluno = [];
+  async function carregarAulasAluno() {
+    const uid = $("m-aluno").value;
+    $("m-aula").innerHTML = `<option value="">Carregando…</option>`;
+    try { aulasAluno = uid ? (await minhaAgenda(uid, { todas: true })).filter((x) => x.status !== "cancelada").reverse() : []; } catch { aulasAluno = []; }
+    $("m-aula").innerHTML = aulasAluno.map((x) => `<option value="${esc(x.id)}">${dataCurta(x.data)} · ${esc(x.hora)} · ${STATUS[x.status]}</option>`).join("")
+      + `<option value="">Sem aula na agenda (gabarito antigo)</option>`;
+    $("m-data-box").hidden = !!$("m-aula").value;
+  }
+  $("btn-importar").addEventListener("click", async () => {
+    $("m-alert").className = "alert"; $("m-pdf").value = ""; $("m-data").value = hojeTexto();
+    $("m-aluno").innerHTML = `<option value="">Escolha o aluno</option>` + alunos.map((x) => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("");
+    $("m-aula").innerHTML = ""; $("m-data-box").hidden = true;
+    dlgImp.showModal();
+  });
+  $("m-aluno").addEventListener("change", carregarAulasAluno);
+  $("m-aula").addEventListener("change", () => { $("m-data-box").hidden = !!$("m-aula").value; });
+  $("f-imp").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alerta = (t) => { $("m-alert").className = "alert err show"; $("m-alert").textContent = t; };
+    const uid = $("m-aluno").value, file = $("m-pdf").files[0];
+    if (!uid) return alerta("Marque qual é o aluno.");
+    const aula = $("m-aula").value ? aulasAluno.find((x) => x.id === $("m-aula").value) : { id: null, data: $("m-data").value, hora: "" };
+    if (!aula?.data) return alerta("Escolha a aula ou a data.");
+    if (!file) return alerta("Escolha o PDF preenchido.");
+    $("m-save").disabled = true; $("m-save").textContent = "Lendo o PDF…";
+    let novo = null;
+    try {
+      const r = await lerPdfPreenchido(file, mat.paginasDados);
+      if (!r.total) return alerta("Não encontrei nada preenchido nesse PDF (texto digitado, caneta ou marca-texto).");
+      [novo] = await criarFolhas(mat, [{ id: uid, nome: nomeDe(uid) }], aula, { concluida: true, importado: true });
+      await gravarEstadoInteiro(novo, r.paginas);
+      if (r.paginasPdf !== mat.paginasDados.length) toast(`Atenção: o PDF tem ${r.paginasPdf} páginas e o Board tem ${mat.paginasDados.length}.`);
+      dlgImp.close();
+      location.href = `folha.html?id=${encodeURIComponent(novo)}`;
+    } catch (err) {
+      if (novo) excluirFolha(novo).catch(() => {});
+      alerta(friendlyError(err));
+    } finally { $("m-save").disabled = false; $("m-save").textContent = "Importar"; }
+  });
+
+  // veio da Agenda ("Usar um Board nesta aula"): já abre com a aula escolhida
+  const aulaPedida = new URLSearchParams(location.search).get("aula");
+  if (aulaPedida) abrirUsar(aulaPedida);
 
   $("btn-del").addEventListener("click", async () => {
-    const extra = folhas.length ? ` As ${folhas.length} folha(s) dos alunos feitas com ele também serão apagadas.` : "";
-    if (!confirm(`Excluir o material “${mat.titulo}”?${extra} Isso não pode ser desfeito.`)) return;
-    try { if (folhas.length) await excluirFolhasDe("material", mat.id); await excluirMaterial(mat.id); toast("Material excluído."); setTimeout(() => location.replace("prof-materiais.html"), 600); }
+    const extra = folhas.length ? ` Os ${folhas.length} Board(s) dos alunos feitos com ele também serão apagados.` : "";
+    if (!confirm(`Excluir o Board “${mat.titulo}”?${extra} Isso não pode ser desfeito.`)) return;
+    try { if (folhas.length) await excluirFolhasDe("material", mat.id); await excluirMaterial(mat.id); toast("Board excluído."); setTimeout(() => location.replace("prof-materiais.html"), 600); }
     catch (err) { toast(friendlyError(err)); }
   });
 }

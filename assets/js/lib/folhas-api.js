@@ -3,8 +3,8 @@
 // O material original nunca é preenchido: cada "Usar em aula" cria uma
 // folha nova (em branco) para cada aluno. A folha é o gabarito daquele aluno.
 //
-// folhas/<id>:              { material, titulo, capa, aluno, aluno_nome, data, concluida,
-//                             criado_em, atualizado_em }
+// folhas/<id>:              { material, titulo, capa, aluno, aluno_nome, aula (id na agenda), data, hora,
+//                             concluida, importado, criado_em, atualizado_em }
 // folhas/<id>/estado/<pNNN>: { n, campos: {campoId: texto}, textos: {id: {x,y,t}},
 //                             tracos: {id: {tipo,cor,d}} }
 // O estado fica por página e em "mapas" (não listas): professora e aluno
@@ -23,7 +23,7 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 const daBase = (d) => {
   const a = d.data();
   return { id: d.id, material: a.material, titulo: a.titulo || "Material", capa: a.capa || "", aluno: a.aluno,
-    aluno_nome: a.aluno_nome || "", data: a.data || "", concluida: !!a.concluida,
+    aluno_nome: a.aluno_nome || "", aula: a.aula || null, data: a.data || "", hora: a.hora || "", concluida: !!a.concluida, importado: !!a.importado,
     criado_em: iso(a.criado_em) || "", atualizado_em: iso(a.atualizado_em) || "" };
 };
 const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || b.criado_em.localeCompare(a.criado_em));
@@ -58,9 +58,14 @@ const canon = (v) => (v && typeof v === "object" && !Array.isArray(v)
 export const iguais = (a, b) => canon(a || vazia()) === canon(b || vazia());
 
 // ---------- Criar / listar ----------
-/** Cria uma folha em branco para cada aluno. alunos = [{id, nome}]. Devolve os ids. */
-export async function criarFolhas(material, alunos, data) {
-  const base = { material: material.id, titulo: material.titulo, capa: material.capa || "", data, concluida: false };
+/**
+ * Cria um Board em branco para cada aluno de uma aula da agenda.
+ * aula = { id, data, hora }; alunos = [{id, nome}]. Devolve os ids.
+ * opcoes: { concluida, importado } (usado ao importar um PDF já preenchido).
+ */
+export async function criarFolhas(material, alunos, aula, { concluida = false, importado = false } = {}) {
+  const base = { material: material.id, titulo: material.titulo, capa: material.capa || "", aula: aula.id || null,
+    data: aula.data, hora: aula.hora || "", concluida, importado };
   if (DEMO) {
     const l = demoList();
     const ids = alunos.map((a) => {
@@ -82,6 +87,15 @@ export async function criarFolhas(material, alunos, data) {
   return ids;
 }
 
+/** Board do aluno com o que veio de um PDF já preenchido: grava todas as páginas de uma vez. */
+export async function gravarEstadoInteiro(id, paginas) {
+  if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) { f.estado = paginas; demoSave(l); } return; }
+  const { fs, F } = await fb();
+  const b = F.writeBatch(fs);
+  for (const [n, pg] of Object.entries(paginas)) b.set(F.doc(fs, "folhas", id, "estado", pid(Number(n))), { n: Number(n), ...pg });
+  await b.commit();
+}
+
 async function listar(campo, valor) {
   if (DEMO) return ordenar(demoList().filter((f) => !campo || f[campo] === valor).map(({ estado, ...f }) => f));
   const { fs, F } = await fb();
@@ -97,12 +111,12 @@ export const todasAsFolhas = () => listar(null);
 export async function carregarFolha(id) {
   if (DEMO) {
     const f = demoList().find((x) => x.id === id);
-    if (!f) throw new Error("Folha não encontrada.");
+    if (!f) throw new Error("Board não encontrado.");
     return f;
   }
   const { fs, F } = await fb();
   const d = await F.getDoc(F.doc(fs, "folhas", id));
-  if (!d.exists()) throw new Error("Folha não encontrada.");
+  if (!d.exists()) throw new Error("Board não encontrado.");
   return daBase(d);
 }
 
@@ -151,6 +165,24 @@ export async function salvarPagina(id, n, antes, depois) {
   await F.setDoc(F.doc(fs, "folhas", id, "estado", pid(n)), dados, { merge: true });
 }
 
+// ---------- Onde o aluno está (a professora vê em tempo real) ----------
+/** Aluno: avisa em qual página está. ativo=false quando sai da tela. */
+export async function marcarPresenca(id, pagina, ativo = true) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "aluno"), { pagina, ativo, em: F.serverTimestamp() });
+}
+/** Professora: aoMudar({ pagina, ativo, em }) a cada mudança. */
+export async function ouvirPresenca(id, aoMudar) {
+  if (DEMO) return () => {};
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "aluno"), (d) => {
+    if (!d.exists()) return aoMudar(null);
+    const a = d.data();
+    aoMudar({ pagina: a.pagina, ativo: !!a.ativo, em: iso(a.em) || new Date().toISOString() });
+  });
+}
+
 export async function concluirFolha(id, concluida) {
   if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) f.concluida = concluida; return demoSave(l); }
   const { fs, F } = await fb();
@@ -164,6 +196,7 @@ async function apagar(ids) {
     const est = await F.getDocs(F.collection(fs, "folhas", id, "estado"));
     const b = F.writeBatch(fs);
     est.docs.forEach((d) => b.delete(d.ref));
+    b.delete(F.doc(fs, "folhas", id, "presenca", "aluno"));
     b.delete(F.doc(fs, "folhas", id));
     await b.commit();
   }

@@ -7,6 +7,7 @@ import {
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { esc, icon } from "../lib/questoes.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
+import { todasAsFolhas } from "../lib/folhas-api.js";
 
 setTitle("Agenda");
 registerSW();
@@ -161,7 +162,16 @@ function abrirItem(id) {
       <dt>Duração</dt><dd>${a.duracao} min</dd>
       ${a.local ? `<dt>Local</dt><dd>${ehLink(a.local) ? `<a href="${esc(a.local)}" target="_blank" rel="noopener">${esc(a.local)}</a>` : esc(a.local)}</dd>` : ""}
       ${a.obs ? `<dt>Observação</dt><dd>${esc(a.obs)}</dd>` : ""}
-    </dl>`;
+    </dl>
+    <div class="item-boards" id="i-boards"></div>`;
+  // Boards ligados a esta aula
+  todasAsFolhas().then((fs) => {
+    const l = fs.filter((f) => f.aula === a.id);
+    const el = $("i-boards"); if (!el) return;
+    el.innerHTML = `<span class="lesson-hws-label">Boards desta aula</span>
+      ${l.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")}
+      ${a.status === "cancelada" ? "" : `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar um Board nesta aula</a>`}`;
+  }).catch(() => {});
   $("i-body").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
   const acts = {
     agendada: `
@@ -178,13 +188,13 @@ function abrirItem(id) {
     realizada: `
       <button class="act" type="button" data-do="reativar">Desfazer “dada”</button>
       ${a.conteudo_id
-        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Conteúdos</a>`
-        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar conteúdo</a>`}`,
+        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Minhas Aulas</a>`
+        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar tema</a>`}`,
     falta: `
       <button class="act" type="button" data-do="reativar">Desfazer “falta”</button>
       ${a.conteudo_id
-        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Conteúdos</a>`
-        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar conteúdo</a>`}`,
+        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Minhas Aulas</a>`
+        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar tema</a>`}`,
   };
   $("i-actions").innerHTML = acts[a.status];
   $("i-actions").dataset.id = a.id;
