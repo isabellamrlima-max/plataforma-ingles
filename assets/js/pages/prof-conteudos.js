@@ -5,7 +5,7 @@ import { esc, icon } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { criarBuscaHomework } from "../lib/busca-homework.js";
 import { listarTodos } from "../lib/homework-api.js";
-import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME } from "../lib/agenda-api.js";
+import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME, listarPeriodo } from "../lib/agenda-api.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
 import { todasAsFolhas } from "../lib/folhas-api.js";
 
@@ -39,7 +39,7 @@ let seletor = null;
 let buscaHw = null;   // exercícios do banco ligados à aula
 let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "Marcar como dada"
 let daAgendaStatus = null;
-let pendentes = [];      // aulas dadas na Agenda que ainda não têm tema registrado
+let pendentes = [];      // aulas dadas na Agenda (e as de hoje) que ainda não têm tema registrado
 let statusDoConteudo = {}; // id do conteúdo -> "realizada" | "falta"
 let agendaDe = {};         // id do conteúdo -> item da agenda ligado (o que desconta do pacote)
 let daAgendaItem = null;
@@ -58,7 +58,7 @@ function renderFiltro() {
   lista.forEach((a) => renderAvatar($("filter").querySelector(`[data-av="${CSS.escape(a.id)}"]`), a));
 }
 
-const selo = (st) => (st === "falta" ? `<span class="done-pill miss">Falta · consumida</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
+const selo = (st) => (st === "falta" ? `<span class="done-pill miss">Falta · consumida</span>` : st === "agendada" ? `<span class="done-pill warn">Hoje · agendada</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
 const seloNaoDescontada = `<span class="done-pill warn">Não descontada do pacote</span>`;
 
 function renderAulas() {
@@ -82,8 +82,9 @@ function renderAulas() {
       ${folhasDaAula(a, a.id)}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
-        <a class="act primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("edit")}Registrar tema</a>
-        <button class="act danger" type="button" data-del-pend="${a.id}">${icon("trash")}Excluir</button>
+        <button class="act primary" type="button" data-reg="${a.id}">${icon("edit")}Registrar tema</button>
+        <a class="act" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Board</a>
+        ${a.status === "agendada" ? "" : `<button class="act danger" type="button" data-del-pend="${a.id}">${icon("trash")}Excluir</button>`}
       </div>
     </article>` : `
     <article class="lesson-card ${editando === a.id ? "is-editing" : ""}">
@@ -99,7 +100,7 @@ function renderAulas() {
         <button class="act danger" type="button" data-del="${a.id}">${icon("trash")}Excluir</button>
       </div>
     </article>`).join("")
-    : `<div class="empty"><strong>${aulas.length || pendentes.length ? "Nenhuma aula com esse aluno" : "Nenhuma aula registrada"}</strong>${aulas.length || pendentes.length ? "Escolha outro aluno ou “Todos”." : "Use o formulário para registrar a primeira."}</div>`;
+    : `<div class="empty"><strong>${aulas.length || pendentes.length ? "Nenhuma aula com esse aluno" : "Nenhuma aula ainda"}</strong>${aulas.length || pendentes.length ? "Escolha outro aluno ou “Todos”." : "Agende na Agenda. As aulas de hoje e as já dadas aparecem aqui."}</div>`;
   $("list").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
   const total = aulas.length + pendentes.length;
   $("count").textContent = total ? `${itens.length} de ${total}` : "";
@@ -126,7 +127,33 @@ function say(msg, kind = "err") {
   a.textContent = msg;
 }
 
-function limparForm() {
+const dlgAula = () => $("dlg-aula");
+/** Mostra data/alunos como resumo (aula da agenda) ou como campos (registro antigo, fora da agenda). */
+function modoAgenda(g) {
+  const mapa = porId();
+  $("a-resumo").hidden = !g; $("a-quando").hidden = !!g; $("a-quem").hidden = !!g;
+  if (g) $("a-resumo").innerHTML = `<b>${dataLonga(g.data)} · ${esc(g.hora)}</b><span>${esc(g.alunos.map((u) => mapa[u]?.nome || "Aluno").join(", "))}</span><small>Para mudar data, horário ou alunos, use a <a class="text-link" href="prof-agenda.html">Agenda</a>.</small>`;
+  const bs = g ? folhas.filter((f) => f.aula === g.id) : [];
+  $("a-boards-box").hidden = !g;
+  if (g) $("a-boards").innerHTML = bs.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")
+    + `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(g.id)}">${icon("plus")}${bs.length ? "Outro Board" : "Usar um Board nesta aula"}</a>`;
+}
+function abrirRegistro(g) {
+  limparCampos();
+  $("a-data").value = g.data;
+  $("a-hora").value = g.hora;
+  daAgenda = g.id;
+  daAgendaStatus = g.status;
+  daAgendaItem = g;
+  seletor.set(g.alunos);
+  modoAgenda(g);
+  $("t-form").textContent = "Registrar tema";
+  $("form-lead").textContent = g.status === "agendada" ? "Ao salvar, a aula fica como dada" : "Aula dada";
+  $("btn-save").textContent = "Salvar";
+  if (!dlgAula().open) dlgAula().showModal();
+  $("a-tema").focus();
+}
+function limparCampos() {
   editando = null;
   daAgenda = null;
   daAgendaStatus = null;
@@ -136,10 +163,20 @@ function limparForm() {
   $("f-aula").reset();
   $("a-data").value = hoje();
   $("a-hora").value = agoraHora();
-  $("t-form").textContent = "Nova aula";
-  $("form-lead").textContent = "Tema, data e os alunos da aula.";
-  $("btn-save").textContent = "Registrar aula";
-  $("btn-cancel").hidden = true;
+  $("a-alert").className = "alert";
+}
+
+function limparForm() {
+  if (dlgAula().open) dlgAula().close();
+  editando = null;
+  daAgenda = null;
+  daAgendaStatus = null;
+  daAgendaItem = null;
+  seletor.set([]);
+  buscaHw?.set([]);
+  $("f-aula").reset();
+  $("a-data").value = hoje();
+  $("a-hora").value = agoraHora();
   $("a-alert").className = "alert";
   setUnsaved(false);
   renderAulas();
@@ -148,6 +185,7 @@ function limparForm() {
 function editar(id) {
   const a = aulas.find((x) => x.id === id);
   if (!a) return;
+  limparCampos();
   editando = id;
   $("a-tema").value = a.tema;
   $("a-data").value = a.data;
@@ -155,20 +193,21 @@ function editar(id) {
   $("a-obs").value = a.observacoes;
   seletor.set(a.alunos);
   buscaHw?.set(a.homeworks);
+  modoAgenda(agendaDe[id] || null);
   $("t-form").textContent = "Editar aula";
-  $("form-lead").textContent = "Altere e salve.";
+  $("form-lead").textContent = a.tema;
   $("btn-save").textContent = "Salvar alterações";
-  $("btn-cancel").hidden = false;
   renderAulas();
-  $("f-aula").closest(".panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!dlgAula().open) dlgAula().showModal();
 }
 
 async function carregar() {
   try { aulas = await listarAulas(); } catch (err) { aulas = []; toast(friendlyError(err)); }
   try { folhas = await todasAsFolhas(); } catch { folhas = []; }
   try {
-    const dadas = await aulasConsumidas();
-    pendentes = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));
+    const [dadas, deHoje] = await Promise.all([aulasConsumidas(), listarPeriodo(hoje(), hoje())]);
+    pendentes = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id))
+      .concat(deHoje.filter((g) => g.status === "agendada")); // aula de hoje: registra o tema durante ou logo depois
     statusDoConteudo = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
     agendaDe = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g]));
   } catch { pendentes = []; agendaDe = {}; }
@@ -192,20 +231,16 @@ if (p) {
     try {
       const g = await obterItem(daAgenda);
       if (g) {
-        $("a-data").value = g.data;
-        $("a-hora").value = g.hora;
-        daAgendaStatus = g.status;
-        daAgendaItem = g;
-        seletor.set(g.alunos);
-        $("form-lead").textContent = `Aula das ${g.hora} na agenda. Escreva o tema para marcá-la como dada.`;
-        $("btn-cancel").hidden = false;
-        $("a-tema").focus();
+        history.replaceState(null, "", location.pathname);
+        abrirRegistro(g);
       } else daAgenda = null;
     } catch { daAgenda = null; }
   }
 
   $("f-aula").addEventListener("input", () => setUnsaved(true));
-  $("btn-cancel").addEventListener("click", () => { if (daAgenda) history.replaceState(null, "", location.pathname); limparForm(); });
+  $("btn-cancel").addEventListener("click", () => limparForm());
+  $("btn-x").addEventListener("click", () => limparForm());
+  dlgAula().addEventListener("close", () => { if (editando || daAgenda) { editando = null; daAgenda = null; daAgendaItem = null; renderAulas(); } setUnsaved(false); });
 
   $("f-aula").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -236,11 +271,10 @@ if (p) {
         const status = CONSOME.includes(daAgendaStatus) ? daAgendaStatus : "realizada";
         await salvarItem({ ...daAgendaItem, alunos: sel, data, hora, status });
         await definirStatus(daAgendaItem.id, status, conteudoId);
-        history.replaceState(null, "", location.pathname);
       } else {
         await registrarDada({ data, hora, alunos: sel, conteudo_id: conteudoId });
       }
-      toast(editando ? "Aula atualizada." : "Aula registrada e descontada do pacote.");
+      toast(editando ? "Aula atualizada." : daAgendaStatus === "agendada" ? "Tema registrado e aula marcada como dada." : "Tema registrado.");
       limparForm();
       await carregar();
     } catch (err) {
@@ -258,6 +292,8 @@ if (p) {
   });
 
   $("list").addEventListener("click", async (e) => {
+    const reg = e.target.closest("[data-reg]");
+    if (reg) { const g = pendentes.find((x) => x.id === reg.dataset.reg); if (g) abrirRegistro(g); return; }
     const ed = e.target.closest("[data-edit]");
     if (ed) return editar(ed.dataset.edit);
     const desc = e.target.closest("[data-descontar]");

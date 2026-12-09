@@ -5,6 +5,11 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 
 
 
+## Minhas Aulas e Agenda (ligadas)
+- **A aula nasce só na Agenda:** agendada, ou "Aula já dada" (marca como dada na hora, exige pacote e abre Minhas Aulas para registrar o tema). Minhas Aulas → "Aula dada agora" abre esse formulário da Agenda já preenchido.
+- **Minhas Aulas é o diário:** lista as aulas de hoje e as já dadas. "Registrar tema" abre uma janela com o tema, as observações, o homework e o Board da aula. A data, o horário e os alunos vêm da Agenda e são mudados lá. Registrar o tema da aula de hoje já a marca como dada.
+- Excluir o tema deixa a aula na Agenda (continua dada), só sem tema.
+
 ## Minhas Aulas (antes "Conteúdos") + exercícios
 - No formulário de Conteúdos, **Homework desta aula** busca no banco de homework (`lib/busca-homework.js`), por título, conteúdo ou nível, e liga até 10 exercícios à aula.
 - Fica salvo em `aulas/<id>.homeworks = [{ id, titulo }]`. O título vai junto para o aluno ver o nome sem precisar ler o homework.

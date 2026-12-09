@@ -24,6 +24,7 @@ const longa = (s) => {
 const mesCurto = (s) => deTexto(s).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "");
 
 let segunda = segundaDe(new URLSearchParams(location.search).get("semana") || hojeTexto());
+const pedidoDada = new URLSearchParams(location.search).get("nova") === "dada"; // guardado antes de carregar() limpar o endereço
 let itens = [];
 let alunos = [];
 let mapa = {};
@@ -106,6 +107,8 @@ function abrirForm(item = null, dia = null) {
   $("g-obs").value = item?.obs || "";
   $("g-alert").className = "alert";
   seletor.set(item?.alunos || []);
+  $("g-dada").checked = false;
+  $("g-dada-box").hidden = !!item;
   dlgForm.showModal();
   if (!item) $("g-hora").focus();
 }
@@ -124,9 +127,12 @@ $("f-ag").addEventListener("submit", async (e) => {
   if (!dados.hora) return say("Escolha o horário.");
   if (!dados.alunos.length) return say("Selecione pelo menos um aluno.");
   const old = editando ? itens.find((x) => x.id === editando) : null;
+  const jaDada = !editando && $("g-dada").checked;
+  // Aula já dada: precisa de pacote (desconta agora)
+  if (jaDada && !(await exigirPacote(dados.alunos))) return;
   // Agendar sem pacote é permitido (pode comprar até o dia), mas avisa
   const novos = dados.alunos.filter((uid) => !(old?.alunos || []).includes(uid));
-  if (!editando || novos.length) {
+  if (!jaDada && (!editando || novos.length)) {
     try {
       const falta = await alunosSemPacote(editando ? novos : dados.alunos);
       if (falta.length && !confirm(`${falta.map((id) => firstName(mapa[id]?.nome || "Aluno")).join(", ")} ainda não ${falta.length > 1 ? "têm" : "tem"} pacote ativo. A aula fica agendada, mas para marcá-la como dada será preciso criar o pacote em Financeiro.\n\nAgendar mesmo assim?`)) return;
@@ -137,7 +143,14 @@ $("f-ag").addEventListener("submit", async (e) => {
   if (old) dados.status = old.status;
   $("g-save").disabled = true;
   try {
-    await salvarItem(dados);
+    const novoId = await salvarItem(dados);
+    if (jaDada) {
+      await definirStatus(novoId, "realizada");
+      dlgForm.close();
+      toast("Aula registrada como dada. Agora registre o tema.");
+      setTimeout(() => location.assign(`prof-conteudos.html?agenda=${encodeURIComponent(novoId)}`), 700);
+      return;
+    }
     dlgForm.close();
     toast(editando ? "Aula atualizada." : "Aula agendada.");
     // Se mudou a aula para outra semana, vai junto
@@ -240,6 +253,12 @@ if (p) {
   $("wk-next").addEventListener("click", () => { segunda = somarDias(segunda, 7); carregar(); });
   $("wk-today").addEventListener("click", () => { segunda = segundaDe(hojeTexto()); carregar(); });
   $("btn-new").addEventListener("click", () => abrirForm());
+  // Minhas Aulas → "Aula dada agora": já abre com hoje, a hora atual e "já dada" marcado
+  if (pedidoDada) {
+    abrirForm(null, hojeTexto());
+    const d = new Date(); $("g-hora").value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes() - (d.getMinutes() % 5)).padStart(2, "0")}`;
+    $("g-dada").checked = true;
+  }
   $("week").addEventListener("click", (e) => {
     const add = e.target.closest("[data-add]");
     if (add) return abrirForm(null, add.dataset.add);

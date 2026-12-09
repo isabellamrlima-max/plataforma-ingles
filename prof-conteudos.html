@@ -27,22 +27,45 @@
     <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
   </header>
 
-  <div class="page-head">
-    <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
-    <h1 class="page-title">Minhas Aulas</h1>
-    <p class="hello-sub">Registre as aulas dadas e quem participou.</p>
+  <div class="page-head with-action">
+    <div>
+      <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
+      <h1 class="page-title">Minhas Aulas</h1>
+      <p class="hello-sub">O diário das aulas: tema, homework e Board de cada aula da agenda.</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn-soft" href="prof-agenda.html?nova=dada"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#check"/></svg>Aula dada agora</a>
+      <a class="btn btn-primary" href="prof-agenda.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg>Agenda</a>
+    </div>
   </div>
 
-  <div class="two-col">
-    <section class="panel" aria-labelledby="t-form">
-      <h2 id="t-form">Nova aula</h2>
-      <p class="lead" id="form-lead">Tema, data e os alunos da aula.</p>
+  <section aria-labelledby="t-list">
+    <div class="list-head">
+      <h2 id="t-list">Aulas</h2>
+      <span class="hint" id="count"></span>
+    </div>
+    <p class="hint aulas-dica">As aulas nascem na Agenda. Aqui aparecem as de hoje e as que já foram dadas: toque em <b>Registrar tema</b> para anotar o que foi feito.</p>
+    <div class="student-filter" id="filter" role="group" aria-label="Ver aulas de um aluno"></div>
+    <div class="lessons" id="list"></div>
+  </section>
+  <footer class="foot">
+    <p class="tagline">A new language opens new doors.</p>
+    <span class="eyebrow">ISpeak by Isabella</span>
+  </footer>
+</main>
+<dialog class="sheet" id="dlg-aula" aria-labelledby="t-form">
+  <div class="sheet-head">
+    <div><span class="eyebrow" id="form-lead">Aula</span><h2 id="t-form">Registrar tema</h2></div>
+    <button class="icon-x" type="button" id="btn-x" aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+  </div>
+  <div class="pv-body">
       <form class="form" id="f-aula" novalidate>
         <div class="field">
           <label for="a-tema">Tema da aula</label>
           <input class="input" id="a-tema" type="text" maxlength="200" placeholder="Ex.: Simple Present – questions" required>
         </div>
-        <div class="row2">
+        <div class="aula-resumo" id="a-resumo" hidden></div>
+        <div class="row2" id="a-quando">
           <div class="field">
             <label for="a-data">Data</label>
             <input class="input" id="a-data" type="date" required>
@@ -52,7 +75,7 @@
             <input class="input" id="a-hora" type="time" step="300" required>
           </div>
         </div>
-        <div class="field">
+        <div class="field" id="a-quem">
           <div class="pick-head">
             <label id="l-alunos">Alunos</label>
             <button class="text-link" type="button" id="pick-all">Selecionar todos</button>
@@ -74,28 +97,18 @@
           </div>
           <small class="hint">O aluno vê um botão em Minhas Aulas que abre o homework direto.</small>
         </div>
+        <div class="field" id="a-boards-box" hidden>
+          <label>Board desta aula</label>
+          <div class="lesson-hws" id="a-boards"></div>
+        </div>
         <div class="alert" id="a-alert" role="alert"></div>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit" id="btn-save">Registrar aula</button>
-          <button class="btn btn-soft" type="button" id="btn-cancel" hidden>Cancelar edição</button>
+          <button class="btn btn-soft" type="button" id="btn-cancel">Cancelar</button>
+          <button class="btn btn-primary" type="submit" id="btn-save">Salvar</button>
         </div>
       </form>
-    </section>
-
-    <section aria-labelledby="t-list">
-      <div class="list-head">
-        <h2 id="t-list">Aulas dadas</h2>
-        <span class="hint" id="count"></span>
-      </div>
-      <div class="student-filter" id="filter" role="group" aria-label="Ver aulas de um aluno"></div>
-      <div class="lessons" id="list"></div>
-    </section>
   </div>
-  <footer class="foot">
-    <p class="tagline">A new language opens new doors.</p>
-    <span class="eyebrow">ISpeak by Isabella</span>
-  </footer>
-</main>
+</dialog>
 <script type="module" src="assets/js/pages/prof-conteudos.js"></script>
 </body>
 </html>

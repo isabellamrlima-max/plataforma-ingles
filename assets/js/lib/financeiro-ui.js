@@ -35,6 +35,13 @@ export function cartaoAtual(r, { aluno = false } = {}) {
     </div>`;
   }
   const p = r.atual;
+  // aulas dadas sem nenhum pacote criado ainda
+  if (!p) {
+    return `<div class="pk-card is-pending">
+      <strong>Nenhum pacote ativo</strong>
+      <p class="pk-warn">${r.semPacote.length} aula(s) dada(s) sem pacote${aluno ? ". Fale com a profa Isabella." : " — crie um pacote."}</p>
+    </div>`;
+  }
   const avisos = [];
   if (r.semPacote.length) avisos.push(`<p class="pk-warn">${r.semPacote.length} aula(s) dada(s) além do pacote${aluno ? ". Fale com a profa Isabella para renovar." : " — crie um novo pacote."}</p>`);
   else if (r.situacao === "acabou") avisos.push(`<p class="pk-warn soft">Pacote concluído${aluno ? ". Fale com a profa Isabella para renovar." : " — hora de renovar."}</p>`);
