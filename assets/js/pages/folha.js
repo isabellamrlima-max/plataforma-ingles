@@ -93,6 +93,9 @@ if (p) {
     });
     pintarCores();
     ligarApresentacao(lousa);
+    // veio de "Continuar da página N" (Meus Alunos): já abre nessa página
+    const pagPedida = Number(new URLSearchParams(location.search).get("pagina"));
+    if (pagPedida) setTimeout(() => document.querySelector(`.lousa-pg[data-n="${pagPedida}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
     if (limite && limite < total) {
       $("paginas").insertAdjacentHTML("beforeend", `<div class="paginas-trancadas"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#lock"/></svg>
         <b>Páginas ${limite + 1} a ${total}</b><span>A teacher libera a continuação na próxima aula.</span></div>`);

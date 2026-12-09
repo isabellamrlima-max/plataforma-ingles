@@ -1278,3 +1278,26 @@ body.em-apresentacao { overflow: hidden; }
 .img-mv svg { width: 14px; height: 14px; display: block; }
 .img-mv, .img-x { display: grid; place-items: center; padding: 0; line-height: 0; }
 .lousa-img.is-sel { outline: 2px solid #c0392b; outline-offset: 1px; }
+
+/* Meus Alunos → aluno: continuar o último Board e linha do tempo das aulas */
+.aluno-sec { margin-top: 30px; }
+.board-destaque { display: grid; grid-template-columns: 1fr; gap: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.board-destaque > img, .board-destaque > .mat-nocapa { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--line); }
+.bd-info { padding: 18px 20px 20px; display: grid; gap: 6px; }
+.bd-info h3 { font-family: var(--serif); font-weight: 500; font-size: 1.45rem; margin: 0; }
+.bd-info p { margin: 0; color: var(--ink-2); font-size: .92rem; }
+.bd-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.bd-acoes .btn { width: auto; padding-inline: 22px; }
+@media (min-width: 760px) {
+  .board-destaque { grid-template-columns: 300px 1fr; align-items: center; }
+  .board-destaque > img, .board-destaque > .mat-nocapa { height: 100%; aspect-ratio: auto; border-bottom: 0; border-right: 1px solid var(--line); }
+}
+.aulas-hint { margin: -6px 0 14px; }
+.aula-tl { display: grid; gap: 10px; }
+.tl-aula { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; display: grid; gap: 8px; }
+.tl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tl-aula .hw-title { margin: 0; }
+.tl-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tl-rot { font-size: .72rem; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-3); min-width: 84px; }
+.tl-hw { display: inline-flex; align-items: center; gap: 6px; }
+.aulas-mais { margin-top: 12px; width: auto; padding-inline: 22px; }

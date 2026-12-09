@@ -43,6 +43,10 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - O login do aluno continua existindo no Firebase Authentication, mas sem perfil ele não entra ("Sua conta não tem perfil"). Se ele for pré-cadastrado de novo, o primeiro acesso reaproveita esse login quando ele usa a mesma senha. Para apagar o login de vez: Firebase → Authentication → Usuários → excluir.
 
 
+## Meus Alunos → página do aluno
+- **Continuar de onde parou:** mostra o último Board do aluno. Se ele foi concluído com limite de páginas, o botão "Continuar da página N" abre o Board já nessa página (`folha.html?pagina=N`). "Usar em outra aula" abre o Board original.
+- **Aulas:** linha do tempo com cada aula da agenda (ou registrada), o tema, os Boards e o homework daquela aula, com a nota do aluno em cada um.
+
 ## Página inicial (index.html)
 - Apresentação do curso com a caixa de **login sempre à vista**: no computador fica ao lado do título; no celular, logo abaixo. O botão **Entrar** do topo leva até ela e deixa o e-mail pronto para digitar.
 - Seções: A teacher, Diferenciais, Modalidades, Metodologia, Plataforma, Planos e Contato (WhatsApp com mensagem pronta e e-mail). Estilo em `assets/css/site.css`, fotos em `assets/img/`.

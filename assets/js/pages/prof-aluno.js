@@ -1,7 +1,10 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar } from "../lib/core.js";
 import { carregarAluno, definirNivel, contarHistorico, limparHistorico, excluirAluno } from "../lib/alunos-api.js";
 import { niveisPermitidos } from "../lib/homework-api.js";
-import { esc, renderQuestao, preencherRespostas, mostrarCorrecao } from "../lib/questoes.js";
+import { esc, icon, renderQuestao, preencherRespostas, mostrarCorrecao } from "../lib/questoes.js";
+import { folhasDoAluno } from "../lib/folhas-api.js";
+import { minhaAgenda, STATUS } from "../lib/agenda-api.js";
+import { minhasAulas } from "../lib/aulas-api.js";
 
 setTitle("Aluno");
 registerSW();
@@ -63,6 +66,78 @@ function renderTentativas() {
     : `<div class="empty"><strong>Nenhum homework enviado ainda</strong>Quando o aluno enviar, as respostas aparecem aqui.</div>`;
 }
 
+// ---------- Boards e aulas do aluno ----------
+const dataCurta = (d) => {
+  const [y, m, dd] = d.split("-").map(Number);
+  const t = new Date(y, m - 1, dd).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).replace(/\./g, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+async function renderAulas() {
+  let boards = [], agenda = [], aulas = [];
+  try { [boards, agenda, aulas] = await Promise.all([folhasDoAluno(uid), minhaAgenda(uid, { todas: true }), minhasAulas(uid)]); }
+  catch (err) { toast(friendlyError(err)); }
+
+  // destaque: o último Board, para dar sequência na próxima aula
+  const ultimo = boards.find((f) => !f.importado) || boards[0];
+  $("sec-continuar").hidden = !ultimo;
+  if (ultimo) {
+    const proxima = ultimo.concluida && ultimo.liberado_ate ? ultimo.liberado_ate + 1 : null;
+    $("board-ultimo").innerHTML = `
+      <article class="board-destaque">
+        ${ultimo.capa ? `<img src="${esc(ultimo.capa)}" alt="">` : `<span class="mat-nocapa">Board</span>`}
+        <div class="bd-info">
+          <span class="eyebrow">Último Board</span>
+          <h3>${esc(ultimo.titulo)}</h3>
+          <p>Aula de ${fmtData(ultimo.data)}${ultimo.hora ? ` · ${esc(ultimo.hora)}` : ""} ·
+            ${ultimo.concluida ? `<b>concluído</b>${ultimo.liberado_ate ? `, parou na página ${ultimo.liberado_ate}` : ""}` : "<b>em andamento</b>"}</p>
+          <div class="bd-acoes">
+            <a class="btn btn-primary" href="folha.html?id=${encodeURIComponent(ultimo.id)}${proxima ? `&pagina=${proxima}` : ""}">${proxima ? `Continuar da página ${proxima}` : "Abrir Board"}</a>
+            <a class="btn btn-soft" href="prof-material.html?id=${encodeURIComponent(ultimo.material)}">Usar em outra aula</a>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  // linha do tempo: cada aula da agenda com tema, Boards e homework
+  const porConteudo = Object.fromEntries(aulas.map((a) => [a.id, a]));
+  const usadas = new Set();
+  const itens = agenda.filter((g) => g.status !== "cancelada").map((g) => {
+    const tema = g.conteudo_id ? porConteudo[g.conteudo_id] : null;
+    if (tema) usadas.add(tema.id);
+    return { data: g.data, hora: g.hora, status: g.status, tema, boards: boards.filter((f) => f.aula === g.id) };
+  });
+  // aulas registradas sem estar na agenda (antigas) e Boards sem aula (importados)
+  aulas.filter((a) => !usadas.has(a.id)).forEach((a) => itens.push({ data: a.data, hora: "", status: null, tema: a, boards: [] }));
+  boards.filter((f) => !f.aula).forEach((f) => {
+    const mesmo = itens.find((x) => x.data === f.data && !x.hora);
+    mesmo ? mesmo.boards.push(f) : itens.push({ data: f.data, hora: "", status: null, tema: null, boards: [f] });
+  });
+  itens.sort((a, b) => b.data.localeCompare(a.data) || (b.hora || "").localeCompare(a.hora || ""));
+
+  const notaDe = (hw) => {
+    const ts = dados.tentativas.filter((t) => t.hw === hw);
+    if (!ts.length) return `<span class="tag">Não fez</span>`;
+    const m = Math.max(...ts.map((t) => t.notaFinal ?? -1));
+    return m < 0 ? `<span class="tag">Aguardando correção</span>` : `<span class="tag ${m >= 7 ? "pub" : m >= 5 ? "done" : "bad"}">Nota ${nota(m)}</span>`;
+  };
+  const selo = (st) => (!st ? "" : st === "falta" ? `<span class="done-pill miss">Falta</span>` : st === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : `<span class="done-pill warn">${STATUS[st]}</span>`);
+  let mostrar = 6;
+  const pintar = () => {
+    $("aulas-count").textContent = itens.length ? `${itens.length} aula(s)` : "";
+    $("aulas-tl").innerHTML = itens.length ? itens.slice(0, mostrar).map((x) => `
+      <article class="tl-aula">
+        <div class="tl-top"><span class="eyebrow">${dataCurta(x.data)}${x.hora ? ` · ${esc(x.hora)}` : ""}</span>${selo(x.status)}</div>
+        <h3 class="hw-title ${x.tema ? "" : "muted"}">${x.tema ? esc(x.tema.tema) : x.status === "agendada" ? "Próxima aula" : "Tema não registrado"}</h3>
+        ${x.boards.length ? `<div class="tl-linha"><span class="tl-rot">Board</span>${x.boards.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)}${f.concluida ? ` · concluído${f.liberado_ate ? ` até a pág. ${f.liberado_ate}` : ""}` : " · em andamento"}</a>`).join("")}</div>` : ""}
+        ${x.tema?.homeworks?.length ? `<div class="tl-linha"><span class="tl-rot">Homework</span>${x.tema.homeworks.map((h) => `<span class="tl-hw"><a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>${notaDe(h.id)}</span>`).join("")}</div>` : ""}
+      </article>`).join("")
+      : `<div class="empty"><strong>Nenhuma aula ainda</strong>As aulas da agenda aparecem aqui com o Board e o homework de cada uma.</div>`;
+    $("aulas-mais").hidden = itens.length <= mostrar;
+  };
+  $("aulas-mais").onclick = () => { mostrar = itens.length; pintar(); };
+  pintar();
+}
+
 // monta a correção só quando a professora abre a tentativa
 function abrir(det) {
   const body = det.querySelector(".attempt-body");
@@ -104,6 +179,7 @@ if (p) {
     nivelHint(a.nivel);
     renderStats();
     renderTentativas();
+    renderAulas();
   } catch (err) {
     $("nome").textContent = "Aluno não encontrado";
     toast(friendlyError(err));
