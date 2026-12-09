@@ -60,7 +60,7 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 
 ## Página inicial (index.html)
 - Apresentação do curso com a caixa de **login sempre à vista**: no computador fica ao lado do título; no celular, logo abaixo. O botão **Entrar** do topo leva até ela e deixa o e-mail pronto para digitar.
-- Seções: A teacher, Diferenciais, Modalidades, Metodologia, Plataforma, Planos e Contato (WhatsApp com mensagem pronta e e-mail). Estilo em `assets/css/site.css`, fotos em `assets/img/`.
+- Seções: A teacher (única foto do site), Diferenciais, Modalidades, Metodologia (cartões sem foto), Plataforma, Planos e Contato (WhatsApp com mensagem pronta e e-mail). Estilo em `assets/css/site.css`.
 - **Preços** ficam escritos em `index.html`, na seção `#planos`. Para mudar, é só trocar os valores ali.
 - No app instalado no celular, a página mostra só o login.
 

@@ -78,10 +78,11 @@ body.site { background: var(--ivory); }
 .mod-lista dt { font-family: var(--serif); font-size: 1.3rem; }
 .mod-lista dd { margin: 0; color: var(--ink-2); line-height: 1.6; }
 
-.met-grid { display: grid; gap: 22px; }
-.met-grid figure { margin: 0; }
-.met-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 20px; display: block; }
-.met-grid figcaption { font-family: var(--serif); font-size: 1.2rem; margin-top: 12px; display: flex; gap: 8px; align-items: baseline; }
+.met-grid { display: grid; gap: 16px; }
+.met-grid article { background: var(--blush-soft); border-radius: 24px; padding: 26px 24px 24px; display: grid; gap: 8px; align-content: start; }
+.met-num { font-family: var(--serif); font-style: italic; font-size: 2.6rem; line-height: 1; color: var(--blush-ink); }
+.met-grid h3 { font-family: var(--serif); font-weight: 500; font-size: 1.35rem; margin: 6px 0 0; }
+.met-grid p { margin: 0; color: var(--ink-2); line-height: 1.6; }
 
 .sec-plat { max-width: none; background: var(--ink); color: var(--ivory); }
 .sec-plat > * { max-width: 1180px; margin-left: auto; margin-right: auto; }
