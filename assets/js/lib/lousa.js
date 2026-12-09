@@ -5,7 +5,7 @@
 // criados e apagados.
 //
 // Estado (o que foi feito numa folha):
-//   { campos: { <campoId>: "texto" }, textos: [{ id, n, x, y, t, s }], tracos: [{ id, n, tipo, cor, d }],
+//   { campos: { <campoId>: "texto" }, textos: [{ id, n, x, y, t, s }], tracos: [{ id, n, tipo, cor, d, s }],
 //     selos: [{ id, n, x, y, tipo: "certo"|"errado", s }] }
 // Coordenadas de textos e selos: frações da página (s = tamanho, 1 = normal).
 // Traços: caminho SVG no viewBox 1000 × (1000·h/w).
@@ -15,6 +15,8 @@
 const NS = "http://www.w3.org/2000/svg";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rid = () => Math.random().toString(36).slice(2, 9);
+/** Espessura do traço no viewBox (1000 de largura): caneta 3.2, marca-texto 22, vezes o tamanho escolhido. */
+const espessura = (tipo, s) => +((tipo === "marca" ? 22 : 3.2) * (Number(s) || 1)).toFixed(2);
 export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f" };
 export const CORES_MARCA = { amarelo: "#ffe14d", verde: "#9be7a1", rosa: "#ffb3c7" };
 export const TAMANHOS = [0.6, 0.8, 1, 1.3, 1.7, 2.2, 3];
@@ -45,10 +47,12 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.innerHTML = paginas.map((p) => `
     <section class="lousa-pg" data-n="${p.n}" aria-label="Página ${p.n}">
       <span class="lousa-num">${p.n}</span>
-      <div class="lousa-stage" style="aspect-ratio:${p.w} / ${p.h}">
+      <div class="lousa-stage" style="aspect-ratio:${p.w} / ${p.h};--ar:${(p.w / p.h).toFixed(4)}">
         <img src="${esc(p.img)}" alt="Página ${p.n}" draggable="false" loading="${p.n > 2 ? "lazy" : "eager"}">
+        <div class="lousa-imgs"></div>
         <svg class="lousa-ink" viewBox="0 0 1000 ${Math.round(1000 * p.h / p.w)}" preserveAspectRatio="none"></svg>
         <div class="lousa-layer"></div>
+        <div class="lousa-imgctl"></div>
       </div>
     </section>`).join("");
 
@@ -80,15 +84,21 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
       + (p.links || []).map((l) => `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"
-          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="Abrir vídeo">▶ Vídeo</a>`).join("")
-      // imagens coladas ficam por cima (a professora arrasta para o lado se cobrir algo)
-      + imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img" data-i="${esc(im.id)}"
+          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="Abrir vídeo">▶ Vídeo</a>`).join("");
+    // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
+    st.querySelector(".lousa-imgs").innerHTML = imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img" data-i="${esc(im.id)}"
           style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
           <img src="${esc(im.src)}" alt="" draggable="false">
-          ${editaImg ? `<button type="button" class="img-x" data-irm="${esc(im.id)}" aria-label="Apagar imagem">×</button><span class="img-h" data-ih="${esc(im.id)}"></span>` : ""}
         </div>`).join("");
+    // controles da imagem (mover, tamanho, apagar) ficam por cima de tudo, para nunca ficarem escondidos
+    st.querySelector(".lousa-imgctl").innerHTML = editaImg ? imagens.filter((im) => im.n === n).map((im) => `<div class="img-ctl" data-i="${esc(im.id)}"
+          style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
+          <span class="img-mv" title="Arraste para mover">✥</span>
+          <button type="button" class="img-x" data-irm="${esc(im.id)}" aria-label="Apagar imagem">×</button>
+          <span class="img-h" data-ih="${esc(im.id)}" title="Puxe para mudar o tamanho"></span>
+        </div>`).join("") : "";
     svg.innerHTML = estado.tracos.filter((t) => t.n === n).map((t) => `<path data-k="${esc(t.id)}" d="${esc(t.d)}"
-        class="${t.tipo === "marca" ? "tr-marca" : "tr-caneta"}" stroke="${esc(t.cor)}"/>`).join("");
+        class="${t.tipo === "marca" ? "tr-marca" : "tr-caneta"}" stroke="${esc(t.cor)}" style="stroke-width:${espessura(t.tipo, t.s)}"/>`).join("");
   }
   const pintarTudo = () => paginas.forEach((p) => pintarPagina(p.n));
 
@@ -122,7 +132,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (!rolando || toques.size < 2) return;
     const y = media();
-    window.scrollBy(0, rolando.y - y);
+    (raiz.closest(".is-apresentacao") || window).scrollBy(0, rolando.y - y);
     rolando.y = y;
     ev.stopImmediatePropagation();
   }, true);
@@ -155,7 +165,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       return;
     }
     // imagem colada: mover, mudar o tamanho ou apagar (professora, com "Aa" ou "T")
-    const im = ev.target.closest(".lousa-img");
+    const im = ev.target.closest(".lousa-img, .img-ctl");
     if (im && podeImagens && (ferramenta === "digitar" || ferramenta === "texto")) return iniciarImagem(ev, st, n, im);
     if (ferramenta === "certo" || ferramenta === "errado") {
       ev.preventDefault();
@@ -175,6 +185,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const path = document.createElementNS(NS, "path");
     path.setAttribute("class", ferramenta === "marca" ? "tr-marca" : "tr-caneta");
     path.setAttribute("stroke", ferramenta === "marca" ? corMarca : cor);
+    path.style.strokeWidth = espessura(ferramenta, tamanho);
     svg.appendChild(path);
     riscando = { st, n, H, path, pts: [[f.x * 1000, f.y * H]], tipo: ferramenta };
     path.setAttribute("d", `M${riscando.pts[0][0].toFixed(1)} ${riscando.pts[0][1].toFixed(1)}`);
@@ -206,7 +217,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const r = riscando; riscando = null;
     if (r.pts.length === 1) r.pts.push([r.pts[0][0] + 0.5, r.pts[0][1] + 0.5]); // um toque vira um ponto
     guardar();
-    estado.tracos.push({ id: rid(), n: r.n, tipo: r.tipo, cor: r.path.getAttribute("stroke"), d: caminho(r.pts, r.tipo) });
+    const tr = { id: rid(), n: r.n, tipo: r.tipo, cor: r.path.getAttribute("stroke"), d: caminho(r.pts, r.tipo) };
+    if (tamanho !== 1) tr.s = tamanho;
+    estado.tracos.push(tr);
     pintarPagina(r.n); avisar();
   };
   raiz.addEventListener("pointerup", terminar);
@@ -320,7 +333,8 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (a.tipo === "mover") { im.x = Math.min(Math.max(a.x0 + f.x - a.f0.x, -im.w / 2), 1 - im.w / 2); im.y = Math.min(Math.max(a.y0 + f.y - a.f0.y, 0), 0.98); }
     else im.w = Math.min(Math.max(a.w0 + f.x - a.f0.x, 0.05), 1);
     const p = porN[a.n];
-    Object.assign(a.el.style, { left: im.x * 100 + "%", top: im.y * 100 + "%", width: im.w * 100 + "%", height: im.w * im.ar * (p.w / p.h) * 100 + "%" });
+    const caixa = { left: im.x * 100 + "%", top: im.y * 100 + "%", width: im.w * 100 + "%", height: im.w * im.ar * (p.w / p.h) * 100 + "%" };
+    a.st.querySelectorAll(`[data-i="${im.id}"]`).forEach((el) => Object.assign(el.style, caixa));
   });
   const fimImagem = () => {
     if (!arrastoImg) return;

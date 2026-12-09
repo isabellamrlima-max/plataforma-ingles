@@ -1094,7 +1094,6 @@ a.btn { text-decoration: none; }
 .lousa[data-ferramenta="caneta"] .lousa-layer > *, .lousa[data-ferramenta="marca"] .lousa-layer > * { pointer-events: none; }
 .lousa[data-ferramenta="texto"] .lousa-stage { cursor: text; }
 .lousa[data-ferramenta="borracha"] .lousa-stage { cursor: pointer; }
-.lousa[data-ferramenta="borracha"] .lousa-ink { pointer-events: auto; }
 .lousa[data-ferramenta="borracha"] .lousa-ink path { pointer-events: stroke; stroke-width: 14; }
 .lousa[data-ferramenta="borracha"] .lousa-ink path.tr-marca { stroke-width: 26; }
 .lousa[data-ferramenta="borracha"] .campo { pointer-events: none; }
@@ -1197,8 +1196,7 @@ body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 .tool-errado[aria-pressed="true"] { background: #e5484d; border-color: #e5484d; color: #fff; }
 .tool-certo svg, .tool-errado svg { width: 20px; height: 20px; }
 .tam { display: inline-flex; align-items: center; gap: 4px; }
-.tool-tam { display: inline-flex; align-items: baseline; justify-content: center; font: 600 1rem var(--serif); }
-.tool-tam small { font: 700 .8rem var(--sans); margin-left: 1px; }
+.tool-tam svg { width: 22px; height: 20px; }
 .tam-val { min-width: 42px; text-align: center; font-size: .78rem; color: var(--ink-3); }
 .selo { position: absolute; width: calc(5.2cqh * var(--s, 1)); height: calc(5.2cqh * var(--s, 1)); transform: translate(-50%, -50%); display: block; pointer-events: none; }
 .selo svg { width: 100%; height: 100%; display: block; }
@@ -1224,3 +1222,43 @@ body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 .lib-pags { font-size: .82rem; }
 .aula-aviso { background: #fbeedd; color: #9a5b12; border-radius: 12px; padding: 10px 14px; font-size: .88rem; margin: 0; }
 .aula-aviso[hidden] { display: none; }
+
+/* imagens coladas ficam embaixo da tinta e dos textos */
+.lousa-imgs { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.lousa-imgs > * { pointer-events: auto; }
+.lousa[data-ferramenta="caneta"] .lousa-imgs > *, .lousa[data-ferramenta="marca"] .lousa-imgs > *,
+.lousa[data-ferramenta="certo"] .lousa-imgs > *, .lousa[data-ferramenta="errado"] .lousa-imgs > * { pointer-events: none; }
+.tam { padding: 0 2px; }
+
+/* ---------- apresentação em tela cheia ---------- */
+.so-apres { display: none !important; }
+.apresentacao.is-apresentacao {
+  position: fixed; inset: 0; z-index: 80; background: #ece6dd; overflow-y: auto; overscroll-behavior: contain;
+  scroll-snap-type: y proximity; padding: 0 0 24px;
+}
+.is-apresentacao .so-apres { display: inline-flex !important; }
+.is-apresentacao .so-normal { display: none !important; }
+.is-apresentacao .lousa-bar { margin: 0 0 16px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: rgba(245, 241, 235, .96); backdrop-filter: blur(8px); justify-content: center; }
+.is-apresentacao .lousa-bar .seg { display: none; }
+.is-apresentacao .mat-paginas { gap: 16px; }
+.is-apresentacao .lousa-pg { scroll-snap-align: start; scroll-margin-top: 64px; display: flex; justify-content: center; align-items: center; min-height: calc(100dvh - 76px); padding: 0 12px; }
+.is-apresentacao .lousa-stage { width: min(100%, calc((100dvh - 96px) * var(--ar))); }
+.is-apresentacao .lousa-num, .is-apresentacao .pen-hint { display: none; }
+.apres-nav { align-items: center; gap: 4px; }
+.apres-num { min-width: 54px; text-align: center; font-size: .85rem; color: var(--ink-2); }
+#pg-prox svg, #pg-ant svg { width: 18px; height: 18px; }
+body.em-apresentacao { overflow: hidden; }
+.lousa-imgctl { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.img-ctl { position: absolute; pointer-events: none; }
+.img-ctl > * { pointer-events: auto; }
+.img-mv { position: absolute; top: -12px; left: -12px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 14px; line-height: 1; cursor: move; touch-action: none; opacity: 0; transition: opacity .15s; }
+.img-ctl:hover > *, .lousa-img:hover ~ * { opacity: 1; }
+.lousa-imgctl:hover .img-ctl > * { opacity: 1; }
+@media (pointer: coarse) { .img-mv { opacity: 1; } }
+.lousa:not([data-ferramenta="digitar"]):not([data-ferramenta="texto"]) .lousa-imgctl { display: none; }
+.img-ctl .img-x, .img-ctl .img-h, .img-ctl .img-mv { opacity: 1; }
+@media (max-width: 600px) {
+  .is-apresentacao .tool { width: 36px; height: 36px; border-radius: 10px; }
+  .is-apresentacao .tools { gap: 4px; justify-content: center; }
+  .is-apresentacao .tool-sep { display: none; }
+}

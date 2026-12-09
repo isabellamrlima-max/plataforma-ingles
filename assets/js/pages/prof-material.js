@@ -1,5 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
 import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido } from "../lib/materiais-api.js";
+import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, TAMANHOS } from "../lib/lousa.js";
 import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
@@ -57,6 +58,7 @@ if (p && mat) {
     },
   });
   pintarCores();
+  ligarApresentacao(lousa);
 
   // modo
   document.querySelectorAll("button[data-modo]").forEach((b) => b.addEventListener("click", () => {

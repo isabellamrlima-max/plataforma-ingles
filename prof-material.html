@@ -50,6 +50,7 @@
 
   <h2 class="section-title mat-original">Original</h2>
 
+  <div class="apresentacao" id="apres">
   <div class="lousa-bar" id="bar">
     <div class="seg" role="group" aria-label="Modo">
       <button type="button" class="seg-btn" data-modo="testar" aria-pressed="true"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg>Testar</button>
@@ -59,27 +60,34 @@
       <button type="button" class="tool" data-tool="digitar" aria-pressed="true" title="Digitar nos campos">Aa</button>
       <button type="button" class="tool" data-tool="texto" aria-pressed="false" title="Texto livre: toque na página para escrever">T</button>
       <button type="button" class="tool" data-tool="caneta" aria-pressed="false" title="Caneta"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></button>
+      <span class="tam" role="group" aria-label="Tamanho da letra e do traço">
+        <button type="button" class="tool tool-tam" id="menor" title="Menor (letra, traço, ✓ e ✗)"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4M18 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="tam-val" id="tam-val">100%</span>
+        <button type="button" class="tool tool-tam" id="maior" title="Maior (letra, traço, ✓ e ✗)"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4M18 12h6M21 9v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </span>
       <button type="button" class="tool" data-tool="marca" aria-pressed="false" title="Marca-texto"><span class="hl-ico"></span></button>
       <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço, texto, ✓/✗ ou imagem para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#eraser"/></svg></button>
       <button type="button" class="tool tool-certo" data-tool="certo" aria-pressed="false" title="Marcar certo (✓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
-      <span class="tool-sep"></span>
-      <span class="tam" role="group" aria-label="Tamanho da letra">
-        <button type="button" class="tool tool-tam" id="menor" title="Letra menor">A<small>−</small></button>
-        <span class="tam-val" id="tam-val">100%</span>
-        <button type="button" class="tool tool-tam" id="maior" title="Letra maior">A<small>+</small></button>
-      </span>
-      <span class="tool-sep"></span>
-      <span class="cores" id="cores"></span>
+      <span class="cores" id="cores" hidden></span>
       <span class="tool-sep"></span>
       <button type="button" class="tool" id="undo" title="Desfazer">↶</button>
       <button type="button" class="tool" id="limpar" title="Limpar esta página"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg></button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool so-normal" id="btn-tela" title="Apresentar em tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="apres-nav so-apres" role="group" aria-label="Páginas">
+        <button type="button" class="tool" id="pg-ant" title="Página anterior (←)"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg></button>
+        <span class="apres-num" id="pg-num">1 / 1</span>
+        <button type="button" class="tool" id="pg-prox" title="Próxima página (→)"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></button>
+      </span>
+      <button type="button" class="tool so-apres" id="btn-sair-tela" title="Sair da tela cheia (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <p class="hint pen-hint" id="pen-hint" hidden>Um dedo desenha · dois dedos rolam a página</p>
     <p class="hint ajuste-hint" id="ajuste-hint" hidden>Arraste no vazio para criar um campo · arraste o campo para mover · puxe o canto para mudar o tamanho · × apaga. Tudo é salvo sozinho.</p>
   </div>
 
   <div id="paginas" class="mat-paginas"></div>
+  </div>
 
   <section class="danger-zone mat-danger">
     <div class="danger-row">

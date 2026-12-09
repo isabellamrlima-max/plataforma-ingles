@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v47";
+const CACHE = "ispeak-v48";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -33,6 +33,7 @@ const SHELL = [
   "assets/js/config.js",
   "assets/js/lib/agenda-api.js",
   "assets/js/lib/alunos-api.js",
+  "assets/js/lib/apresentacao.js",
   "assets/js/lib/aulas-api.js",
   "assets/js/lib/busca-homework.js",
   "assets/js/lib/convites-api.js",

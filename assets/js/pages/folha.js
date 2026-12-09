@@ -1,5 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
+import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, TAMANHOS } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
 import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
@@ -91,6 +92,7 @@ if (p) {
       },
     });
     pintarCores();
+    ligarApresentacao(lousa);
     if (limite && limite < total) {
       $("paginas").insertAdjacentHTML("beforeend", `<div class="paginas-trancadas"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#lock"/></svg>
         <b>Páginas ${limite + 1} a ${total}</b><span>A teacher libera a continuação na próxima aula.</span></div>`);
@@ -188,7 +190,8 @@ if (p) {
         marcarPresenca(folha.id, n, ativo).catch(() => {});
       };
       avisarPagina(true);
-      addEventListener("scroll", () => { clearTimeout(timerP); timerP = setTimeout(() => avisarPagina(), 600); }, { passive: true });
+      // capture: também pega a rolagem dentro da tela cheia
+      document.addEventListener("scroll", () => { clearTimeout(timerP); timerP = setTimeout(() => avisarPagina(), 600); }, { passive: true, capture: true });
       setInterval(() => { if (document.visibilityState === "visible") avisarPagina(true); }, 25000);
       document.addEventListener("visibilitychange", () => avisarPagina(true));
       addEventListener("pagehide", () => marcarPresenca(folha.id, lousa.paginaVisivel(), false).catch(() => {}));

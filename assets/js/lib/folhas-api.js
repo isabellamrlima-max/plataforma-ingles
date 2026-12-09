@@ -39,7 +39,7 @@ export function porPagina(estado, paginas) {
     for (const c of p.campos || []) { const v = estado.campos?.[c.id]; if (v) campos[c.id] = v; }
     const textos = {}, tracos = {}, selos = {};
     for (const t of estado.textos || []) if (t.n === p.n && t.t) textos[t.id] = t.s && t.s !== 1 ? { x: t.x, y: t.y, t: t.t, s: t.s } : { x: t.x, y: t.y, t: t.t };
-    for (const t of estado.tracos || []) if (t.n === p.n) tracos[t.id] = { tipo: t.tipo, cor: t.cor, d: t.d };
+    for (const t of estado.tracos || []) if (t.n === p.n) tracos[t.id] = t.s && t.s !== 1 ? { tipo: t.tipo, cor: t.cor, d: t.d, s: t.s } : { tipo: t.tipo, cor: t.cor, d: t.d };
     for (const t of estado.selos || []) if (t.n === p.n) selos[t.id] = { x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 };
     r[p.n] = { campos, textos, tracos, selos };
   }
@@ -50,7 +50,7 @@ export function daPagina(n, pg) {
   return {
     campos: { ...(pg?.campos || {}) },
     textos: Object.entries(pg?.textos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, t: t.t, s: t.s || 1 })),
-    tracos: Object.entries(pg?.tracos || {}).map(([id, t]) => ({ id, n, tipo: t.tipo, cor: t.cor, d: t.d })),
+    tracos: Object.entries(pg?.tracos || {}).map(([id, t]) => (t.s && t.s !== 1 ? { id, n, tipo: t.tipo, cor: t.cor, d: t.d, s: t.s } : { id, n, tipo: t.tipo, cor: t.cor, d: t.d })),
     selos: Object.entries(pg?.selos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 })),
   };
 }
