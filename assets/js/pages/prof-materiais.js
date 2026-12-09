@@ -37,6 +37,7 @@ async function enviar(file) {
     const campos = mat.paginas.reduce((s, x) => s + x.campos.length, 0);
     const id = await salvarMaterial(mat, { aoProgresso: (n, t) => passo(`Salvando página ${n} de ${t}…`, 0.6 + (n / t) * 0.4) });
     passo(`Pronto! ${mat.paginas.length} páginas e ${campos} campos de resposta.`, 1);
+    ocupado = false; // já salvou: abrir o material não precisa de aviso
     toast("Material criado. Confira os campos.");
     setTimeout(() => location.assign(`prof-material.html?id=${encodeURIComponent(id)}`), 600);
   } catch (err) {
