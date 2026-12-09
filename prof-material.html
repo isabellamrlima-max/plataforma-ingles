@@ -36,7 +36,18 @@
       </select>
     </div>
     <p class="hello-sub" id="mat-info"></p>
+    <div class="mat-acoes">
+      <button class="btn btn-primary" type="button" id="btn-usar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Usar em aula</button>
+    </div>
   </div>
+
+  <section class="narrow" id="sec-folhas" aria-labelledby="t-folhas" hidden>
+    <h2 class="section-title" id="t-folhas">Folhas dos alunos</h2>
+    <p class="hint">Cada aula ganha uma cópia em branco deste material. O original abaixo fica sempre em branco.</p>
+    <div class="folha-lista" id="folhas"></div>
+  </section>
+
+  <h2 class="section-title mat-original">Original</h2>
 
   <div class="lousa-bar" id="bar">
     <div class="seg" role="group" aria-label="Modo">
@@ -71,6 +82,32 @@
     <span class="eyebrow">ISpeak by Isabella</span>
   </footer>
 </main>
+<dialog class="sheet" id="dlg-usar" aria-labelledby="u-title">
+  <form class="sheet-form" id="f-usar" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Material</span><h2 id="u-title">Usar em aula</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">Cada aluno recebe uma cópia em branco, só dele. Vocês dois preenchem juntos, ao vivo.</p>
+      <div class="field"><label for="u-data">Data da aula</label><input class="input" id="u-data" type="date" required></div>
+      <div class="field">
+        <div class="pick-head">
+          <label id="l-upick">Alunos</label>
+          <button class="text-link" type="button" id="upick-all">Selecionar todos</button>
+        </div>
+        <input class="input pick-search" id="upick-q" type="search" placeholder="Buscar aluno" aria-label="Buscar aluno" hidden>
+        <div class="pick-list" id="upick" role="group" aria-labelledby="l-upick"></div>
+        <small class="hint" id="upick-count"></small>
+      </div>
+      <div class="alert" id="u-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="u-save">Criar folha</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="assets/js/pages/prof-material.js"></script>
 </body>
 </html>

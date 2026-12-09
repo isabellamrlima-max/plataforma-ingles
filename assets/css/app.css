@@ -1108,6 +1108,26 @@ a.btn { text-decoration: none; }
 .campo-x { position: absolute; top: -12px; right: -12px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #c0392b; color: #fff; font-size: 15px; line-height: 1; cursor: pointer; padding: 0; }
 .campo-h { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; background: #c0392b; border-radius: 3px; cursor: nwse-resize; }
 .mat-danger { margin-top: 34px; }
+/* folha (cópia do material para um aluno) */
+.folha-titulo { overflow-wrap: anywhere; }
+.folha-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: -6px 0 14px; }
+.folha-status .done-pill { font-size: .8rem; padding: 4px 12px; }
+.folha-concluir { margin-left: auto; }
+.folha-aviso { background: var(--ok-bg); color: var(--ok); border-radius: 14px; padding: 12px 16px; font-size: .9rem; margin: 0 0 16px; }
+.folha-lista { display: grid; gap: 10px; }
+.folha-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: inherit; }
+.folha-row:hover { border-color: var(--taupe); }
+.folha-row .avatar { flex: none; }
+.folha-row span.nome { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.folha-row span.nome small { color: var(--ink-3); font-size: .82rem; }
+.folha-row > svg { width: 16px; height: 16px; flex: none; color: var(--ink-3); }
+.folha-row .done-pill svg { width: 12px; height: 12px; }
+.mat-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.mat-acoes .btn { width: auto; padding-inline: 26px; }
+.mat-original { margin-top: 30px; }
+#sec-folhas { margin-top: 28px; }
+.mat-card .done-pill { justify-self: start; margin-top: 4px; }
+.mat-grid > .empty { grid-column: 1 / -1; }
 
 /* ---------- Aviso de nova versão ---------- */
 .update-bar {

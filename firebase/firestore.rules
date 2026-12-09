@@ -298,6 +298,30 @@ service cloud.firestore {
       }
     }
 
+    // Folha: a cópia de um material para um aluno numa aula (o gabarito dele)
+    match /folhas/{id} {
+      allow get, list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['material', 'titulo', 'capa', 'aluno', 'aluno_nome', 'data', 'concluida', 'criado_em', 'atualizado_em'])
+        && texto(request.resource.data.material, 60) && texto(request.resource.data.aluno, 128)
+        && texto(request.resource.data.titulo, 200) && texto(request.resource.data.data, 10)
+        && request.resource.data.concluida is bool;
+      allow delete: if professora();
+
+      // o que foi escrito e riscado, por página. O aluno só mexe na própria folha, e só enquanto não for concluída
+      match /estado/{pagina} {
+        function folha() { return get(/databases/$(database)/documents/folhas/$(id)).data; }
+        allow get, list: if professora() || (logado() && folha().aluno == request.auth.uid);
+        allow create, update: if (professora() || (logado() && folha().aluno == request.auth.uid && folha().concluida == false))
+          && request.resource.data.keys().hasOnly(['n', 'campos', 'textos', 'tracos'])
+          && request.resource.data.n is int
+          && request.resource.data.get('campos', {}) is map && request.resource.data.get('textos', {}) is map
+          && request.resource.data.get('tracos', {}) is map
+          && request.resource.data.get('tracos', {}).size() <= 2000 && request.resource.data.get('textos', {}).size() <= 500;
+        allow delete: if professora();
+      }
+    }
+
     // Cada tentativa enviada
     match /entregas/{id} {
       allow get: if professora() || (logado() && resource.data.aluno == request.auth.uid);

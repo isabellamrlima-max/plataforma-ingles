@@ -101,19 +101,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       pintarPagina(n); avisar();
       return;
     }
-    if (ferramenta === "texto") {
-      if (ev.target.closest(".texto-livre, .campo, .lousa-link")) return;
-      ev.preventDefault();
-      const f = fracao(ev, st);
-      guardar();
-      const t = { id: rid(), n, x: f.x, y: Math.max(f.y - 0.02, 0), t: "" };
-      estado.textos.push(t);
-      pintarPagina(n);
-      // foca depois que o clique termina (senão o navegador devolve o foco para a página)
-      const focar = () => { const el = st.querySelector(`[data-t="${t.id}"]`); if (el && document.activeElement !== el) el.focus(); };
-      focar(); setTimeout(focar, 0); requestAnimationFrame(focar);
-      return;
-    }
+    if (ferramenta === "texto") return; // o texto nasce no "click" (depois de soltar o botão)
     if (ferramenta !== "caneta" && ferramenta !== "marca") return;
     ev.preventDefault();
     st.setPointerCapture?.(ev.pointerId);
@@ -127,9 +115,18 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     riscando = { st, n, H, path, pts: [[f.x * 1000, f.y * H]], tipo: ferramenta };
     path.setAttribute("d", `M${riscando.pts[0][0].toFixed(1)} ${riscando.pts[0][1].toFixed(1)}`);
   });
-  // no modo texto, o clique na página não pode tirar o foco do texto recém-criado
-  raiz.addEventListener("mousedown", (ev) => {
-    if (ferramenta === "texto" && modo !== "ajustar" && ev.target.closest(".lousa-stage") && !ev.target.closest(".texto-livre, .campo, .lousa-link")) ev.preventDefault();
+  // texto livre: cria no clique já terminado, para o navegador não roubar o foco ao soltar o botão
+  raiz.addEventListener("click", (ev) => {
+    if (ferramenta !== "texto" || modo === "ajustar" || travada) return;
+    const st = ev.target.closest(".lousa-stage");
+    if (!st || ev.target.closest(".texto-livre, .campo, .lousa-link")) return;
+    const n = Number(st.parentElement.dataset.n);
+    const f = fracao(ev, st);
+    guardar();
+    const t = { id: rid(), n, x: f.x, y: Math.max(f.y - 0.02, 0), t: "" };
+    estado.textos.push(t);
+    pintarPagina(n);
+    st.querySelector(`[data-t="${t.id}"]`)?.focus();
   });
   raiz.addEventListener("pointermove", (ev) => {
     if (!riscando) return;
@@ -241,6 +238,37 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   return {
     getEstado: () => JSON.parse(snap()),
     setEstado(novo) { estado = { campos: {}, textos: [], tracos: [], ...(novo || {}) }; pintarTudo(); },
+    /** Troca o que está numa página (mudança vinda do outro lado), sem tirar o cursor de quem está digitando. */
+    setPagina(n, parte) {
+      const ativo = document.activeElement;
+      const st = stage(n);
+      const foco = st?.contains(ativo) && ativo.matches(".campo, .texto-livre") ? ativo : null;
+      const ids = new Set((porN[n]?.campos || []).map((c) => c.id));
+      for (const k of Object.keys(estado.campos)) if (ids.has(k)) delete estado.campos[k];
+      Object.assign(estado.campos, parte.campos || {});
+      estado.textos = estado.textos.filter((t) => t.n !== n).concat(parte.textos || []);
+      estado.tracos = estado.tracos.filter((t) => t.n !== n).concat(parte.tracos || []);
+      let sel = null;
+      if (foco) {
+        // o que está sendo digitado agora vale mais do que o que chegou
+        if (foco.dataset.c) estado.campos[foco.dataset.c] = foco.value;
+        else {
+          const t = estado.textos.find((x) => x.id === foco.dataset.t);
+          if (t) t.t = foco.textContent; else estado.textos.push({ id: foco.dataset.t, n, x: parseFloat(foco.style.left) / 100, y: parseFloat(foco.style.top) / 100, t: foco.textContent });
+        }
+        sel = foco.dataset.c ? [foco.selectionStart, foco.selectionEnd] : null;
+      }
+      pintarPagina(n);
+      if (riscando && riscando.n === n) st.querySelector(".lousa-ink").appendChild(riscando.path);
+      if (foco) {
+        const novo = st.querySelector(foco.dataset.c ? `.campo[data-c="${foco.dataset.c}"]` : `.texto-livre[data-t="${foco.dataset.t}"]`);
+        if (novo) {
+          novo.focus({ preventScroll: true });
+          if (sel) try { novo.setSelectionRange(sel[0], sel[1]); } catch {}
+          else { const r = document.createRange(); r.selectNodeContents(novo); r.collapse(false); const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); }
+        }
+      }
+    },
     setModo(m) { modo = m; aplicarClasses(); pintarTudo(); },
     setFerramenta(t) { ferramenta = t; aplicarClasses(); },
     setCor(c) { cor = c; },

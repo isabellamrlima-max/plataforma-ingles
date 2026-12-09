@@ -2,6 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { minhasAulas } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { minhaAgenda, CONSOME } from "../lib/agenda-api.js";
+import { folhasDoAluno } from "../lib/folhas-api.js";
 
 setTitle("Conteúdos");
 registerSW();
@@ -18,6 +19,15 @@ if (p) {
   $("logout").addEventListener("click", logout);
   let aulas = [], agenda = [];
   try { [aulas, agenda] = await Promise.all([minhasAulas(p.id), minhaAgenda(p.id, { todas: true })]); } catch (err) { toast(friendlyError(err)); }
+  let folhas = [];
+  try { folhas = await folhasDoAluno(p.id); } catch {}
+  const folhasDe = (data) => {
+    const l = folhas.filter((f) => f.data === data);
+    return l.length ? `<div class="lesson-hws">
+        <span class="lesson-hws-label">Material desta aula</span>
+        ${l.map((f) => `<a class="btn btn-soft hw-go" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}<span>${esc(f.titulo)}</span>${icon("chev")}</a>`).join("")}
+      </div>` : "";
+  };
   const dadas = agenda.filter((g) => CONSOME.includes(g.status));
   const statusDe = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
   const semTema = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));
@@ -28,11 +38,13 @@ if (p) {
     <article class="lesson-card is-pending">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
       <h3 class="hw-title muted">${a.status === "falta" ? "Aula não assistida" : "Tema em breve"}</h3>
+      ${folhasDe(a.data)}
     </article>` : `
     <article class="lesson-card">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDe[a.id])}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
+      ${folhasDe(a.data)}
       ${a.homeworks?.length ? `<div class="lesson-hws">
         <span class="lesson-hws-label">Homework desta aula</span>
         ${a.homeworks.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span>${icon("chev")}</a>`).join("")}

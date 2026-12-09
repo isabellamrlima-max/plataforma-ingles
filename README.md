@@ -50,7 +50,16 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
   - os links (ex.: vídeo do YouTube) viram botões.
 - **O PDF não é guardado.** Ficam só `materiais/<id>` (título, nível, capa) e `materiais/<id>/paginas/pNNN` (imagem, campos, links). Uma página ocupa cerca de 100–400 KB, dentro do limite de 1 MB por documento.
 - `lib/lousa.js` mostra as páginas com os campos e as ferramentas: digitar, texto livre, caneta, marca-texto, borracha, desfazer e limpar página. No modo **Ajustar campos**, a professora cria, move, redimensiona e apaga campos, e tudo é salvo sozinho.
-- Próxima etapa: a **folha de cada aluno** (o gabarito dele) e o tempo real na aula, usando a mesma lousa.
+- Lacunas que já vêm com a resposta impressa (páginas de gabarito do livro) não viram campos.
+- **O original fica sempre em branco**: o modo Testar não grava nada.
+
+## Folhas (a cópia do material para cada aluno, na aula)
+- No material, **Usar em aula** → data + alunos. Cada aluno ganha uma **folha** em branco (`lib/folhas-api.js`), que é o gabarito dele.
+- `folhas/<id>` guarda material, aluno, data e `concluida`. O que foi escrito e riscado fica em `folhas/<id>/estado/pNNN`, em mapas (`campos`, `textos`, `tracos`), não em listas.
+- **Tempo real** (`folha.html`): professora e aluno abrem a mesma folha. Cada lado grava só o que mudou (`setDoc` com `merge` + `deleteField`) e escuta o outro (`onSnapshot`). Quem está digitando não perde o cursor quando chega mudança do outro lado.
+- **Concluir aula** trava a folha para o aluno (só consulta). **Reabrir** libera de novo. A professora sempre pode mexer.
+- Onde aparece: em **Materiais**, "Folhas dos alunos"; em **Conteúdos** (professora e aluno), na aula do mesmo dia; e para o aluno em **Materiais**, na tela inicial.
+- Excluir o material apaga as folhas feitas com ele. Limpar as aulas de um aluno (ou excluí-lo) apaga as folhas dele.
 
 ## Endereço do site
 **https://ispeakbyisabella.com.br**: domínio no Registro.br apontando para o GitHub Pages.

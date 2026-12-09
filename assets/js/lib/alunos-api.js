@@ -163,6 +163,9 @@ export async function limparHistorico(uid, { homework = false, aulas = false, fi
   }
   if (aulas) {
     const [ag, au] = await Promise.all([q("agenda", "alunos", "array-contains"), q("aulas", "alunos", "array-contains")]);
+    // folhas (cópias de materiais) do aluno, com o que foi escrito nelas
+    const { excluirFolhasDe } = await import("./folhas-api.js");
+    await excluirFolhasDe("aluno", uid);
     [...ag.docs, ...au.docs].forEach((d) => {
       const resto = (d.data().alunos || []).filter((x) => x !== uid);
       ops.push((b) => (resto.length ? b.update(d.ref, { alunos: resto, atualizado_em: F.serverTimestamp() }) : b.delete(d.ref)));
