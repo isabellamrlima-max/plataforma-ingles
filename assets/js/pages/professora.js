@@ -44,7 +44,9 @@ if (p) {
       ]);
       alunos = al;
       const mapa = Object.fromEntries(alunos.map((a) => [a.id, a]));
-      const ativas = aulas.filter((a) => a.status !== "cancelada");
+      // próximas aulas em cima (a próxima primeiro); as já dadas / faltas vão para o fim
+      const ativas = aulas.filter((a) => a.status !== "cancelada")
+        .sort((a, b) => (a.status === "agendada" ? 0 : 1) - (b.status === "agendada" ? 0 : 1) || a.hora.localeCompare(b.hora));
       const alerta = (uid, aula) => {
         const r = fin.porAluno[uid];
         if (r?.mensal) return r.pendente ? `<span class="tag bad">Mensalidade em atraso</span>` : "";
@@ -69,7 +71,7 @@ if (p) {
           <ul class="hoje-alunos">${a.alunos.map((uid) => `<li>
             <span class="avatar xs" data-av="${esc(uid)}"></span><b>${esc(mapa[uid]?.nome || "Aluno")}</b>${conf(a, uid)}${alerta(uid, a)}</li>`).join("")}</ul>
           <div class="hoje-acoes">
-            ${bs.length ? bs.map((f) => `<a class="act primary" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${bs.length > 1 ? `Board · ${esc(firstName(f.aluno_nome))}` : "Abrir Board"}</a>`).join("")
+            ${bs.length ? bs.map((f) => `<a class="act primary" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${bs.length < 2 ? "Abrir Board" : new Set(bs.map((x) => x.aluno)).size === bs.length ? `Board · ${esc(firstName(f.aluno_nome))}` : esc(f.titulo.length > 28 ? f.titulo.slice(0, 26) + "…" : f.titulo)}</a>`).join("")
               : aberta ? `<a class="act primary" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar Board</a>` : ""}
             ${link && aberta ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
             ${aberta ? `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>
