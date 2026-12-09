@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle, render
 import { carregarAluno, definirNivel, contarHistorico, limparHistorico, excluirAluno } from "../lib/alunos-api.js";
 import { niveisPermitidos } from "../lib/homework-api.js";
 import { esc, icon, renderQuestao, preencherRespostas, mostrarCorrecao } from "../lib/questoes.js";
-import { folhasDoAluno } from "../lib/folhas-api.js";
+import { folhasDoAluno, daAula } from "../lib/folhas-api.js";
 import { minhaAgenda, STATUS } from "../lib/agenda-api.js";
 import { minhasAulas } from "../lib/aulas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
@@ -105,7 +105,7 @@ async function renderAulas() {
   const itens = agenda.filter((g) => g.status !== "cancelada").map((g) => {
     const tema = g.conteudo_id ? porConteudo[g.conteudo_id] : null;
     if (tema) usadas.add(tema.id);
-    return { data: g.data, hora: g.hora, status: g.status, tema, boards: boards.filter((f) => f.aula === g.id) };
+    return { data: g.data, hora: g.hora, status: g.status, tema, boards: boards.filter((f) => daAula(f, g.id)) };
   });
   // aulas registradas sem estar na agenda (antigas) e Boards sem aula (importados)
   aulas.filter((a) => !usadas.has(a.id)).forEach((a) => itens.push({ data: a.data, hora: "", status: null, tema: a, boards: [] }));

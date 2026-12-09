@@ -360,8 +360,10 @@ service cloud.firestore {
     match /folhas/{id} {
       allow get, list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['material', 'titulo', 'capa', 'aluno', 'aluno_nome', 'aula', 'data', 'hora', 'concluida', 'importado', 'liberado_ate', 'preparada', 'iniciado_em', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['material', 'titulo', 'capa', 'aluno', 'aluno_nome', 'aula', 'data', 'hora', 'concluida', 'importado', 'liberado_ate', 'preparada', 'iniciado_em', 'aulas', 'reabrir', 'criado_em', 'atualizado_em'])
+        && request.resource.data.get('reabrir', false) is bool
         && request.resource.data.get('preparada', false) is bool
+        && request.resource.data.get('aulas', []) is list && request.resource.data.get('aulas', []).size() <= 60
         && (request.resource.data.get('liberado_ate', null) == null || request.resource.data.liberado_ate is int)
         && textoOuNulo(request.resource.data.get('aula', null), 60)
         && texto(request.resource.data.material, 60) && texto(request.resource.data.aluno, 128)

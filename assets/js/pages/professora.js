@@ -2,7 +2,7 @@ import { convidarInstalacao } from "../lib/instalar.js";
 import { requireRole, logout, renderAvatar, firstName, bindSoon, registerSW, setTitle } from "../lib/core.js";
 import { contarPendentes } from "../lib/convites-api.js";
 import { listarPeriodo, hojeTexto, horaFim } from "../lib/agenda-api.js";
-import { todasAsFolhas } from "../lib/folhas-api.js";
+import { todasAsFolhas, daAula } from "../lib/folhas-api.js";
 import { lerSala, linkDaAula } from "../lib/rotina-api.js";
 import { resumoGeral } from "../lib/financeiro-api.js";
 import { abrirWhats, ICONE_WHATS } from "../lib/whats-ui.js";
@@ -63,7 +63,7 @@ if (p) {
       };
       const selo = (a) => a.status === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill warn">Agendada</span>`;
       box.innerHTML = ativas.length ? ativas.map((a) => {
-        const bs = folhas.filter((f) => f.aula === a.id);
+        const bs = folhas.filter((f) => daAula(f, a.id));
         const link = linkDaAula(a, sala);
         const aberta = a.status === "agendada";
         return `<article class="hoje-aula ${aberta ? "" : "is-feita"}">

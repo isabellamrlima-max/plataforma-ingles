@@ -45,7 +45,10 @@ export async function instalarSininho(perfil) {
   const juntar = () => {
     const itensBoard = visiveisAoAluno(boards).filter((f) => !f.importado).map((f) => ({
       id: "board-" + f.id, tipo: "board", folha: f.id, titulo: f.titulo, publicado_em: f.iniciado_em || f.criado_em,
-      texto: `Board da aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}.`,
+      continua: !!f.aulas?.length,
+      texto: f.aulas?.length
+        ? `A teacher abriu de novo este Board para a aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}. Continue de onde parou.`
+        : `Board da aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}.`,
     }));
     posts = [...dicas, ...itensBoard].sort((a, b) => String(b.publicado_em).localeCompare(String(a.publicado_em)));
     novos = naoLidos(posts, perfil);
@@ -69,10 +72,10 @@ export async function instalarSininho(perfil) {
         return `<a class="bell-item ${ids.has(p.id) ? "is-new" : ""}" href="folha.html?id=${encodeURIComponent(p.folha)}">
           <span class="bell-ico board"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></span>
           <span class="bell-txt">
-            <span class="bell-meta"><span class="bell-tag board">Board novo</span>${quando(p.publicado_em)}${ids.has(p.id) ? '<span class="bell-dot" aria-label="nova"></span>' : ""}</span>
+            <span class="bell-meta"><span class="bell-tag board">${p.continua ? "Board aberto de novo" : "Board novo"}</span>${quando(p.publicado_em)}${ids.has(p.id) ? '<span class="bell-dot" aria-label="nova"></span>' : ""}</span>
             <b>${esc(p.titulo)}</b>
             <span class="bell-prev">${esc(p.texto)}</span>
-            <span class="bell-btn">Abrir meu Board</span>
+            <span class="bell-btn">${p.continua ? "Continuar meu Board" : "Abrir meu Board"}</span>
           </span>
         </a>`;
       }

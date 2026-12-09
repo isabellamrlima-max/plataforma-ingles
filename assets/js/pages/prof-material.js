@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle, render
 import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, TAMANHOS } from "../lib/lousa.js";
-import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha } from "../lib/folhas-api.js";
+import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha, daAula, continuarFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
 import { alunosSemPacoteParaAula } from "../lib/financeiro-api.js";
@@ -160,14 +160,34 @@ if (p && mat) {
     const peso = (x) => (x.data === h ? 0 : x.data > h ? 1 : 2);
     aulasAgenda.sort((x, y) => peso(x) - peso(y) || (peso(x) === 2 ? y.data.localeCompare(x.data) || y.hora.localeCompare(x.hora) : x.data.localeCompare(y.data) || x.hora.localeCompare(y.hora)));
     $("u-aulas").innerHTML = aulasAgenda.length ? aulasAgenda.map((x) => {
-      const ja = folhas.filter((f) => f.aula === x.id).map((f) => f.aluno);
+      const ja = folhas.filter((f) => daAula(f, x.id)).map((f) => f.aluno);
       return `<label class="aula-opt">
         <input type="radio" name="u-aula" value="${esc(x.id)}" ${x.id === preId ? "checked" : ""}>
         <span><b>${x.data === h ? "Hoje" : dataCurta(x.data)} · ${esc(x.hora)}</b>
         <small>${esc(x.alunos.map((u) => firstName(nomeDe(u))).join(", "))} · ${STATUS[x.status]}${ja.length ? ` · já tem Board: ${esc(ja.map((u) => firstName(nomeDe(u))).join(", "))}` : ""}</small></span>
       </label>`;
     }).join("") : `<p class="hint">Nenhuma aula na agenda nestas 4 semanas.</p>`;
+    pintarContinuar();
   }
+  // aluno que já usou este Board em outra aula: continuar o mesmo (com o que já fez) ou começar um novo
+  const anterioresDe = (uid, aulaId) => folhas.filter((f) => f.aluno === uid && !daAula(f, aulaId) && !f.importado)
+    .sort((a, b) => b.data.localeCompare(a.data));
+  function pintarContinuar() {
+    const aula = aulasAgenda.find((x) => x.id === $("f-usar").querySelector("[name=u-aula]:checked")?.value);
+    const box = $("u-cont");
+    if (!aula) { box.innerHTML = ""; return; }
+    const linhas = aula.alunos.filter((u) => !folhas.some((f) => f.aluno === u && daAula(f, aula.id)))
+      .map((u) => ({ u, ant: anterioresDe(u, aula.id)[0] })).filter((x) => x.ant);
+    box.innerHTML = linhas.map(({ u, ant }) => `
+      <fieldset class="u-cont-aluno">
+        <legend><b>${esc(firstName(nomeDe(u)))}</b> já usou este Board</legend>
+        <label class="aula-opt"><input type="radio" name="c-${esc(u)}" value="${esc(ant.id)}" checked>
+          <span><b>Continuar o mesmo Board</b><small>Da aula de ${ant.data.split("-").reverse().join("/")}, com tudo o que já foi feito${ant.concluida && ant.liberado_ate ? ` (parou na pág. ${ant.liberado_ate})` : ""}</small></span></label>
+        <label class="aula-opt"><input type="radio" name="c-${esc(u)}" value="novo">
+          <span><b>Começar um novo, em branco</b><small>O anterior continua guardado na aula dele</small></span></label>
+      </fieldset>`).join("");
+  }
+  $("u-aulas").addEventListener("change", pintarContinuar);
   $("btn-usar").addEventListener("click", () => abrirUsar(null));
   $("f-usar").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -182,13 +202,18 @@ if (p && mat) {
         return alerta(`<b>${esc(falta.map((u) => firstName(nomeDe(u))).join(", "))} ${falta.length > 1 ? "não têm" : "não tem"} pacote ativo para esta aula.</b> Crie o pacote em Financeiro antes.<br>`
           + falta.map((u) => `<a class="text-link" href="prof-financeiro.html?novo=${encodeURIComponent(u)}">Criar pacote de ${esc(firstName(nomeDe(u)))}</a>`).join(" · "));
       }
-      const ja = folhas.filter((f) => f.aula === aula.id);
+      const ja = folhas.filter((f) => daAula(f, aula.id));
       const novos = aula.alunos.filter((u) => !ja.some((f) => f.aluno === u));
       if (!novos.length) { dlg.close(); location.href = `folha.html?id=${encodeURIComponent(ja[0].id)}`; return; }
-      const ids = await criarFolhas(mat, novos.map((u) => ({ id: u, nome: nomeDe(u) })), aula);
+      // quem escolheu "continuar" leva o Board que já tem; os outros ganham uma cópia em branco
+      const escolha = (u) => $("f-usar").querySelector(`[name="c-${CSS.escape(u)}"]:checked`)?.value || "novo";
+      const continuar = novos.filter((u) => escolha(u) !== "novo").map((u) => folhas.find((f) => f.id === escolha(u))).filter(Boolean);
+      const embranco = novos.filter((u) => escolha(u) === "novo");
+      for (const f of continuar) await continuarFolha(f, aula);
+      const ids = [...continuar.map((f) => f.id), ...(embranco.length ? await criarFolhas(mat, embranco.map((u) => ({ id: u, nome: nomeDe(u) })), aula) : [])];
       dlg.close();
       if (ids.length === 1 && !ja.length) { location.href = `folha.html?id=${encodeURIComponent(ids[0])}`; return; }
-      toast(`${ids.length} Board(s) criado(s).`);
+      toast(`${ids.length} Board(s) ligado(s) à aula.`);
       await carregarFolhas();
       $("sec-folhas").scrollIntoView({ behavior: "smooth" });
     } catch (err) { alerta(esc(friendlyError(err))); }

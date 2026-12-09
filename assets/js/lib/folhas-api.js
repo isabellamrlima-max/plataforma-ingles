@@ -26,9 +26,11 @@ const daBase = (d) => {
   const a = d.data();
   return { id: d.id, material: a.material, titulo: a.titulo || "Material", capa: a.capa || "", aluno: a.aluno,
     aluno_nome: a.aluno_nome || "", aula: a.aula || null, data: a.data || "", hora: a.hora || "", concluida: !!a.concluida, importado: !!a.importado, liberado_ate: a.liberado_ate ?? null,
-    preparada: !!a.preparada, iniciado_em: iso(a.iniciado_em) || "",
+    preparada: !!a.preparada, iniciado_em: iso(a.iniciado_em) || "", aulas: Array.isArray(a.aulas) ? a.aulas : [], reabrir: !!a.reabrir,
     criado_em: iso(a.criado_em) || "", atualizado_em: iso(a.atualizado_em) || "" };
 };
+/** O Board pertence a esta aula? (a aula atual dele ou uma das anteriores, quando foi continuado) */
+export const daAula = (f, aulaId) => !!aulaId && (f.aula === aulaId || (f.aulas || []).includes(aulaId));
 const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || b.criado_em.localeCompare(a.criado_em));
 
 // ---------- Conversão entre a lousa (listas) e o banco (mapas por página) ----------
@@ -228,9 +230,11 @@ export async function ouvirPresenca(id, aoMudar) {
  */
 /** "Iniciar aula": libera o Board preparado para o aluno. */
 export async function iniciarFolha(id) {
-  if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) Object.assign(f, { preparada: false, iniciado_em: new Date().toISOString() }); return demoSave(l); }
+  // vale para o Board novo (preparado) e para o continuado de outra aula (reabre e avisa o aluno de novo)
+  const ch = { preparada: false, reabrir: false, concluida: false, liberado_ate: null };
+  if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) Object.assign(f, ch, { iniciado_em: new Date().toISOString() }); return demoSave(l); }
   const { fs, F } = await fb();
-  await F.updateDoc(F.doc(fs, "folhas", id), { preparada: false, iniciado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+  await F.updateDoc(F.doc(fs, "folhas", id), { ...ch, iniciado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
 }
 
 /** O que o aluno pode ver: Boards preparados ficam escondidos até a teacher iniciar a aula. */
@@ -277,6 +281,35 @@ async function apagar(ids) {
     await b.commit();
   }
 }
+/** Continua um Board já usado numa nova aula: ele passa a ser o Board desta aula (as anteriores continuam mostrando ele). */
+export async function continuarFolha(f, aula) {
+  const aulas = [...new Set([...(f.aulas || []), f.aula, aula.id].filter(Boolean))].slice(-50);
+  // fica como estava (o aluno continua vendo o que já fez) até a teacher tocar em "Iniciar aula"
+  const ch = { aula: aula.id, aulas, data: aula.data, hora: aula.hora || "", reabrir: true };
+  if (DEMO) { const l = demoList(); const x = l.find((y) => y.id === f.id); if (x) Object.assign(x, ch); return demoSave(l); }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "folhas", f.id), { ...ch, atualizado_em: F.serverTimestamp() });
+}
+
+/** Tira o Board desta aula. Se ele veio de uma aula anterior (continuado), volta para ela; senão é excluído. */
+export async function tirarDaAula(f, aulaId) {
+  const outras = (f.aulas || []).filter((x) => x !== aulaId);
+  if (f.aula === aulaId && outras.length) {
+    const ch = { aula: outras[outras.length - 1], aulas: outras.length > 1 ? outras : [], reabrir: false };
+    if (DEMO) { const l = demoList(); Object.assign(l.find((y) => y.id === f.id) || {}, ch); return demoSave(l), "voltou"; }
+    const { fs, F } = await fb();
+    await F.updateDoc(F.doc(fs, "folhas", f.id), { ...ch, atualizado_em: F.serverTimestamp() });
+    return "voltou";
+  }
+  if (f.aula !== aulaId && (f.aulas || []).includes(aulaId)) {
+    const { fs, F } = await fb();
+    await F.updateDoc(F.doc(fs, "folhas", f.id), { aulas: outras, atualizado_em: F.serverTimestamp() });
+    return "desligado";
+  }
+  await excluirFolha(f.id);
+  return "excluido";
+}
+
 export async function excluirFolha(id) {
   if (DEMO) return demoSave(demoList().filter((x) => x.id !== id));
   await apagar([id]);

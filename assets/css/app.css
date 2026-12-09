@@ -1516,3 +1516,11 @@ body.em-apresentacao { overflow: hidden; }
 .lista-mais-box { display: grid; justify-items: center; gap: 6px; margin-top: 14px; }
 .lista-mais-box:has(.lista-mais[hidden]):has(.lista-nada[hidden]) { display: none; }
 .lista-mais { min-width: 180px; }
+.u-cont { display: grid; gap: 12px; }
+.u-cont:empty { display: none; }
+.u-cont-aluno { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 8px; background: var(--ivory); }
+.u-cont-aluno legend { padding: 0 6px; font-size: .9rem; color: var(--ink-2); }
+.board-linha { display: inline-flex; align-items: center; gap: 4px; }
+.board-x { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--card, #fff); display: grid; place-items: center; cursor: pointer; color: var(--err); padding: 0; }
+.board-x svg { width: 15px; height: 15px; }
+.board-x:hover { background: #fbeceb; }

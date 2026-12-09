@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { minhasAulas } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { minhaAgenda, CONSOME } from "../lib/agenda-api.js";
-import { folhasDoAluno, visiveisAoAluno } from "../lib/folhas-api.js";
+import { folhasDoAluno, visiveisAoAluno, daAula } from "../lib/folhas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 setTitle("Minhas Aulas");
@@ -23,7 +23,7 @@ if (p) {
   let folhas = [];
   try { folhas = await folhasDoAluno(p.id).then(visiveisAoAluno); } catch {}
   const folhasDe = (data, aulaAgenda) => {
-    const l = folhas.filter((f) => (f.aula ? f.aula === aulaAgenda : f.data === data));
+    const l = folhas.filter((f) => (f.aula ? daAula(f, aulaAgenda) : f.data === data));
     return l.length ? `<div class="lesson-hws">
         <span class="lesson-hws-label">Board desta aula</span>
         ${l.map((f) => `<a class="btn btn-soft hw-go" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}<span>${esc(f.titulo)}</span>${icon("chev")}</a>`).join("")}
@@ -31,7 +31,7 @@ if (p) {
   };
   // aula de hoje que ainda não foi marcada como dada, mas já tem Board: aparece também
   const hojeTxt = new Date().toLocaleDateString("sv-SE");
-  const dadas = agenda.filter((g) => CONSOME.includes(g.status) || (g.status === "agendada" && g.data === hojeTxt && folhas.some((f) => f.aula === g.id)));
+  const dadas = agenda.filter((g) => CONSOME.includes(g.status) || (g.status === "agendada" && g.data === hojeTxt && folhas.some((f) => daAula(f, g.id))));
   const agendaDoConteudo = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.id]));
   const statusDe = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
   const semTema = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));

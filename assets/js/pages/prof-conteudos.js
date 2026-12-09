@@ -7,13 +7,13 @@ import { criarBuscaHomework } from "../lib/busca-homework.js";
 import { listarTodos } from "../lib/homework-api.js";
 import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME, listarPeriodo } from "../lib/agenda-api.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
-import { todasAsFolhas } from "../lib/folhas-api.js";
+import { todasAsFolhas, daAula } from "../lib/folhas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 let folhas = [];          // cópias de materiais usadas nas aulas (ligadas pela data + aluno)
 const folhasDaAula = (a, aulaAgenda) => {
   // ligado pela aula da agenda; Boards antigos (sem aula) pela data + aluno
-  const l = folhas.filter((f) => (f.aula ? f.aula === aulaAgenda : f.data === a.data && (a.alunos || []).includes(f.aluno)));
+  const l = folhas.filter((f) => (f.aula ? daAula(f, aulaAgenda) : f.data === a.data && (a.alunos || []).includes(f.aluno)));
   return l.length ? `<div class="lesson-hws">${l.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")}</div>` : "";
 };
 
@@ -135,7 +135,7 @@ function modoAgenda(g) {
   const mapa = porId();
   $("a-resumo").hidden = !g; $("a-quando").hidden = !!g; $("a-quem").hidden = !!g;
   if (g) $("a-resumo").innerHTML = `<b>${dataLonga(g.data)} · ${esc(g.hora)}</b><span>${esc(g.alunos.map((u) => mapa[u]?.nome || "Aluno").join(", "))}</span><small>Para mudar data, horário ou alunos, use a <a class="text-link" href="prof-agenda.html">Agenda</a>.</small>`;
-  const bs = g ? folhas.filter((f) => f.aula === g.id) : [];
+  const bs = g ? folhas.filter((f) => daAula(f, g.id)) : [];
   $("a-boards-box").hidden = !g;
   if (g) $("a-boards").innerHTML = bs.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")
     + `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(g.id)}">${icon("plus")}${bs.length ? "Outro Board" : "Usar um Board nesta aula"}</a>`;

@@ -626,9 +626,15 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       pintarPagina(n); avisar();
     },
     paginaVisivel() {
+      // a página que está no meio da tela (ou a mais perto dele, se o meio cair no espaço entre duas)
       const meio = innerHeight / 2;
-      const s = [...raiz.querySelectorAll(".lousa-pg")].find((el) => { const r = el.getBoundingClientRect(); return r.top <= meio && r.bottom >= meio; });
-      return Number(s?.dataset.n || paginas[0]?.n || 1);
+      let melhor = null, dist = Infinity;
+      for (const el of raiz.querySelectorAll(".lousa-pg")) {
+        const r = el.getBoundingClientRect();
+        const d = r.top <= meio && r.bottom >= meio ? 0 : Math.min(Math.abs(r.top - meio), Math.abs(r.bottom - meio));
+        if (d < dist) { dist = d; melhor = el; }
+      }
+      return Number(melhor?.dataset.n || paginas[0]?.n || 1);
     },
   };
 }

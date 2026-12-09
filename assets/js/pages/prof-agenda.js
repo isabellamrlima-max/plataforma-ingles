@@ -10,7 +10,7 @@ import { alunosSemPacote } from "../lib/financeiro-api.js";
 import { abrirWhats, ICONE_WHATS } from "../lib/whats-ui.js";
 import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { lerSala, salvarSala, listarRotinas, salvarRotina, agendarPelaRotina, DIAS as DIAS_ROT } from "../lib/rotina-api.js";
-import { todasAsFolhas } from "../lib/folhas-api.js";
+import { todasAsFolhas, daAula, tirarDaAula } from "../lib/folhas-api.js";
 
 setTitle("Agenda");
 registerSW();
@@ -297,13 +297,31 @@ function abrirItem(id) {
     </dl>
     <div class="item-boards" id="i-boards"></div>`;
   // Boards ligados a esta aula
-  todasAsFolhas().then((fs) => {
-    const l = fs.filter((f) => f.aula === a.id);
+  const pintarBoards = () => todasAsFolhas().then((fs) => {
+    const l = fs.filter((f) => daAula(f, a.id));
     const el = $("i-boards"); if (!el) return;
     el.innerHTML = `<span class="lesson-hws-label">Boards desta aula</span>
-      ${l.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")}
+      ${l.map((f) => `<span class="board-linha"><a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}${f.aula !== a.id ? " · continuou depois" : f.aulas?.length ? " · continuação" : ""}</a>
+        <button type="button" class="board-x" data-tirar="${esc(f.id)}" title="Tirar este Board da aula" aria-label="Tirar o Board ${esc(f.titulo)} desta aula">${icon("trash")}</button></span>`).join("")}
       ${a.status === "cancelada" ? "" : `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar um Board nesta aula</a>`}`;
+    el.querySelectorAll("[data-tirar]").forEach((b) => b.addEventListener("click", async () => {
+      const f = l.find((x) => x.id === b.dataset.tirar);
+      const volta = f.aulas?.length && f.aula === a.id;
+      const msg = volta
+        ? `Tirar “${f.titulo}” desta aula?\n\nEle volta para a aula anterior, com tudo o que já foi feito.`
+        : f.aula !== a.id
+          ? `Tirar “${f.titulo}” desta aula?\n\nEle continua na aula seguinte, onde foi continuado.`
+          : `Excluir o Board “${f.titulo}” de ${firstName(f.aluno_nome)}?\n\nO que foi escrito nele será apagado. O Board original continua em Boards.`;
+      if (!confirm(msg)) return;
+      b.disabled = true;
+      try {
+        const r = await tirarDaAula(f, a.id);
+        toast(r === "excluido" ? "Board excluído desta aula." : "Board tirado desta aula.");
+        pintarBoards();
+      } catch (err) { toast(friendlyError(err)); b.disabled = false; }
+    }));
   }).catch(() => {});
+  pintarBoards();
   $("i-body").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
   const acts = {
     agendada: `

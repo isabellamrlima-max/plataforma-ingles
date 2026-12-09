@@ -6,7 +6,7 @@ import { DEMO } from "./core.js";
 import { fb, iso } from "./firebase.js";
 import { minhaAgenda } from "./agenda-api.js";
 import { minhasAulas } from "./aulas-api.js";
-import { folhasDoAluno } from "./folhas-api.js";
+import { folhasDoAluno, daAula } from "./folhas-api.js";
 
 async function entregasDoAluno(uid) {
   if (DEMO) return [];
@@ -32,7 +32,7 @@ export async function dadosRelatorio(uid, mes) {
   const doMes = (d) => String(d || "").slice(0, 7) === mes;
   const porConteudo = Object.fromEntries(aulas.map((a) => [a.id, a]));
   const aulasMes = agenda.filter((g) => doMes(g.data) && g.status !== "agendada").map((g) => ({
-    ...g, tema: g.conteudo_id ? porConteudo[g.conteudo_id] : null, boards: folhas.filter((f) => f.aula === g.id),
+    ...g, tema: g.conteudo_id ? porConteudo[g.conteudo_id] : null, boards: folhas.filter((f) => daAula(f, g.id)),
   })).sort((a, b) => a.data.localeCompare(b.data) || a.hora.localeCompare(b.hora));
   // registros de Minhas Aulas sem item na agenda (antigos)
   const ligados = new Set(agenda.map((g) => g.conteudo_id).filter(Boolean));

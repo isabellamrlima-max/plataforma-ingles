@@ -133,16 +133,16 @@ if (p) {
     // concluída / reaberta
     let travaAtual = null;
     function aplicarTrava() {
-      const trava = folha.concluida;
-      const prep = !trava && folha.preparada;
+      const trava = folha.concluida && !(prof && folha.reabrir);
+      const prep = (!folha.concluida && folha.preparada) || !!folha.reabrir;
       $("status").className = trava ? "done-pill" : prep ? "done-pill prep" : "done-pill warn";
-      $("status").textContent = trava ? "✓ Concluída" : prep ? "Preparado · o aluno ainda não vê" : "Em andamento";
+      $("status").textContent = folha.reabrir ? "Continua nesta aula · toque em Iniciar aula" : trava ? "✓ Concluída" : prep ? "Preparado · o aluno ainda não vê" : "Em andamento";
       $("aviso-trava").hidden = !trava || prof;
       $("bar").hidden = trava && !prof;
       $("btn-concluir").hidden = !prof;
       $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : prep ? "Iniciar aula" : "Concluir aula";
       $("btn-concluir").classList.toggle("is-iniciar", prep);
-      $("btn-lib").hidden = !(prof && trava);
+      $("btn-lib").hidden = !(prof && trava) || !!folha.reabrir;
       $("btn-lib").textContent = folha.liberado_ate && folha.liberado_ate < total ? `Aluno vê até a página ${folha.liberado_ate} · alterar` : "Aluno vê todas as páginas · alterar";
       // a professora sempre pode mexer; o aluno só enquanto a folha estiver aberta
       if (travaAtual !== (trava && !prof)) { travaAtual = trava && !prof; lousa.setTravada(travaAtual); }
@@ -291,9 +291,9 @@ if (p) {
     });
     $("btn-lib").addEventListener("click", () => abrirConcluir(true));
     $("btn-concluir").addEventListener("click", async () => {
-      if (!folha.concluida && folha.preparada) {
+      if (folha.reabrir || (!folha.concluida && folha.preparada)) {
         $("btn-concluir").disabled = true;
-        try { await iniciarFolha(folha.id); Object.assign(folha, { preparada: false }); aplicarTrava(); toast("Aula iniciada: o aluno já vê o Board."); }
+        try { await iniciarFolha(folha.id); Object.assign(folha, { preparada: false, reabrir: false, concluida: false, liberado_ate: null }); aplicarTrava(); toast("Aula iniciada: o aluno já vê o Board."); }
         catch (err) { toast(friendlyError(err)); }
         finally { $("btn-concluir").disabled = false; }
         return;
