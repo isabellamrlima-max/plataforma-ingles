@@ -188,6 +188,7 @@ async function exigirPacote(uids) {
   if (!falta.length) return true;
   const n = falta.map((id) => firstName(mapa[id]?.nome || "Aluno")).join(", ");
   const verbo = falta.length > 1 ? "não têm" : "não tem";
+  toast(`Não foi possível marcar como dada: ${n} ${verbo} pacote ativo.`);
   if (confirm(`${n} ${verbo} pacote ativo (ou o pacote acabou). É preciso criar um pacote para a aula ser descontada.\n\nIr para o Financeiro criar o pacote agora?`)) {
     location.href = `prof-financeiro.html?novo=${encodeURIComponent(falta[0])}`;
   }
@@ -207,12 +208,31 @@ function abrirForm(item = null, dia = null, hora = "") {
   $("g-local").value = item?.local || "";
   $("g-obs").value = item?.obs || "";
   $("g-alert").className = "alert";
+  avisosOk.clear();
   seletor.set(item?.alunos || []);
   $("g-dada").checked = false;
   $("g-dada-box").hidden = !!item;
   dlgForm.showModal();
   if (!item) $("g-hora").focus();
 }
+
+// Avisos do formulário aparecem dentro dele (não em janelas do navegador, que podem ser bloqueadas).
+// Aviso que só pede atenção: o botão vira "… mesmo assim" e o segundo clique confirma.
+const avisosOk = new Set();
+const linkPacote = (uid) => `<a class="text-link" href="prof-financeiro.html?novo=${encodeURIComponent(uid)}">Criar pacote de ${esc(firstName(mapa[uid]?.nome || "Aluno"))}</a>`;
+function avisar(html, tipo = "err") {
+  $("g-alert").className = `alert ${tipo} show`;
+  $("g-alert").innerHTML = html;
+  $("g-alert").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function pedirConfirmacao(chave, html) {
+  if (avisosOk.has(chave)) return true;
+  avisosOk.add(chave);
+  avisar(`${html}<br><small>Toque de novo em “${editando ? "Salvar" : "Agendar"} mesmo assim” para continuar.</small>`, "warn");
+  $("g-save").textContent = `${editando ? "Salvar" : "Agendar"} mesmo assim`;
+  return false;
+}
+$("f-ag").addEventListener("input", () => { if (avisosOk.size) { avisosOk.clear(); $("g-save").textContent = editando ? "Salvar" : "Agendar"; $("g-alert").className = "alert"; } });
 
 function conflito(dados) {
   const ini = (h) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
@@ -229,18 +249,26 @@ $("f-ag").addEventListener("submit", async (e) => {
   if (!dados.alunos.length) return say("Selecione pelo menos um aluno.");
   const old = editando ? itens.find((x) => x.id === editando) : null;
   const jaDada = !editando && $("g-dada").checked;
-  // Aula já dada: precisa de pacote (desconta agora)
-  if (jaDada && !(await exigirPacote(dados.alunos))) return;
-  // Agendar sem pacote é permitido (pode comprar até o dia), mas avisa
-  const novos = dados.alunos.filter((uid) => !(old?.alunos || []).includes(uid));
-  if (!jaDada && (!editando || novos.length)) {
-    try {
-      const falta = await alunosSemPacote(editando ? novos : dados.alunos);
-      if (falta.length && !confirm(`${falta.map((id) => firstName(mapa[id]?.nome || "Aluno")).join(", ")} ainda não ${falta.length > 1 ? "têm" : "tem"} pacote ativo. A aula fica agendada, mas para marcá-la como dada será preciso criar o pacote em Financeiro.\n\nAgendar mesmo assim?`)) return;
-    } catch { /* sem conexão com o financeiro: segue */ }
-  }
-  const c = conflito(dados);
-  if (c && !confirm(`Já existe aula às ${c.hora} nesse dia (${nomes(c.alunos)}). Agendar mesmo assim?`)) return;
+  const nomesDe = (l) => esc(l.map((id) => firstName(mapa[id]?.nome || "Aluno")).join(", "));
+  $("g-save").disabled = true;
+  try {
+    // Aula já dada: precisa de pacote (desconta agora) — sem pacote não registra, e diz por quê
+    if (jaDada) {
+      const falta = await alunosSemPacote(dados.alunos);
+      if (falta.length) {
+        return avisar(`<b>Não foi possível registrar: ${nomesDe(falta)} ${falta.length > 1 ? "não têm" : "não tem"} pacote ativo</b> (ou o pacote acabou). A aula dada precisa ser descontada de um pacote.<br>${falta.map(linkPacote).join(" · ")}`);
+      }
+    }
+    // Agendar sem pacote é permitido (pode comprar até o dia), mas avisa
+    const novos = dados.alunos.filter((uid) => !(old?.alunos || []).includes(uid));
+    if (!jaDada && (!editando || novos.length)) {
+      let falta = [];
+      try { falta = await alunosSemPacote(editando ? novos : dados.alunos); } catch { /* sem conexão com o financeiro: segue */ }
+      if (falta.length && !pedirConfirmacao("pacote", `<b>${nomesDe(falta)} ainda não ${falta.length > 1 ? "têm" : "tem"} pacote ativo.</b> A aula pode ficar agendada, mas para marcá-la como dada será preciso criar o pacote.<br>${falta.map(linkPacote).join(" · ")}`)) return;
+    }
+    const c = conflito(dados);
+    if (c && !pedirConfirmacao("conflito", `<b>Já existe aula às ${esc(c.hora)} nesse dia</b> (${esc(nomes(c.alunos))}).`)) return;
+  } finally { $("g-save").disabled = false; }
   if (old) dados.status = old.status;
   $("g-save").disabled = true;
   try {
@@ -253,13 +281,14 @@ $("f-ag").addEventListener("submit", async (e) => {
       return;
     }
     dlgForm.close();
+    $("g-save").textContent = editando ? "Salvar" : "Agendar";
     toast(editando ? "Aula atualizada." : "Aula agendada.");
     // aula nova: oferece avisar o aluno no WhatsApp
     if (!editando) avisoWhats({ ...dados, id: novoId, confirmacoes: {} });
     // Se mudou a aula para outra semana, vai junto
     if (segundaDe(dados.data) !== segunda) segunda = segundaDe(dados.data);
     await carregar();
-  } catch (err) { say(friendlyError(err)); }
+  } catch (err) { avisar(`<b>Não foi possível salvar a aula.</b> ${esc(friendlyError(err))}`); }
   $("g-save").disabled = false;
 });
 

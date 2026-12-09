@@ -1550,3 +1550,5 @@ body.em-apresentacao { overflow: hidden; }
   .tools .pg-ir { height: 32px; width: 2.9em; }
   .tools .apres-num { min-width: 0; font-size: .8rem; }
 }
+.alert.warn { background: #fdf1dc; color: #7a4b0c; }
+.alert a.text-link { color: inherit; font-weight: 600; }
