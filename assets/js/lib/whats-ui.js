@@ -5,7 +5,10 @@
 // ============================================================
 import { renderAvatar, toast } from "./core.js";
 import { esc, icon } from "./questoes.js";
-import { mensagens, linkWhats, linkDaAula, lerSala } from "./rotina-api.js";
+import { mensagens, linkDaAula, lerSala } from "./rotina-api.js";
+
+/** Abre o WhatsApp com a mensagem pronta e deixa a professora escolher a conversa (aluno ou grupo). */
+const linkEscolher = (texto) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
 
 export const ICONE_WHATS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s1 2.6 1.1 2.7c.1.2 1.9 2.9 4.6 4.1 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.3z"/></svg>`;
 const TITULOS = { agendada: "Avisar que a aula foi agendada", confirmar: "Pedir confirmação", link: "Enviar o link da aula" };
@@ -24,7 +27,7 @@ function montar() {
       <span class="lbl">Mensagem</span>
       <p class="whats-previa wd-previa"></p>
       <div class="whats-lista wd-lista" style="margin-top:14px"></div>
-      <p class="hint wd-dica" style="margin-top:12px">O botão abre o WhatsApp com a mensagem pronta. É só apertar enviar.</p>
+      <p class="hint wd-dica" style="margin-top:12px">“Escolher conversa” abre o WhatsApp com a mensagem pronta: escolha o grupo ou a pessoa e aperte enviar. “Copiar” copia o texto para colar onde quiser.</p>
     </div>`;
   document.body.appendChild(dlg);
   dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
@@ -45,14 +48,22 @@ export async function abrirWhats(aula, alunos, tipo = "agendada") {
   d.querySelector(".wd-title").textContent = TITULOS[tipo];
   d.querySelector(".wd-previa").textContent = texto(quem[0]);
   d.querySelector(".wd-lista").innerHTML = quem.map((a) => {
-    const url = linkWhats(a.telefone, texto(a));
+    const url = linkEscolher(texto(a));
     const conf = aula.confirmacoes?.[a.id];
     return `<div class="whats-row">
       <span class="avatar sm" data-av="${esc(a.id)}"></span>
-      <span class="nome"><b>${esc(a.nome)}</b><small>${a.telefone ? esc(a.telefone) : "Sem celular no cadastro"}${conf ? ` · ${conf === "confirmada" ? "confirmou ✓" : "pediu para remarcar"}` : ""}</small></span>
-      ${url ? `<a class="btn-whats" href="${esc(url)}" target="_blank" rel="noopener">${ICONE_WHATS}Abrir WhatsApp</a>` : ""}
+      <span class="nome"><b>${esc(a.nome)}</b><small>${conf ? (conf === "confirmada" ? "confirmou ✓" : "pediu para remarcar") : "mensagem com o nome do aluno"}</small></span>
+      <span class="whats-acoes">
+        <button class="act" type="button" data-copiar="${esc(a.id)}">${icon("copy")}Copiar</button>
+        <a class="btn-whats" href="${esc(url)}" target="_blank" rel="noopener">${ICONE_WHATS}Escolher conversa</a>
+      </span>
     </div>`;
   }).join("");
   d.querySelectorAll("[data-av]").forEach((el) => { const a = quem.find((x) => x.id === el.dataset.av); if (a) renderAvatar(el, a); });
+  d.querySelectorAll("[data-copiar]").forEach((b) => b.addEventListener("click", async () => {
+    const a = quem.find((x) => x.id === b.dataset.copiar);
+    try { await navigator.clipboard.writeText(texto(a)); toast("Mensagem copiada. Cole no grupo ou na conversa."); }
+    catch { toast("Não deu para copiar. Use “Escolher conversa”."); }
+  }));
   d.showModal();
 }
