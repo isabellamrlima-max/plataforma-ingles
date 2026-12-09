@@ -91,13 +91,17 @@ $("f-login").addEventListener("submit", async (e) => {
 
   busy(e.target, true, "Entrando...");
   try {
-    const { auth, A } = await fb();
-    await A.signInWithEmailAndPassword(auth, email, password);
-    const p = await getProfile();
+    // sem resposta em 25 s: avisa em vez de ficar "Entrando..." para sempre
+    const limite = (pr) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("sem-resposta"), { code: "sem-resposta" })), 25000))]);
+    const { auth, A } = await limite(fb());
+    await limite(A.signInWithEmailAndPassword(auth, email, password));
+    const p = await limite(getProfile());
     if (!p) { await (await fb()).auth.signOut(); throw new Error("Perfil não encontrado."); }
     location.replace(destinoDepoisLogin(p.papel));
   } catch (err) {
-    alertMsg("a-login", err.message === "Perfil não encontrado." ? "Sua conta não tem perfil. Fale com a professora." : friendlyError(err));
+    alertMsg("a-login", err.message === "Perfil não encontrado." ? "Sua conta não tem perfil. Fale com a professora."
+      : err.code === "sem-resposta" ? "O servidor não respondeu. Confira a internet e tente de novo. Se continuar, abra o site com ?atualizar=1 no fim do endereço."
+      : `${friendlyError(err)}${err?.code ? ` (${err.code})` : ""}`);
     busy(e.target, false);
   }
 });
