@@ -7,6 +7,9 @@ import {
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { esc, icon } from "../lib/questoes.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
+import { abrirWhats, ICONE_WHATS } from "../lib/whats-ui.js";
+import { abrirEncerrar } from "../lib/encerrar-aula.js";
+import { lerSala, salvarSala, listarRotinas, salvarRotina, agendarPelaRotina, DIAS as DIAS_ROT } from "../lib/rotina-api.js";
 import { todasAsFolhas } from "../lib/folhas-api.js";
 
 setTitle("Agenda");
@@ -72,7 +75,10 @@ function render() {
             <span class="stack">${a.alunos.slice(0, 3).map((id) => `<span class="avatar xs" data-av="${esc(id)}"></span>`).join("")}</span>
             <span class="slot-names">${esc(nomes(a.alunos))}</span>
           </span>
-          ${a.status !== "agendada" ? `<span class="slot-tag">${STATUS[a.status]}</span>` : a.local ? `<span class="slot-tag soft">${ehLink(a.local) ? "Online" : "Presencial"}</span>` : ""}
+          ${a.status !== "agendada" ? `<span class="slot-tag">${STATUS[a.status]}</span>`
+            : Object.values(a.confirmacoes || {}).includes("remarcar") ? `<span class="slot-tag warn">Pediu para remarcar</span>`
+            : a.alunos.length && a.alunos.every((u) => a.confirmacoes?.[u] === "confirmada") ? `<span class="slot-tag ok">Confirmada ✓</span>`
+            : a.local ? `<span class="slot-tag soft">${ehLink(a.local) ? "Online" : "Presencial"}</span>` : ""}
         </button>
         ${a.status === "agendada" ? `<button type="button" class="slot-ok" data-ok="${a.id}" aria-label="Marcar aula das ${a.hora} como dada">${icon("check")}<span>Pronto</span></button>` : ""}
         </div>`).join("") : `<p class="day-free">Livre</p>`}
@@ -153,12 +159,25 @@ $("f-ag").addEventListener("submit", async (e) => {
     }
     dlgForm.close();
     toast(editando ? "Aula atualizada." : "Aula agendada.");
+    // aula nova: oferece avisar o aluno no WhatsApp
+    if (!editando) avisoWhats({ ...dados, id: novoId, confirmacoes: {} });
     // Se mudou a aula para outra semana, vai junto
     if (segundaDe(dados.data) !== segunda) segunda = segundaDe(dados.data);
     await carregar();
   } catch (err) { say(friendlyError(err)); }
   $("g-save").disabled = false;
 });
+
+/** Faixa "Aula agendada · Avisar no WhatsApp" (some sozinha; não trava a tela). */
+function avisoWhats(aula) {
+  document.querySelector(".whats-bar")?.remove();
+  const bar = document.createElement("div");
+  bar.className = "update-bar whats-bar";
+  bar.innerHTML = `<span>Aula agendada.</span><button type="button">${ICONE_WHATS} Avisar no WhatsApp</button>`;
+  bar.querySelector("button").addEventListener("click", () => { bar.remove(); abrirWhats(aula, alunos, "agendada"); });
+  document.body.appendChild(bar);
+  setTimeout(() => bar.remove(), 15000);
+}
 
 // ---------- Detalhes de uma aula ----------
 const dlgItem = $("dlg-item");
@@ -170,7 +189,12 @@ function abrirItem(id) {
   const quem = a.alunos.map((uid) => mapa[uid] || { id: uid, nome: "Aluno removido" });
   $("i-body").innerHTML = `
     <div class="item-status st-${a.status}">${STATUS[a.status]}</div>
-    <ul class="item-people">${quem.map((s) => `<li><span class="avatar sm" data-av="${esc(s.id)}"></span>${esc(s.nome)}</li>`).join("")}</ul>
+    <ul class="item-people">${quem.map((s) => `<li><span class="avatar sm" data-av="${esc(s.id)}"></span>${esc(s.nome)}${a.confirmacoes?.[s.id] === "confirmada" ? ` <span class="tag pub">confirmou</span>` : a.confirmacoes?.[s.id] === "remarcar" ? ` <span class="tag warn">pediu para remarcar</span>` : ""}</li>`).join("")}</ul>
+    ${a.status === "agendada" ? `<div class="item-whats">
+      <button class="act" type="button" data-w="agendada">${ICONE_WHATS}Avisar</button>
+      <button class="act" type="button" data-w="confirmar">${ICONE_WHATS}Pedir confirmação</button>
+      <button class="act" type="button" data-w="link">${ICONE_WHATS}Enviar link</button>
+    </div>` : ""}
     <dl class="item-info">
       <dt>Duração</dt><dd>${a.duracao} min</dd>
       ${a.local ? `<dt>Local</dt><dd>${ehLink(a.local) ? `<a href="${esc(a.local)}" target="_blank" rel="noopener">${esc(a.local)}</a>` : esc(a.local)}</dd>` : ""}
@@ -188,7 +212,8 @@ function abrirItem(id) {
   $("i-body").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
   const acts = {
     agendada: `
-      <button class="btn btn-primary" type="button" data-do="dada">${icon("check")}Aula dada</button>
+      <button class="btn btn-primary" type="button" data-do="encerrar">${icon("check")}Encerrar aula</button>
+      <button class="act" type="button" data-do="dada">${icon("check")}Só marcar como dada</button>
       <a class="btn btn-soft" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Dada + tema</a>
       <button class="act" type="button" data-do="falta" title="Faltou ou avisou em cima da hora: consome aula do pacote">Faltou / avisou tarde</button>
       <button class="act" type="button" data-do="cancelar" title="Avisou com antecedência: não consome aula do pacote">Cancelar (avisou antes)</button>
@@ -220,6 +245,7 @@ $("i-actions").addEventListener("click", async (e) => {
   const a = itens.find((x) => x.id === $("i-actions").dataset.id);
   const acao = b.dataset.do;
   if (acao === "editar") { dlgItem.close(); return abrirForm(a); }
+  if (acao === "encerrar") { dlgItem.close(); return abrirEncerrar(a, { alunos, aoSalvar: carregar }); }
   try {
     if ((acao === "dada" || acao === "falta") && !(await exigirPacote(a.alunos))) return;
     if (acao === "dada") {
@@ -253,6 +279,74 @@ if (p) {
   $("wk-next").addEventListener("click", () => { segunda = somarDias(segunda, 7); carregar(); });
   $("wk-today").addEventListener("click", () => { segunda = segundaDe(hojeTexto()); carregar(); });
   $("btn-new").addEventListener("click", () => abrirForm());
+  $("i-body").addEventListener("click", (e) => {
+    const w = e.target.closest("[data-w]");
+    if (!w) return;
+    const a = itens.find((x) => x.id === $("i-actions").dataset.id);
+    if (a) abrirWhats(a, alunos, w.dataset.w);
+  });
+  // ---------- Sala do Teams ----------
+  $("btn-sala").addEventListener("click", async () => {
+    $("sl-link").value = await lerSala().catch(() => "");
+    $("sl-alert").className = "alert";
+    $("dlg-sala").showModal();
+  });
+  $("f-sala").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await salvarSala($("sl-link").value); $("dlg-sala").close(); toast("Link da sala salvo."); }
+    catch (err) { $("sl-alert").className = "alert err show"; $("sl-alert").textContent = friendlyError(err); }
+  });
+  // ---------- Horários de costume ----------
+  let rotinas = {};
+  const linhaRotina = (h = { dia: 1, hora: "", duracao: 60 }) => `<div class="rt-linha">
+      <select class="input" data-k="dia">${DIAS_ROT.slice(1).map((d, i) => `<option value="${i + 1}" ${h.dia === i + 1 ? "selected" : ""}>${d}</option>`).join("")}</select>
+      <input class="input" data-k="hora" type="time" step="300" value="${esc(h.hora)}">
+      <select class="input" data-k="duracao">${[30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${Number(h.duracao) === m ? "selected" : ""}>${m} min</option>`).join("")}</select>
+      <button class="del" type="button" data-rt-rm aria-label="Tirar">${icon("trash")}</button>
+    </div>`;
+  const pintarRotina = () => {
+    const uid = $("rt-aluno").value;
+    const hs = rotinas[uid] || [];
+    $("rt-lista").innerHTML = hs.length ? hs.map(linhaRotina).join("") : linhaRotina();
+  };
+  const lerLinhas = () => [...$("rt-lista").querySelectorAll(".rt-linha")].map((l) => ({
+    dia: Number(l.querySelector("[data-k=dia]").value), hora: l.querySelector("[data-k=hora]").value, duracao: Number(l.querySelector("[data-k=duracao]").value),
+  })).filter((h) => h.hora);
+  $("btn-rotina").addEventListener("click", async () => {
+    rotinas = await listarRotinas().catch(() => ({}));
+    $("rt-aluno").innerHTML = alunos.map((a) => `<option value="${esc(a.id)}">${esc(a.nome)}${rotinas[a.id]?.length ? ` · ${rotinas[a.id].map((h) => `${DIAS_ROT[h.dia].slice(0, 3)} ${h.hora}`).join(", ")}` : ""}</option>`).join("");
+    $("rt-alert").className = "alert";
+    pintarRotina();
+    $("dlg-rotina").showModal();
+  });
+  $("rt-aluno").addEventListener("change", pintarRotina);
+  $("rt-add").addEventListener("click", () => $("rt-lista").insertAdjacentHTML("beforeend", linhaRotina()));
+  $("rt-lista").addEventListener("click", (e) => { if (e.target.closest("[data-rt-rm]")) e.target.closest(".rt-linha").remove(); });
+  $("f-rotina").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const uid = $("rt-aluno").value;
+    try {
+      rotinas[uid] = lerLinhas();
+      await salvarRotina(uid, rotinas[uid]);
+      toast(`Horário de ${firstName(mapa[uid]?.nome || "aluno")} salvo.`);
+      $("rt-aluno").querySelector(`option[value="${CSS.escape(uid)}"]`).textContent = `${mapa[uid]?.nome}${rotinas[uid].length ? ` · ${rotinas[uid].map((h) => `${DIAS_ROT[h.dia].slice(0, 3)} ${h.hora}`).join(", ")}` : ""}`;
+    } catch (err) { $("rt-alert").className = "alert err show"; $("rt-alert").textContent = friendlyError(err); }
+  });
+  $("rt-gerar").addEventListener("click", async () => {
+    const uid = $("rt-aluno").value;
+    if (lerLinhas().length) { rotinas[uid] = lerLinhas(); await salvarRotina(uid, rotinas[uid]).catch(() => {}); }
+    const com = Object.entries(rotinas).filter(([, hs]) => hs.length);
+    if (!com.length) { $("rt-alert").className = "alert err show"; $("rt-alert").textContent = "Cadastre o horário de pelo menos um aluno."; return; }
+    if (!confirm(`Agendar as próximas 4 semanas para ${com.length} aluno(s) pelo horário de costume? Aulas que já existem no mesmo dia e horário não são repetidas.`)) return;
+    $("rt-gerar").disabled = true;
+    try {
+      const n = await agendarPelaRotina(Object.fromEntries(com));
+      $("dlg-rotina").close();
+      toast(n ? `${n} aula(s) agendada(s).` : "Nada novo para agendar: as aulas já estavam na agenda.");
+      await carregar();
+    } catch (err) { $("rt-alert").className = "alert err show"; $("rt-alert").textContent = friendlyError(err); }
+    $("rt-gerar").disabled = false;
+  });
   // Minhas Aulas → "Aula dada agora": já abre com hoje, a hora atual e "já dada" marcado
   if (pedidoDada) {
     abrirForm(null, hojeTexto());

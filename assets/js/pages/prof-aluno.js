@@ -123,7 +123,7 @@ async function renderAulas() {
   const selo = (st) => (!st ? "" : st === "falta" ? `<span class="done-pill miss">Falta</span>` : st === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : `<span class="done-pill warn">${STATUS[st]}</span>`);
   let mostrar = 6;
   const pintar = () => {
-    $("aulas-count").textContent = itens.length ? `${itens.length} aula(s)` : "";
+
     $("aulas-tl").innerHTML = itens.length ? itens.slice(0, mostrar).map((x) => `
       <article class="tl-aula">
         <div class="tl-top"><span class="eyebrow">${dataCurta(x.data)}${x.hora ? ` · ${esc(x.hora)}` : ""}</span>${selo(x.status)}</div>
@@ -175,6 +175,7 @@ if (p) {
       a.criado_em ? `Aluno desde ${new Date(a.criado_em).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}` : ""]
       .filter(Boolean).map((x) => `<span>${x}</span>`).join("");
     renderAvatar($("avatar"), a);
+    $("link-rel").href = `relatorio.html?aluno=${encodeURIComponent(uid)}`;
     $("nivel").value = a.nivel || "";
     nivelHint(a.nivel);
     renderStats();

@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v56";
+const CACHE = "ispeak-v57";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -35,6 +35,7 @@ const SHELL = [
   "assets/js/lib/busca-homework.js",
   "assets/js/lib/convites-api.js",
   "assets/js/lib/core.js",
+  "assets/js/lib/encerrar-aula.js",
   "assets/js/lib/financeiro-api.js",
   "assets/js/lib/financeiro-ui.js",
   "assets/js/lib/firebase.js",
@@ -46,11 +47,15 @@ const SHELL = [
   "assets/js/lib/materiais-api.js",
   "assets/js/lib/mensal-api.js",
   "assets/js/lib/mural-api.js",
+  "assets/js/lib/pendencias-api.js",
   "assets/js/lib/pix.js",
   "assets/js/lib/plano-ui.js",
   "assets/js/lib/questoes.js",
+  "assets/js/lib/relatorio-api.js",
+  "assets/js/lib/rotina-api.js",
   "assets/js/lib/seletor-alunos.js",
   "assets/js/lib/sininho.js",
+  "assets/js/lib/whats-ui.js",
   "assets/js/pages/aluno-agenda.js",
   "assets/js/pages/aluno-conteudos.js",
   "assets/js/pages/aluno-financeiro.js",
@@ -60,6 +65,7 @@ const SHELL = [
   "assets/js/pages/aluno-tips.js",
   "assets/js/pages/aluno.js",
   "assets/js/pages/configurar.js",
+  "assets/js/pages/confirmar.js",
   "assets/js/pages/folha.js",
   "assets/js/pages/login.js",
   "assets/js/pages/perfil.js",
@@ -73,9 +79,12 @@ const SHELL = [
   "assets/js/pages/prof-homework.js",
   "assets/js/pages/prof-materiais.js",
   "assets/js/pages/prof-material.js",
+  "assets/js/pages/prof-pendencias.js",
   "assets/js/pages/prof-tips.js",
   "assets/js/pages/professora.js",
+  "assets/js/pages/relatorio.js",
   "assets/js/vendor/qrcode.js",
+  "confirmar.html",
   "folha.html",
   "index.html",
   "manifest.webmanifest",
@@ -90,8 +99,10 @@ const SHELL = [
   "prof-homework.html",
   "prof-materiais.html",
   "prof-material.html",
+  "prof-pendencias.html",
   "prof-tips.html",
   "professora.html",
+  "relatorio.html",
 ];
 
 // Instala: baixa a versão nova ignorando o cache do navegador.

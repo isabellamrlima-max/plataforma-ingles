@@ -224,7 +224,7 @@ service cloud.firestore {
     match /agenda/{id} {
       allow get, list: if professora() || (logado() && request.auth.uid in resource.data.alunos);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['data', 'hora', 'duracao', 'alunos', 'local', 'obs', 'status', 'conteudo_id', 'origem', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['data', 'hora', 'duracao', 'alunos', 'local', 'obs', 'status', 'conteudo_id', 'origem', 'confirmacoes', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.data, 10)
         && texto(request.resource.data.hora, 5)
         && request.resource.data.duracao is int && request.resource.data.duracao > 0 && request.resource.data.duracao <= 600
@@ -233,6 +233,29 @@ service cloud.firestore {
         && textoOuNulo(request.resource.data.get('local', ''), 500)
         && textoOuNulo(request.resource.data.get('obs', ''), 1000)
         && textoOuNulo(request.resource.data.get('conteudo_id', null), 200);
+      allow delete: if professora();
+      // O aluno confirma a aula ou pede para remarcar: só a própria resposta, só em aula agendada
+      allow update: if logado() && request.auth.uid in resource.data.alunos
+        && resource.data.status == 'agendada'
+        && muda().hasOnly(['confirmacoes'])
+        && request.resource.data.confirmacoes.diff(resource.data.get('confirmacoes', {})).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.confirmacoes[request.auth.uid] in ['confirmada', 'remarcar'];
+    }
+
+    // Link da sala de aula (Teams): alunos logados leem; só a professora altera
+    match /config/aulas {
+      allow get: if logado();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['link_sala', 'atualizado_em'])
+        && texto(request.resource.data.link_sala, 500);
+    }
+
+    // Horário de costume de cada aluno (para agendar o mês de uma vez)
+    match /rotinas/{uid} {
+      allow get, list: if professora();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['horarios', 'atualizado_em'])
+        && request.resource.data.horarios is list && request.resource.data.horarios.size() <= 14;
       allow delete: if professora();
     }
 

@@ -41,7 +41,8 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 
 const daBase = (d) => {
   const a = d.data();
-  return { id: d.id, data: a.data, hora: a.hora, duracao: a.duracao || 60, alunos: a.alunos || [], local: a.local || "", obs: a.obs || "", status: a.status || "agendada", conteudo_id: a.conteudo_id || null, origem: a.origem || "agenda" };
+  return { id: d.id, data: a.data, hora: a.hora, duracao: a.duracao || 60, alunos: a.alunos || [], local: a.local || "", obs: a.obs || "", status: a.status || "agendada", conteudo_id: a.conteudo_id || null, origem: a.origem || "agenda",
+    confirmacoes: a.confirmacoes || {} };
 };
 const limpar = ({ data, hora, duracao, alunos, local, obs, status }) => ({
   data, hora, duracao: Number(duracao) || 60, alunos: [...new Set(alunos)], local: (local || "").trim(), obs: (obs || "").trim(), status: status || "agendada",
@@ -107,6 +108,15 @@ export async function registrarDada({ data, hora, alunos, conteudo_id, duracao =
   const { fs, F } = await fb();
   const ref = await F.addDoc(F.collection(fs, "agenda"), { ...dados, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
   return ref.id;
+}
+
+/** Aluno: confirma a aula ("confirmada") ou pede para remarcar ("remarcar"). Só mexe na própria resposta. */
+export async function responderConfirmacao(id, uid, resposta) {
+  if (DEMO) { const l = demoList(); const a = l.find((x) => x.id === id); if (a) a.confirmacoes = { ...(a.confirmacoes || {}), [uid]: resposta }; return demoSave(l); }
+  const { fs, F } = await fb();
+  const ref = F.doc(fs, "agenda", id);
+  const atual = (await F.getDoc(ref)).data()?.confirmacoes || {};
+  await F.updateDoc(ref, { confirmacoes: { ...atual, [uid]: resposta } });
 }
 
 /** Tira a ligação com o registro de Conteúdos (que foi excluído). */

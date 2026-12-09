@@ -48,6 +48,25 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - O login do aluno continua existindo no Firebase Authentication, mas sem perfil ele não entra ("Sua conta não tem perfil"). Se ele for pré-cadastrado de novo, o primeiro acesso reaproveita esse login quando ele usa a mesma senha. Para apagar o login de vez: Firebase → Authentication → Usuários → excluir.
 
 
+## Rotina da professora
+- **Painel "Hoje"** (tela inicial): mostra as aulas do dia com alertas por aluno (sem pacote, última aula do pacote, pagamento pendente, mensalidade em atraso), a confirmação de cada um e os botões Abrir/Usar Board, Entrar na sala, Confirmar e Enviar link (WhatsApp), Encerrar aula.
+- **Encerrar aula** (`lib/encerrar-aula.js`): uma janela com presença (dada ou falta), até qual página cada aluno vê no Board, tema, observações e homework. Salvar faz tudo: Agenda (desconta do pacote), Minhas Aulas e Boards. Também abre pela Agenda e por Pendências.
+- **Pendências** (`prof-pendencias.html`, com número na tela inicial):
+  - aulas que passaram sem presença;
+  - pedidos para remarcar;
+  - aulas dadas sem tema;
+  - Boards ainda abertos;
+  - Pix para conferir;
+  - pagamentos pendentes;
+  - pacotes para renovar;
+  - homework para corrigir.
+- **WhatsApp semiautomático** (`lib/whats-ui.js`, `lib/rotina-api.js`): o botão abre o WhatsApp com a mensagem pronta. Há três mensagens: aula agendada, pedido de confirmação (com o link `confirmar.html?id=…`) e o link da sala.
+- **Confirmação do aluno:** em `confirmar.html` (que volta para a mesma página depois de entrar) ou em Próximas aulas, ele toca "Confirmo" ou "Preciso remarcar". A resposta fica em `agenda.confirmacoes[uid]`.
+- **Sala do Teams:** `config/aulas.link_sala`, cadastrada na Agenda. Se a própria aula tiver um link em "Local ou link", ele vale no lugar da sala.
+- **Horários de costume:** `rotinas/<uid>` guarda dia, hora e duração. "Agendar as próximas 4 semanas" cria as aulas e não repete as que já existem.
+- **Lembretes para o aluno:** pacote na última aula ou acabado; mensalidade a até 5 dias do vencimento.
+- **Relatório do mês** (`relatorio.html`): aulas, faltas, temas, Boards e notas dos homeworks. Dá para imprimir ou salvar em PDF e compartilhar. A professora abre pela página do aluno; o aluno, por Minhas Aulas.
+
 ## Aluno mensal x por pacote
 - No **pré-cadastro**, a professora escolhe a cobrança: **Por pacote** (como antes) ou **Mensal** (valor, dia de vencimento, aulas por mês e a partir de qual mês). Dá para editar o plano no próprio pré-cadastro (✎) e, depois do primeiro acesso, em **Financeiro → Plano**.
 - O plano fica no convite (`cobranca`, `mensal_valor`, `mensal_dia`, `mensal_aulas`, `mensal_inicio`). Cada mês pago fica em `mensalidades/<uid>_<AAAA-MM>` (`lib/mensal-api.js`).

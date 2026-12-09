@@ -27,13 +27,19 @@
     <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
   </header>
 
+  <div class="greet greet-top">
+    <h1 class="hello">Olá, professora!</h1>
+    <p class="hello-sub">Vamos organizar suas aulas?</p>
+  </div>
   <div class="dash">
     <div>
-      <div class="greet">
-        <h1 class="hello">Olá, professora!</h1>
-        <p class="hello-sub">Vamos organizar suas aulas?</p>
-      </div>
       <nav class="tiles" aria-label="Menu da professora">
+        <a class="tile wide tile-pend" href="prof-pendencias.html">
+          <span class="bubble blush"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bell"/></svg></span>
+          <span class="tile-label">Pendências<small class="tile-sub" id="pend-sub">Carregando…</small></span>
+          <span class="pend-num" id="pend-num" hidden></span>
+          <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
+        </a>
         <a class="tile" href="prof-alunos.html">
           <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg></span>
           <span class="tile-foot"><span class="tile-label">Meus Alunos</span><svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></span>
@@ -80,12 +86,14 @@
       </nav>
     </div>
 
-    <section class="side" aria-labelledby="t-agenda">
+    <section class="side hoje-side" aria-labelledby="t-agenda">
+      <a class="pend-banner" id="pend-banner" href="prof-pendencias.html" hidden></a>
       <div class="side-head">
-        <h2 class="section-title" id="t-agenda">Agenda de hoje</h2>
+        <h2 class="section-title" id="t-agenda">Hoje</h2>
         <a class="link-more" href="prof-agenda.html">Ver semana <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></a>
       </div>
-      <div id="agenda"></div>
+      <p class="hint hoje-data" id="hoje-data"></p>
+      <div id="agenda" class="hoje-lista"></div>
     </section>
   </div>
   <footer class="foot">

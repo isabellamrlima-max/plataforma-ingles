@@ -1,0 +1,63 @@
+import { requireRole, logout, toast, friendlyError, registerSW, setTitle, firstName } from "../lib/core.js";
+import { calcularPendencias } from "../lib/pendencias-api.js";
+import { listarAlunosBasico } from "../lib/alunos-api.js";
+import { abrirEncerrar } from "../lib/encerrar-aula.js";
+import { deTexto } from "../lib/agenda-api.js";
+import { brl } from "../lib/financeiro-api.js";
+import { nomeMesCurto } from "../lib/mensal-api.js";
+import { esc, icon } from "../lib/questoes.js";
+
+setTitle("Pendências");
+registerSW();
+
+const $ = (id) => document.getElementById(id);
+const p = await requireRole("professora");
+const dia = (d) => deTexto(d).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "");
+
+let alunos = [];
+let dados = null;
+const nome = (uid) => alunos.find((a) => a.id === uid)?.nome || "Aluno";
+const nomes = (l) => l.map((u) => firstName(nome(u))).join(", ");
+
+async function carregar() {
+  try { dados = await calcularPendencias(); } catch (err) { toast(friendlyError(err)); return; }
+  const g = dados.grupos;
+  $("resumo").textContent = dados.total ? `${dados.total} coisa(s) para resolver. A meta é terminar o dia com esta lista vazia.` : "Tudo em dia. Nada pendente.";
+  const bloco = (titulo, dica, itens) => itens.length ? `<section class="pend-grupo">
+      <div class="list-head"><h2>${titulo}</h2><span class="pend-num">${itens.length}</span></div>
+      <p class="hint">${dica}</p>
+      <div class="pend-itens">${itens.join("")}</div>
+    </section>` : "";
+  const linha = (txt, acao) => `<div class="pend-item"><span>${txt}</span>${acao}</div>`;
+  const html = [
+    bloco("Aulas sem presença", "Já passaram e ninguém marcou como dada ou falta.", g.encerrar.map((a) =>
+      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}`, `<button class="act act-forte" type="button" data-encerrar="${esc(a.id)}">${icon("check")}Encerrar</button>`))),
+    bloco("Pedidos para remarcar", "O aluno respondeu à confirmação pedindo outro horário.", g.remarcar.map((a) =>
+      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(Object.entries(a.confirmacoes).filter(([, v]) => v === "remarcar").map(([u]) => u)))}`, `<a class="act" href="prof-agenda.html?semana=${a.data}">Agenda</a>`))),
+    bloco("Aulas dadas sem tema", "Registre o tema, as observações e o homework.", g.semTema.map((a) =>
+      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}${a.status === "falta" ? " · falta" : ""}`, `<a class="act" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("edit")}Registrar tema</a>`))),
+    bloco("Boards em andamento", "Aulas que já passaram com o Board ainda aberto.", g.boards.map((f) =>
+      linha(`<b>${esc(f.titulo)}</b>${esc(f.aluno_nome)} · aula de ${f.data.split("-").reverse().join("/")}`, `<a class="act" href="folha.html?id=${encodeURIComponent(f.id)}">Abrir Board</a>`))),
+    bloco("Pix para conferir", "O aluno avisou que pagou. Confira no app do banco e marque como pago.", g.pix.map(({ uid }) =>
+      linha(`<b>${esc(nome(uid))}</b>`, `<a class="act" href="prof-financeiro.html">Financeiro</a>`))),
+    bloco("Pagamentos pendentes", "Pacote sem pagamento, aulas além do pacote ou mensalidade atrasada.", g.pagamentos.map(({ uid, r }) =>
+      linha(`<b>${esc(nome(uid))}</b>${r.mensal ? `Mensalidade em atraso · ${r.atrasadas.map((l) => nomeMesCurto(l.mes)).join(", ")} · ${brl(r.aReceber)}` : r.semPacote.length ? `${r.semPacote.length} aula(s) sem pacote` : `Pacote não pago · ${brl(r.aReceber)}`}`, `<a class="act" href="prof-financeiro.html">Financeiro</a>`))),
+    bloco("Para renovar", "Pacote no fim: ofereça o próximo.", g.renovar.map(({ uid, r }) =>
+      linha(`<b>${esc(nome(uid))}</b>${r.situacao === "acabou" ? "Pacote acabou" : "Última aula do pacote"}`, `<a class="act" href="prof-financeiro.html?novo=${encodeURIComponent(uid)}">${icon("plus")}Novo pacote</a>`))),
+    bloco("Homework para corrigir", "Respostas escritas esperando a sua nota.", g.corrigir.map((e) =>
+      linha(`<b>${esc(nome(e.aluno))}</b>enviado em ${e.enviado_em?.toDate ? e.enviado_em.toDate().toLocaleDateString("pt-BR") : ""}`, `<a class="act" href="prof-aluno.html?id=${encodeURIComponent(e.aluno)}">Corrigir</a>`))),
+  ].join("");
+  $("grupos").innerHTML = html || `<div class="empty"><strong>Tudo em dia!</strong>Nenhuma pendência agora.</div>`;
+}
+
+if (p) {
+  $("logout").addEventListener("click", logout);
+  try { alunos = await listarAlunosBasico(); } catch {}
+  await carregar();
+  $("grupos").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-encerrar]");
+    if (!b) return;
+    const aula = dados.grupos.encerrar.find((x) => x.id === b.dataset.encerrar);
+    await abrirEncerrar(aula, { alunos, aoSalvar: carregar });
+  });
+}

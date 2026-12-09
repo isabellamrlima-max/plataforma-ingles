@@ -1,7 +1,14 @@
 import { convidarInstalacao } from "../lib/instalar.js";
 import { requireRole, logout, renderAvatar, firstName, bindSoon, registerSW, setTitle } from "../lib/core.js";
 import { contarPendentes } from "../lib/convites-api.js";
-import { listarPeriodo, hojeTexto } from "../lib/agenda-api.js";
+import { listarPeriodo, hojeTexto, horaFim } from "../lib/agenda-api.js";
+import { todasAsFolhas } from "../lib/folhas-api.js";
+import { lerSala, linkDaAula } from "../lib/rotina-api.js";
+import { resumoGeral } from "../lib/financeiro-api.js";
+import { abrirWhats, ICONE_WHATS } from "../lib/whats-ui.js";
+import { abrirEncerrar } from "../lib/encerrar-aula.js";
+import { calcularPendencias } from "../lib/pendencias-api.js";
+import { esc, icon } from "../lib/questoes.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 
 setTitle("Área da professora");
@@ -23,19 +30,81 @@ if (p) {
     else if (n) document.getElementById("fin-sub").textContent = `${n} aluno(s) com pagamento pendente`;
   }).catch(() => {});
 
-  // Aulas de hoje (da Agenda)
+  // ---------- Hoje: as aulas do dia, com alertas e botões rápidos ----------
   const box = document.getElementById("agenda");
-  try {
-    const hoje = hojeTexto();
-    const [aulas, alunos] = await Promise.all([listarPeriodo(hoje, hoje), listarAlunosBasico()]);
-    const nome = Object.fromEntries(alunos.map((a) => [a.id, firstName(a.nome)]));
-    const ativas = aulas.filter((a) => a.status !== "cancelada");
-    box.innerHTML = ativas.length
-      ? `<div class="agenda">${ativas.map((a) => `<a class="row-card" href="prof-agenda.html"><strong>${a.hora}</strong><span>${a.alunos.map((id) => nome[id]).filter(Boolean).join(", ") || "Aula"}${a.status === "realizada" ? " · dada ✓" : a.status === "falta" ? " · falta" : ""}</span><svg class="chev"><use href="assets/icons/sprite.svg#chev"/></svg></a>`).join("")}</div>`
-      : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;
-  } catch {
-    box.innerHTML = `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;
+  const hoje = hojeTexto();
+  const hojeTxt = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  document.getElementById("hoje-data").textContent = hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1);
+  let alunos = [];
+  async function pintarHoje() {
+    try {
+      const [aulas, al, folhas, sala, fin] = await Promise.all([
+        listarPeriodo(hoje, hoje), listarAlunosBasico(), todasAsFolhas().catch(() => []), lerSala().catch(() => ""),
+        resumoGeral().catch(() => ({ porAluno: {} })),
+      ]);
+      alunos = al;
+      const mapa = Object.fromEntries(alunos.map((a) => [a.id, a]));
+      const ativas = aulas.filter((a) => a.status !== "cancelada");
+      const alerta = (uid, aula) => {
+        const r = fin.porAluno[uid];
+        if (r?.mensal) return r.pendente ? `<span class="tag bad">Mensalidade em atraso</span>` : "";
+        if (!r || r.situacao === "sem") return `<span class="tag bad">Sem pacote</span>`;
+        const t = [];
+        if (r.semPacote.length || r.situacao === "acabou") t.push(`<span class="tag bad">Pacote acabou</span>`);
+        else if (aula.status === "agendada" && r.atual?.restantes === 1) t.push(`<span class="tag warn">Última aula do pacote</span>`);
+        if (r.naoPagos.length) t.push(`<span class="tag bad">Pagamento pendente</span>`);
+        return t.join("");
+      };
+      const conf = (aula, uid) => {
+        const c = aula.confirmacoes?.[uid];
+        return c === "confirmada" ? `<span class="tag pub">Confirmou</span>` : c === "remarcar" ? `<span class="tag warn">Pediu para remarcar</span>` : "";
+      };
+      const selo = (a) => a.status === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill warn">Agendada</span>`;
+      box.innerHTML = ativas.length ? ativas.map((a) => {
+        const bs = folhas.filter((f) => f.aula === a.id);
+        const link = linkDaAula(a, sala);
+        const aberta = a.status === "agendada";
+        return `<article class="hoje-aula ${aberta ? "" : "is-feita"}">
+          <div class="hoje-top"><strong>${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></strong>${selo(a)}</div>
+          <ul class="hoje-alunos">${a.alunos.map((uid) => `<li>
+            <span class="avatar xs" data-av="${esc(uid)}"></span><b>${esc(mapa[uid]?.nome || "Aluno")}</b>${conf(a, uid)}${alerta(uid, a)}</li>`).join("")}</ul>
+          <div class="hoje-acoes">
+            ${bs.length ? bs.map((f) => `<a class="act primary" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${bs.length > 1 ? `Board · ${esc(firstName(f.aluno_nome))}` : "Abrir Board"}</a>`).join("")
+              : aberta ? `<a class="act primary" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar Board</a>` : ""}
+            ${link && aberta ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
+            ${aberta ? `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>
+              <button class="act" type="button" data-whats="link" data-id="${esc(a.id)}">${ICONE_WHATS}Enviar link</button>` : ""}
+            <button class="act ${aberta ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Ver registro"}</button>
+          </div>
+        </article>`;
+      }).join("") : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui, com o Board, o WhatsApp e “Encerrar aula”.</div>`;
+      box.querySelectorAll("[data-av]").forEach((el) => { const s2 = mapa[el.dataset.av]; if (s2) renderAvatar(el, s2); });
+      box.onclick = async (e) => {
+        const w = e.target.closest("[data-whats]");
+        if (w) return abrirWhats(ativas.find((x) => x.id === w.dataset.id), alunos, w.dataset.whats);
+        const enc = e.target.closest("[data-encerrar]");
+        if (enc) { await abrirEncerrar(ativas.find((x) => x.id === enc.dataset.encerrar), { alunos, aoSalvar: async () => { await pintarHoje(); pintarPendencias(); } }); }
+      };
+    } catch (err) {
+      box.innerHTML = `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;
+    }
   }
+  await pintarHoje();
+
+  // ---------- Pendências ----------
+  async function pintarPendencias() {
+    try {
+      const { total, grupos } = await calcularPendencias();
+      const num = document.getElementById("pend-num");
+      num.hidden = !total; num.textContent = total > 99 ? "99+" : String(total);
+      document.getElementById("pend-sub").textContent = total ? `${total} coisa(s) para resolver` : "Tudo em dia";
+      const ban = document.getElementById("pend-banner");
+      const enc = grupos.encerrar.length;
+      ban.hidden = !enc;
+      ban.innerHTML = enc ? `${icon("bell")}<span><b>${enc} aula(s) que já passaram ainda sem presença.</b> Toque para encerrar.</span>` : "";
+    } catch { document.getElementById("pend-sub").textContent = "Aulas, pagamentos e correções"; }
+  }
+  pintarPendencias();
   bindSoon();
 
   // Quantos alunos ainda não fizeram o primeiro acesso

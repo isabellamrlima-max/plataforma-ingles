@@ -1,5 +1,5 @@
 import { convidarInstalacao } from "../lib/instalar.js";
-import { DEMO, HOME, getProfile, store, friendlyError, registerSW } from "../lib/core.js";
+import { DEMO, HOME, getProfile, store, friendlyError, registerSW, destinoDepoisLogin } from "../lib/core.js";
 import { fb } from "../lib/firebase.js";
 import { verificarConvite, criarConta } from "../lib/convites-api.js";
 
@@ -64,7 +64,7 @@ document.querySelectorAll("[data-peek]").forEach((b) =>
 $("c-birth").max = new Date().toISOString().slice(0, 10);
 
 // Se já está logado, vai direto para a área certa
-getProfile().then((p) => { if (p) location.replace(HOME[p.papel]); });
+getProfile().then((p) => { if (p) location.replace(destinoDepoisLogin(p.papel)); });
 
 // ---------- Modo demonstração ----------
 if (DEMO) {
@@ -95,7 +95,7 @@ $("f-login").addEventListener("submit", async (e) => {
     await A.signInWithEmailAndPassword(auth, email, password);
     const p = await getProfile();
     if (!p) { await (await fb()).auth.signOut(); throw new Error("Perfil não encontrado."); }
-    location.replace(HOME[p.papel]);
+    location.replace(destinoDepoisLogin(p.papel));
   } catch (err) {
     alertMsg("a-login", err.message === "Perfil não encontrado." ? "Sua conta não tem perfil. Fale com a professora." : friendlyError(err));
     busy(e.target, false);

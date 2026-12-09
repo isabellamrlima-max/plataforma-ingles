@@ -170,6 +170,20 @@ export async function salvarPagina(id, n, antes, depois) {
   await F.setDoc(F.doc(fs, "folhas", id, "estado", pid(n)), dados, { merge: true });
 }
 
+/** Última página em que alguém escreveu, riscou ou marcou (0 = nada ainda). */
+export async function ultimaPaginaUsada(id) {
+  if (DEMO) { const f = demoList().find((x) => x.id === id); return Math.max(0, ...Object.keys(f?.estado || {}).map(Number)); }
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.collection(fs, "folhas", id, "estado"));
+  let n = 0;
+  snap.docs.forEach((d) => {
+    const pg = d.data();
+    const usado = ["campos", "textos", "tracos", "selos"].some((k) => Object.keys(pg[k] || {}).length);
+    if (usado && pg.n > n) n = pg.n;
+  });
+  return n;
+}
+
 // ---------- Onde o aluno está (a professora vê em tempo real) ----------
 /** Aluno: avisa em qual página está. ativo=false quando sai da tela. */
 export async function marcarPresenca(id, pagina, ativo = true) {

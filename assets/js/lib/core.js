@@ -4,6 +4,12 @@ import { DEMO, fb, iso } from "./firebase.js";
 
 export { APP_NAME, DEMO };
 export const HOME = { aluno: "aluno.html", professora: "professora.html" };
+/** Depois de entrar: volta para a página que a pessoa tentou abrir (só páginas do próprio site). */
+export function destinoDepoisLogin(papel) {
+  let d = null;
+  try { d = sessionStorage.getItem("ispeak_depois_login"); sessionStorage.removeItem("ispeak_depois_login"); } catch {}
+  return d && /^[a-z-]+\.html(\?[^#]*)?$/i.test(d) ? d : HOME[papel] || "index.html";
+}
 
 // localStorage pode falhar (aba anônima etc.)
 export const store = {
@@ -58,7 +64,11 @@ export async function atualizarPerfil(p, changes) {
  *  (sem papel = qualquer usuário logado). */
 export async function requireRole(papel) {
   const p = await getProfile();
-  if (!p) { location.replace("index.html"); return null; }
+  if (!p) {
+    // guarda para onde ia (ex.: link de confirmar aula) e volta depois de entrar
+    try { sessionStorage.setItem("ispeak_depois_login", location.pathname.split("/").pop() + location.search); } catch {}
+    location.replace("index.html"); return null;
+  }
   if (papel && p.papel !== papel) { location.replace(HOME[p.papel] || "index.html"); return null; }
   document.body.classList.remove("is-loading");
   // Abriu pelo app instalado: guarda na conta, para não convidar a instalar de novo em nenhum navegador

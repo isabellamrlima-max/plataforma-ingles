@@ -34,6 +34,8 @@
       <p class="hello-sub">Monte a semana e ajuste quando precisar.</p>
     </div>
     <div class="head-actions stack-sm">
+      <button class="btn btn-soft btn-new" type="button" id="btn-rotina"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg>Horários de costume</button>
+      <button class="btn btn-soft btn-new" type="button" id="btn-sala"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#link"/></svg>Sala Teams</button>
       <button class="btn btn-soft btn-new" type="button" id="btn-copy"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#copy"/></svg>Copiar semana anterior</button>
       <button class="btn btn-primary btn-new" type="button" id="btn-new"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Agendar aula</button>
     </div>
@@ -101,6 +103,44 @@
   </div>
   <div class="pv-body" id="i-body"></div>
   <div class="sheet-foot item-actions" id="i-actions"></div>
+</dialog>
+<!-- Link da sala -->
+<dialog class="sheet" id="dlg-sala" aria-labelledby="sl-title">
+  <form class="sheet-form" id="f-sala" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Aulas online</span><h2 id="sl-title">Sala do Teams</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">Cole o link da sua reunião fixa do Teams. Ele vai na mensagem "Enviar link" e no botão "Entrar na aula" do aluno. Se uma aula tiver outro link em "Local ou link", vale o da aula.</p>
+      <div class="field"><label for="sl-link">Link da sala</label><input class="input" id="sl-link" type="url" placeholder="https://teams.microsoft.com/l/meetup-join/…"></div>
+      <div class="alert" id="sl-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="sl-save">Salvar</button>
+    </div>
+  </form>
+</dialog>
+<!-- Horários de costume -->
+<dialog class="sheet" id="dlg-rotina" aria-labelledby="rt-title">
+  <form class="sheet-form" id="f-rotina" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Agenda</span><h2 id="rt-title">Horários de costume</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">O dia e o horário de sempre de cada aluno. Depois é só tocar em “Agendar as próximas 4 semanas”. Remarcar uma aula continua livre.</p>
+      <div class="field"><label for="rt-aluno">Aluno</label><select class="input" id="rt-aluno"></select></div>
+      <div class="rt-lista" id="rt-lista"></div>
+      <button class="text-link" type="button" id="rt-add">+ Adicionar dia</button>
+      <div class="alert" id="rt-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot rt-foot">
+      <button class="btn btn-soft" type="button" id="rt-gerar">Agendar as próximas 4 semanas</button>
+      <button class="btn btn-primary" type="submit" id="rt-save">Salvar horário</button>
+    </div>
+  </form>
 </dialog>
 <script type="module" src="assets/js/pages/prof-agenda.js"></script>
 </body>

@@ -1326,3 +1326,95 @@ body.em-apresentacao { overflow: hidden; }
 .plano-tag.mensal { background: var(--blush-soft); color: var(--blush-ink); }
 .invite .del + .del { margin-left: -4px; }
 @media (max-width: 560px) { .plano-mensal .row3 { grid-template-columns: 1fr 1fr; } .plano-mensal .row3 .field:first-child { grid-column: 1 / -1; } }
+
+/* Encerrar aula */
+#dlg-encerrar .lbl, .whats-dlg .lbl { display: block; font-size: .88rem; font-weight: 500; margin-bottom: 6px; }
+.ea-quem { margin: -4px 0 4px; color: var(--ink-2); font-weight: 500; }
+.ea-seg span { padding: 9px 16px; font-size: .88rem; }
+.ea-boards { display: grid; gap: 10px; }
+.ea-board { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.ea-ate { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--ink-2); }
+.ea-ate select { width: auto; flex: 1; }
+#ea-boards-box[hidden] { display: none; }
+
+/* WhatsApp semiautomático */
+.whats-lista { display: grid; gap: 10px; }
+.whats-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.whats-row .avatar { flex: none; }
+.whats-row span.nome { flex: 1; min-width: 0; display: grid; }
+.whats-row span.nome small { color: var(--ink-3); font-size: .8rem; }
+.btn-whats { display: inline-flex; align-items: center; gap: 7px; background: #1f8a4c; color: #fff; border-radius: 999px; padding: 8px 14px; font: 500 .86rem var(--sans); text-decoration: none; white-space: nowrap; }
+.btn-whats:hover { background: #17723e; }
+.btn-whats svg { width: 16px; height: 16px; }
+.whats-previa { white-space: pre-wrap; background: var(--taupe-soft); border-radius: 12px; padding: 10px 12px; font-size: .86rem; color: var(--ink-2); margin: 0; }
+
+/* Painel "Hoje" da professora */
+.hoje-side { position: static !important; }
+@media (max-width: 999px) { .dash > .hoje-side { order: -1; border-top: 0; padding-top: 0; } }
+.hoje-data { margin: -10px 0 14px; }
+.hoje-lista { display: grid; gap: 12px; }
+.hoje-aula { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: grid; gap: 10px; box-shadow: var(--shadow); }
+.hoje-aula.is-feita { box-shadow: none; opacity: .85; }
+.hoje-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hoje-top strong { font-family: var(--serif); font-weight: 500; font-size: 1.5rem; }
+.hoje-top strong small { font-family: var(--sans); font-size: .85rem; color: var(--ink-3); margin-left: 2px; }
+.hoje-alunos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hoje-alunos li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .92rem; }
+.hoje-alunos li b { font-weight: 500; }
+.hoje-alunos .tag { font-size: .72rem; }
+.tag.warn { background: #fbeedd; color: #9a5b12; }
+.hoje-acoes { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.hoje-acoes .act svg { width: 15px; height: 15px; }
+.act-forte { background: var(--ink) !important; color: var(--ivory) !important; border-radius: 999px; }
+.pend-banner { display: flex; align-items: center; gap: 10px; background: #fbeedd; color: #7a4710; border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; text-decoration: none; font-size: .88rem; }
+.pend-banner[hidden] { display: none; }
+.pend-banner svg { width: 18px; height: 18px; flex: none; }
+.tile-pend { position: relative; }
+.pend-num { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; background: #c0392b; color: #fff; font: 600 .82rem/26px var(--sans); text-align: center; margin-left: auto; }
+.pend-num[hidden] { display: none; }
+.greet-top { margin-bottom: 22px; }
+/* Pendências */
+.pend-grupos { display: grid; gap: 26px; }
+.pend-grupo .list-head { margin-bottom: 4px; }
+.pend-grupo .list-head .pend-num { margin-left: 10px; }
+.pend-grupo > .hint { margin: 0 0 12px; }
+.pend-itens { display: grid; gap: 8px; }
+.pend-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.pend-item > span { display: grid; gap: 2px; font-size: .9rem; color: var(--ink-2); min-width: 0; }
+.pend-item > span b { color: var(--ink); font-weight: 500; }
+.pend-item .act { white-space: nowrap; }
+.whats-bar { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
+.whats-bar button { display: inline-flex; align-items: center; gap: 6px; background: #1f8a4c; color: #fff; }
+.whats-bar button svg { width: 16px; height: 16px; }
+.slot-tag.ok { background: var(--ok-bg); color: var(--ok); }
+.slot-tag.warn { background: #fbeedd; color: #9a5b12; }
+.item-whats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.item-whats .act svg { width: 15px; height: 15px; }
+.rt-lista { display: grid; gap: 8px; }
+.rt-linha { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 8px; align-items: center; }
+.rt-foot { flex-wrap: wrap; }
+.rt-foot .btn { width: auto; }
+@media (max-width: 520px) { .rt-linha { grid-template-columns: 1fr 1fr; } }
+/* Confirmar aula (aluno) */
+.conf-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 26px 22px; display: grid; gap: 10px; justify-items: start; }
+.conf-card h2 { font-family: var(--serif); font-weight: 500; font-size: 1.7rem; margin: 0; text-transform: capitalize; }
+.conf-hora { font-size: 1.15rem; margin: 0 0 6px; color: var(--ink-2); }
+.conf-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.conf-card .btn { width: auto; padding-inline: 24px; }
+.conf-ok { display: flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 500; margin: 0; }
+.conf-ok svg { width: 18px; height: 18px; }
+.conf-warn { color: #9a5b12; margin: 0; }
+.pay-banner.is-soft { background: #fbeedd; color: #7a4710; border-left-color: #c98a2b; } .pay-banner.is-soft a { color: #7a4710; }
+/* Relatório do mês */
+.rel-mes { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.rel-mes strong { font-family: var(--serif); font-weight: 500; font-size: 1.25rem; text-transform: capitalize; min-width: 180px; text-align: center; }
+.rel-sec { margin-top: 28px; }
+.rel-hw { display: grid; gap: 8px; }
+.rel-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.rel-acoes .btn { width: auto; padding-inline: 24px; }
+.rel-link { display: inline-flex; align-items: center; gap: 6px; }
+@media print {
+  .rel .topbar, .rel .back, .rel .rel-acoes, .rel .rel-mes button, .pay-banner, .bell-wrap, .foot .eyebrow { display: none !important; }
+  body { background: #fff; }
+  .tl-aula, .stat { break-inside: avoid; box-shadow: none; }
+}

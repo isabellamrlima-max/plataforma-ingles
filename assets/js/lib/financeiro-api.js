@@ -185,11 +185,38 @@ export async function meuResumo(uid) {
 }
 
 // ---------- Aviso de pendência (topo de todas as páginas do aluno) ----------
+/** Lembrete antes de virar pendência (ou null). Pacote na última aula / acabou; mensalidade a até 5 dias do vencimento. */
+export function lembretePagamento(r, hoje = hojeTexto()) {
+  if (!r) return null;
+  if (r.mensal) {
+    const a = r.aberta;
+    if (!a || a.aviso_pagamento || a.vencido) return null;
+    const dias = Math.round((new Date(a.venc + "T12:00") - new Date(hoje + "T12:00")) / 86400000);
+    if (dias > 5) return null;
+    return `<strong>Sua mensalidade vence ${dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`}.</strong> <a href="aluno-financeiro.html#pix">Pagar com Pix</a>`;
+  }
+  if (r.situacao === "acabou") return `<strong>Seu pacote de aulas acabou.</strong> <span>Fale com a profa Isabella para renovar.</span>`;
+  if (r.atual && r.atual.restantes === 1 && r.atual.aulas > 1) return `<strong>Seu pacote está na última aula.</strong> <span>Fale com a profa Isabella para renovar.</span>`;
+  return null;
+}
+
 export async function avisoPendencia(p) {
   try {
     const r = await meuResumo(p.id);
     document.querySelector(".pay-banner")?.remove();
-    if (!r.pendente) return r;
+    const bar = document.querySelector(".topbar");
+    const colocar = (el) => (bar ? bar.after(el) : document.body.prepend(el));
+    if (!r.pendente) {
+      // lembretes gentis: pacote no fim ou mensalidade perto de vencer
+      const lembrete = lembretePagamento(r);
+      if (lembrete) {
+        const el = document.createElement("div");
+        el.className = "pay-banner is-soft";
+        el.innerHTML = lembrete;
+        colocar(el);
+      }
+      return r;
+    }
     const el = document.createElement("div");
     const soAnalise = r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento);
     el.className = "pay-banner" + (soAnalise ? " is-waiting" : "");
@@ -200,8 +227,7 @@ export async function avisoPendencia(p) {
       ? `<strong>Pagamento informado.</strong> <span>Aguardando a confirmação da profa Isabella.</span>`
       : `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">${r.naoPagos.length ? "Pagar com Pix" : "Ver detalhes"}</a>`;
     // Abaixo da logo (no topo da tela o iPhone borra o texto, e fica agressivo demais)
-    const bar = document.querySelector(".topbar");
-    bar ? bar.after(el) : document.body.prepend(el);
+    colocar(el);
     return r;
   } catch {
     return null;
