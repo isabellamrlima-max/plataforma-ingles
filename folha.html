@@ -37,6 +37,7 @@
     <span class="done-pill" id="status"></span>
     <span class="hint" id="sync" aria-live="polite"></span>
     <button class="presenca" type="button" id="presenca" hidden></button>
+    <button class="text-link lib-pags" type="button" id="btn-lib" hidden></button>
     <button class="btn btn-soft folha-concluir" type="button" id="btn-concluir" hidden></button>
   </div>
   <p class="folha-aviso" id="aviso-trava" hidden>Este Board foi concluído pela teacher. Fica guardada aqui para você consultar quando quiser.</p>
@@ -47,7 +48,17 @@
       <button type="button" class="tool" data-tool="texto" aria-pressed="false" title="Texto livre: toque na página para escrever">T</button>
       <button type="button" class="tool" data-tool="caneta" aria-pressed="false" title="Caneta"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></button>
       <button type="button" class="tool" data-tool="marca" aria-pressed="false" title="Marca-texto"><span class="hl-ico"></span></button>
-      <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço ou texto para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+      <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço, texto, ✓/✗ ou imagem para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#eraser"/></svg></button>
+      <button type="button" class="tool tool-certo" data-tool="certo" aria-pressed="false" title="Marcar certo (✓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+      <span class="tool-sep"></span>
+      <span class="tam" role="group" aria-label="Tamanho da letra">
+        <button type="button" class="tool tool-tam" id="menor" title="Letra menor">A<small>−</small></button>
+        <span class="tam-val" id="tam-val">100%</span>
+        <button type="button" class="tool tool-tam" id="maior" title="Letra maior">A<small>+</small></button>
+      </span>
+      <button type="button" class="tool" id="btn-img" title="Colar imagem (Ctrl+V) ou escolher do aparelho" hidden><svg aria-hidden="true"><use href="assets/icons/sprite.svg#image"/></svg></button>
+      <input type="file" id="img-file" accept="image/*" hidden>
       <span class="tool-sep"></span>
       <span class="cores" id="cores" hidden></span>
       <span class="tool-sep"></span>
@@ -70,6 +81,23 @@
     <span class="eyebrow">ISpeak by Isabella</span>
   </footer>
 </main>
+<dialog class="sheet" id="dlg-concluir" aria-labelledby="c-title">
+  <form class="sheet-form" id="f-concluir" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Board do aluno</span><h2 id="c-title">Concluir aula</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">O Board fica guardado como gabarito do aluno e ele não consegue mais alterar. Escolha até onde ele pode ver: as páginas seguintes ficam escondidas até você reabrir na próxima aula.</p>
+      <div class="field"><label for="c-ate">O aluno vê</label><select class="input" id="c-ate"></select></div>
+      <p class="aula-aviso" id="c-aula" hidden></p>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="c-save">Concluir aula</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="assets/js/pages/folha.js"></script>
 </body>
 </html>

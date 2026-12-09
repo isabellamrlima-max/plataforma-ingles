@@ -6,7 +6,9 @@
 // folhas/<id>:              { material, titulo, capa, aluno, aluno_nome, aula (id na agenda), data, hora,
 //                             concluida, importado, criado_em, atualizado_em }
 // folhas/<id>/estado/<pNNN>: { n, campos: {campoId: texto}, textos: {id: {x,y,t}},
-//                             tracos: {id: {tipo,cor,d}} }
+//                             tracos: {id: {tipo,cor,d}}, selos: {id: {x,y,tipo,s}} }
+// folhas/<id>/imagens/<id>:  { n, x, y, w, ar, src }  (imagem colada pela professora)
+// folhas/<id>/presenca/aluno: { pagina, ativo, em }
 // O estado fica por página e em "mapas" (não listas): professora e aluno
 // escrevem ao mesmo tempo e o banco junta as mudanças sem um apagar o outro.
 // ============================================================
@@ -23,7 +25,7 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 const daBase = (d) => {
   const a = d.data();
   return { id: d.id, material: a.material, titulo: a.titulo || "Material", capa: a.capa || "", aluno: a.aluno,
-    aluno_nome: a.aluno_nome || "", aula: a.aula || null, data: a.data || "", hora: a.hora || "", concluida: !!a.concluida, importado: !!a.importado,
+    aluno_nome: a.aluno_nome || "", aula: a.aula || null, data: a.data || "", hora: a.hora || "", concluida: !!a.concluida, importado: !!a.importado, liberado_ate: a.liberado_ate ?? null,
     criado_em: iso(a.criado_em) || "", atualizado_em: iso(a.atualizado_em) || "" };
 };
 const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || b.criado_em.localeCompare(a.criado_em));
@@ -35,10 +37,11 @@ export function porPagina(estado, paginas) {
   for (const p of paginas) {
     const campos = {};
     for (const c of p.campos || []) { const v = estado.campos?.[c.id]; if (v) campos[c.id] = v; }
-    const textos = {}, tracos = {};
-    for (const t of estado.textos || []) if (t.n === p.n && t.t) textos[t.id] = { x: t.x, y: t.y, t: t.t };
+    const textos = {}, tracos = {}, selos = {};
+    for (const t of estado.textos || []) if (t.n === p.n && t.t) textos[t.id] = t.s && t.s !== 1 ? { x: t.x, y: t.y, t: t.t, s: t.s } : { x: t.x, y: t.y, t: t.t };
     for (const t of estado.tracos || []) if (t.n === p.n) tracos[t.id] = { tipo: t.tipo, cor: t.cor, d: t.d };
-    r[p.n] = { campos, textos, tracos };
+    for (const t of estado.selos || []) if (t.n === p.n) selos[t.id] = { x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 };
+    r[p.n] = { campos, textos, tracos, selos };
   }
   return r;
 }
@@ -46,16 +49,18 @@ export function porPagina(estado, paginas) {
 export function daPagina(n, pg) {
   return {
     campos: { ...(pg?.campos || {}) },
-    textos: Object.entries(pg?.textos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, t: t.t })),
+    textos: Object.entries(pg?.textos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, t: t.t, s: t.s || 1 })),
     tracos: Object.entries(pg?.tracos || {}).map(([id, t]) => ({ id, n, tipo: t.tipo, cor: t.cor, d: t.d })),
+    selos: Object.entries(pg?.selos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 })),
   };
 }
-export const vazia = () => ({ campos: {}, textos: {}, tracos: {} });
+export const vazia = () => ({ campos: {}, textos: {}, tracos: {}, selos: {} });
 /** Compara duas páginas sem depender da ordem das chaves. */
 const canon = (v) => (v && typeof v === "object" && !Array.isArray(v)
   ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}"
   : JSON.stringify(v ?? null));
-export const iguais = (a, b) => canon(a || vazia()) === canon(b || vazia());
+const norm = (p) => ({ campos: p?.campos || {}, textos: p?.textos || {}, tracos: p?.tracos || {}, selos: p?.selos || {} });
+export const iguais = (a, b) => canon(norm(a)) === canon(norm(b));
 
 // ---------- Criar / listar ----------
 /**
@@ -139,7 +144,7 @@ export async function ouvirEstado(id, aoMudar) {
     snap.docs.forEach((d) => {
       if (d.metadata?.hasPendingWrites) return; // é a nossa própria escrita a caminho
       const pg = d.data();
-      aoMudar(pg.n, { campos: pg.campos || {}, textos: pg.textos || {}, tracos: pg.tracos || {} });
+      aoMudar(pg.n, { campos: pg.campos || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
     });
   });
 }
@@ -161,7 +166,7 @@ export async function salvarPagina(id, n, antes, depois) {
   };
   // partes sem mudança ficam de fora: um mapa vazio no "merge" apagaria o que o outro escreveu
   const dados = { n };
-  for (const k of ["campos", "textos", "tracos"]) { const r = parte(k); if (Object.keys(r).length) dados[k] = r; }
+  for (const k of ["campos", "textos", "tracos", "selos"]) { const r = parte(k); if (Object.keys(r).length) dados[k] = r; }
   await F.setDoc(F.doc(fs, "folhas", id, "estado", pid(n)), dados, { merge: true });
 }
 
@@ -183,19 +188,46 @@ export async function ouvirPresenca(id, aoMudar) {
   });
 }
 
-export async function concluirFolha(id, concluida) {
-  if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) f.concluida = concluida; return demoSave(l); }
+/**
+ * Conclui (trava para o aluno) ou reabre. liberado_ate = última página que o aluno pode ver
+ * depois de concluído (null = todas). Reabrir libera todas de novo.
+ */
+export async function concluirFolha(id, concluida, liberado_ate = null) {
+  const ch = { concluida: !!concluida, liberado_ate: concluida ? liberado_ate : null };
+  if (DEMO) { const l = demoList(); const f = l.find((x) => x.id === id); if (f) Object.assign(f, ch); return demoSave(l); }
   const { fs, F } = await fb();
-  await F.updateDoc(F.doc(fs, "folhas", id), { concluida: !!concluida, atualizado_em: F.serverTimestamp() });
+  await F.updateDoc(F.doc(fs, "folhas", id), { ...ch, atualizado_em: F.serverTimestamp() });
+}
+
+// ---------- Imagens coladas (professora) ----------
+export async function ouvirImagens(id, aoMudar) {
+  if (DEMO) return () => {};
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.collection(fs, "folhas", id, "imagens"), (snap) => {
+    if (snap.metadata?.hasPendingWrites) return;
+    aoMudar(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+export async function salvarImagem(id, im, novo) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  const ref = F.doc(fs, "folhas", id, "imagens", im.id);
+  if (novo) await F.setDoc(ref, { n: im.n, x: im.x, y: im.y, w: im.w, ar: im.ar, src: im.src });
+  else await F.updateDoc(ref, { x: im.x, y: im.y, w: im.w });
+}
+export async function apagarImagem(id, imId) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.deleteDoc(F.doc(fs, "folhas", id, "imagens", imId));
 }
 
 // ---------- Excluir ----------
 async function apagar(ids) {
   const { fs, F } = await fb();
   for (const id of ids) {
-    const est = await F.getDocs(F.collection(fs, "folhas", id, "estado"));
+    const [est, imgs] = await Promise.all([F.getDocs(F.collection(fs, "folhas", id, "estado")), F.getDocs(F.collection(fs, "folhas", id, "imagens"))]);
     const b = F.writeBatch(fs);
-    est.docs.forEach((d) => b.delete(d.ref));
+    [...est.docs, ...imgs.docs].forEach((d) => b.delete(d.ref));
     b.delete(F.doc(fs, "folhas", id, "presenca", "aluno"));
     b.delete(F.doc(fs, "folhas", id));
     await b.commit();

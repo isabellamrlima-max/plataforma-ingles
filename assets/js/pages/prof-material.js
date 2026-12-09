@@ -1,6 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
 import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido } from "../lib/materiais-api.js";
-import { montarLousa, CORES, CORES_MARCA } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, TAMANHOS } from "../lib/lousa.js";
 import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
@@ -82,6 +82,17 @@ if (p && mat) {
       ferramenta === "marca" ? lousa.setCorMarca(c.dataset.cor) : lousa.setCor(c.dataset.cor);
     }
   });
+  // tamanho da letra (texto livre e ✓/✗)
+  const pintarTam = () => { $("tam-val").textContent = `${Math.round(lousa.getTamanho() * 100)}%`; };
+  const mudarTam = (d) => {
+    const i = TAMANHOS.indexOf(lousa.getTamanho());
+    lousa.setTamanho(TAMANHOS[Math.min(Math.max((i < 0 ? 2 : i) + d, 0), TAMANHOS.length - 1)]);
+    pintarTam();
+  };
+  ["menor", "maior"].forEach((b) => $(b).addEventListener("mousedown", (e) => e.preventDefault()));
+  $("menor").addEventListener("click", () => mudarTam(-1));
+  $("maior").addEventListener("click", () => mudarTam(1));
+  pintarTam();
   $("undo").addEventListener("click", () => { if (!lousa.desfazer()) toast("Nada para desfazer."); });
   $("limpar").addEventListener("click", () => {
     const n = lousa.paginaVisivel();

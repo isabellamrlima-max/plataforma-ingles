@@ -1,7 +1,8 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
-import { montarLousa, CORES, CORES_MARCA } from "../lib/lousa.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca } from "../lib/folhas-api.js";
+import { montarLousa, CORES, CORES_MARCA, TAMANHOS } from "../lib/lousa.js";
+import { imagemParaTexto } from "../lib/firebase.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -48,7 +49,10 @@ if (p) {
     $("zona-prof").hidden = !prof;
 
     // ---------- sincronização ----------
-    const paginas = mat.paginasDados;
+    // depois de concluído, o aluno só vê até a página que a professora liberou
+    const limite = !prof && folha.concluida && folha.liberado_ate ? folha.liberado_ate : null;
+    const paginas = limite ? mat.paginasDados.filter((x) => x.n <= limite) : mat.paginasDados;
+    const total = mat.paginasDados.length;
     const servidor = {};          // n → última versão conhecida no banco
     const timers = {};            // n → gravação agendada
     let gravando = 0;
@@ -70,6 +74,15 @@ if (p) {
     }
 
     lousa = montarLousa($("paginas"), paginas, {
+      podeImagens: prof,
+      aoMudarImagem: async (acao, im) => {
+        sync("Salvando…");
+        try {
+          if (acao === "apagar") await apagarImagem(folha.id, im.id);
+          else await salvarImagem(folha.id, im, acao === "novo");
+          sync("Salvo");
+        } catch (err) { sync("Não salvou"); toast(friendlyError(err)); }
+      },
       aoMudar: (estado) => {
         const atual = porPagina(estado, paginas);
         for (const pg of paginas) {
@@ -78,9 +91,16 @@ if (p) {
       },
     });
     pintarCores();
+    if (limite && limite < total) {
+      $("paginas").insertAdjacentHTML("beforeend", `<div class="paginas-trancadas"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#lock"/></svg>
+        <b>Páginas ${limite + 1} a ${total}</b><span>A teacher libera a continuação na próxima aula.</span></div>`);
+    }
 
     // o que chega do outro lado (professora ↔ aluno)
+    const visivel = new Set(paginas.map((x) => x.n));
+    await ouvirImagens(folha.id, (lista) => lousa.setImagens(lista.filter((x) => visivel.has(x.n))));
     await ouvirEstado(folha.id, (n, pg) => {
+      if (!visivel.has(n)) return;                 // página ainda não liberada para o aluno
       if (timers[n]) return;                       // temos mudança nossa a caminho: ela vai junto
       const local = porPagina(lousa.getEstado(), paginas)[n];
       servidor[n] = pg;
@@ -97,15 +117,65 @@ if (p) {
       $("bar").hidden = trava && !prof;
       $("btn-concluir").hidden = !prof;
       $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : "Concluir aula";
+      $("btn-lib").hidden = !(prof && trava);
+      $("btn-lib").textContent = folha.liberado_ate && folha.liberado_ate < total ? `Aluno vê até a página ${folha.liberado_ate} · alterar` : "Aluno vê todas as páginas · alterar";
       // a professora sempre pode mexer; o aluno só enquanto a folha estiver aberta
       if (travaAtual !== (trava && !prof)) { travaAtual = trava && !prof; lousa.setTravada(travaAtual); }
     }
     aplicarTrava();
     await ouvirFolha(folha.id, (f) => {
       const mudou = f.concluida !== folha.concluida;
+      const mudouLimite = (f.concluida && f.liberado_ate) !== (folha.concluida && folha.liberado_ate);
       folha = f; aplicarTrava();
+      if (!prof && mudouLimite) { toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board."); setTimeout(() => location.reload(), 1200); return; }
       if (mudou && !prof) toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board.");
     });
+
+    // ---------- tamanho da letra ----------
+    const pintarTam = () => { $("tam-val").textContent = `${Math.round(lousa.getTamanho() * 100)}%`; };
+    const mudarTam = (d) => {
+      const i = TAMANHOS.indexOf(lousa.getTamanho());
+      lousa.setTamanho(TAMANHOS[Math.min(Math.max((i < 0 ? 2 : i) + d, 0), TAMANHOS.length - 1)]);
+      pintarTam();
+    };
+    // o clique no botão não tira o cursor do texto que está sendo aumentado
+    ["menor", "maior"].forEach((b) => $(b).addEventListener("mousedown", (e) => e.preventDefault()));
+    $("menor").addEventListener("click", () => mudarTam(-1));
+    $("maior").addEventListener("click", () => mudarTam(1));
+    pintarTam();
+
+    // ---------- colar imagem (professora) ----------
+    if (prof) {
+      $("btn-img").hidden = false;
+      const colar = async (blob) => {
+        try {
+          const src = await imagemParaTexto(blob, { max: 1000, qualidade: 0.82 });
+          const ar = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalHeight / i.naturalWidth); i.onerror = () => ok(0.75); i.src = src; });
+          lousa.addImagem(lousa.paginaVisivel(), src, ar);
+          toast("Imagem colada. Arraste para mover; puxe o canto para mudar o tamanho.");
+        } catch { toast("Não consegui usar essa imagem."); }
+      };
+      document.addEventListener("paste", (e) => {
+        if (e.target.closest?.("input, textarea, [contenteditable]") && ![...(e.clipboardData?.items || [])].some((i) => i.type.startsWith("image/"))) return;
+        const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+        if (!item) return;
+        e.preventDefault();
+        colar(item.getAsFile());
+      });
+      $("btn-img").addEventListener("click", async () => {
+        // tenta a área de transferência (print ou imagem copiada); se não der, escolhe do aparelho
+        try {
+          if (navigator.clipboard?.read) {
+            for (const it of await navigator.clipboard.read()) {
+              const tipo = it.types.find((t) => t.startsWith("image/"));
+              if (tipo) return colar(await it.getType(tipo));
+            }
+          }
+        } catch {}
+        $("img-file").click();
+      });
+      $("img-file").addEventListener("change", () => { const f = $("img-file").files[0]; if (f) colar(f); $("img-file").value = ""; });
+    }
 
     // ---------- onde o aluno está ----------
     if (!prof && folha.aluno === p.id) {
@@ -147,28 +217,57 @@ if (p) {
       });
     }
 
-    $("btn-concluir").addEventListener("click", async () => {
-      const novo = !folha.concluida;
-      $("btn-concluir").disabled = true;
-      try {
-        // a aula ligada a este Board ainda está só agendada: concluir marca como dada (desconta do pacote)
-        let marcarDada = null;
-        if (novo && folha.aula) {
-          const { obterItem } = await import("../lib/agenda-api.js");
-          const aula = await obterItem(folha.aula).catch(() => null);
-          if (aula?.status === "agendada") marcarDada = aula;
+    // ---------- concluir (com até qual página o aluno vê) / reabrir ----------
+    const dlgC = $("dlg-concluir");
+    dlgC.querySelectorAll("[data-close]").forEach((x) => x.addEventListener("click", () => dlgC.close()));
+    let soAlterar = false, aulaParaDar = null;
+    async function abrirConcluir(alterar) {
+      soAlterar = alterar;
+      // sugestão: a última página em que alguém escreveu ou riscou
+      const est = porPagina(lousa.getEstado(), paginas);
+      const usadas = Object.entries(est).filter(([, v]) => !iguais(v, vazia())).map(([n]) => Number(n));
+      const sugestao = folha.liberado_ate || (usadas.length ? Math.max(...usadas) : lousa.paginaVisivel());
+      $("c-ate").innerHTML = mat.paginasDados.map((x) => `<option value="${x.n}" ${x.n === sugestao ? "selected" : ""}>Até a página ${x.n}${x.n === total ? " (todas)" : ""}</option>`).join("");
+      $("c-title").textContent = alterar ? "Páginas liberadas" : "Concluir aula";
+      $("c-save").textContent = alterar ? "Salvar" : "Concluir aula";
+      $("c-aula").hidden = true; aulaParaDar = null;
+      dlgC.showModal();
+      if (!alterar && folha.aula) {
+        const { obterItem } = await import("../lib/agenda-api.js");
+        const aula = await obterItem(folha.aula).catch(() => null);
+        if (aula?.status === "agendada") {
+          aulaParaDar = aula;
+          $("c-aula").hidden = false;
+          $("c-aula").textContent = `A aula de ${dataBr(aula.data)} às ${aula.hora} também será marcada como dada na Agenda (desconta 1 aula do pacote).`;
         }
-        const msg = "Concluir a aula? O Board fica guardado como gabarito do aluno e ele não consegue mais alterar."
-          + (marcarDada ? `\n\nA aula de ${dataBr(marcarDada.data)} às ${marcarDada.hora} também será marcada como dada na Agenda (desconta 1 aula do pacote).` : "");
-        if (novo && !confirm(msg)) return;
-        if (marcarDada) {
+      }
+    }
+    $("f-concluir").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ate = Number($("c-ate").value);
+      const liberado = ate >= total ? null : ate;
+      $("c-save").disabled = true;
+      try {
+        if (!soAlterar && aulaParaDar) {
           const { alunosSemPacoteParaAula } = await import("../lib/financeiro-api.js");
-          const falta = await alunosSemPacoteParaAula(marcarDada);
+          const falta = await alunosSemPacoteParaAula(aulaParaDar);
           if (falta.length) { toast("Sem pacote ativo para esta aula. Crie o pacote em Financeiro."); setTimeout(() => location.assign(`prof-financeiro.html?novo=${encodeURIComponent(falta[0])}`), 1200); return; }
           const { definirStatus } = await import("../lib/agenda-api.js");
-          await definirStatus(marcarDada.id, "realizada");
+          await definirStatus(aulaParaDar.id, "realizada");
         }
-        await concluirFolha(folha.id, novo); folha.concluida = novo; aplicarTrava(); toast(novo ? (marcarDada ? "Aula concluída e marcada como dada." : "Aula concluída. Board guardado.") : "Board reaberto para o aluno."); }
+        await concluirFolha(folha.id, true, liberado);
+        Object.assign(folha, { concluida: true, liberado_ate: liberado });
+        aplicarTrava(); dlgC.close();
+        toast(soAlterar ? "Páginas liberadas atualizadas." : aulaParaDar ? "Aula concluída e marcada como dada." : "Aula concluída. Board guardado.");
+      } catch (err) { toast(friendlyError(err)); }
+      finally { $("c-save").disabled = false; }
+    });
+    $("btn-lib").addEventListener("click", () => abrirConcluir(true));
+    $("btn-concluir").addEventListener("click", async () => {
+      if (!folha.concluida) return abrirConcluir(false);
+      if (!confirm("Reabrir o Board? O aluno volta a poder escrever e vê todas as páginas.")) return;
+      $("btn-concluir").disabled = true;
+      try { await concluirFolha(folha.id, false); Object.assign(folha, { concluida: false, liberado_ate: null }); aplicarTrava(); toast("Board reaberto para o aluno."); }
       catch (err) { toast(friendlyError(err)); }
       finally { $("btn-concluir").disabled = false; }
     });

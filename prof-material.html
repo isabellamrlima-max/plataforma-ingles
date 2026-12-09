@@ -60,7 +60,15 @@
       <button type="button" class="tool" data-tool="texto" aria-pressed="false" title="Texto livre: toque na página para escrever">T</button>
       <button type="button" class="tool" data-tool="caneta" aria-pressed="false" title="Caneta"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></button>
       <button type="button" class="tool" data-tool="marca" aria-pressed="false" title="Marca-texto"><span class="hl-ico"></span></button>
-      <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço ou texto para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+      <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço, texto, ✓/✗ ou imagem para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#eraser"/></svg></button>
+      <button type="button" class="tool tool-certo" data-tool="certo" aria-pressed="false" title="Marcar certo (✓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+      <span class="tool-sep"></span>
+      <span class="tam" role="group" aria-label="Tamanho da letra">
+        <button type="button" class="tool tool-tam" id="menor" title="Letra menor">A<small>−</small></button>
+        <span class="tam-val" id="tam-val">100%</span>
+        <button type="button" class="tool tool-tam" id="maior" title="Letra maior">A<small>+</small></button>
+      </span>
       <span class="tool-sep"></span>
       <span class="cores" id="cores"></span>
       <span class="tool-sep"></span>

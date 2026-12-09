@@ -5,23 +5,34 @@
 // criados e apagados.
 //
 // Estado (o que foi feito numa folha):
-//   { campos: { <campoId>: "texto" }, textos: [{ id, n, x, y, t }], tracos: [{ id, n, tipo, cor, d }] }
-// Coordenadas de textos: frações da página. Traços: caminho SVG no viewBox 1000 × (1000·h/w).
+//   { campos: { <campoId>: "texto" }, textos: [{ id, n, x, y, t, s }], tracos: [{ id, n, tipo, cor, d }],
+//     selos: [{ id, n, x, y, tipo: "certo"|"errado", s }] }
+// Coordenadas de textos e selos: frações da página (s = tamanho, 1 = normal).
+// Traços: caminho SVG no viewBox 1000 × (1000·h/w).
+// Imagens coladas (só no Board do aluno, pela professora) ficam fora do estado:
+//   [{ id, n, x, y, w, ar, src }] — x, y, w em frações da página; ar = altura/largura da imagem.
 // ============================================================
 const NS = "http://www.w3.org/2000/svg";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rid = () => Math.random().toString(36).slice(2, 9);
 export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f" };
 export const CORES_MARCA = { amarelo: "#ffe14d", verde: "#9be7a1", rosa: "#ffb3c7" };
+export const TAMANHOS = [0.6, 0.8, 1, 1.3, 1.7, 2.2, 3];
+const SVG_SELO = {
+  certo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  errado: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/></svg>`,
+};
 
 export function montarLousa(raiz, paginas, opcoes = {}) {
-  const { aoMudar, aoMudarCampos, somenteLeitura = false } = opcoes;
+  const { aoMudar, aoMudarCampos, aoMudarImagem, somenteLeitura = false, podeImagens = false } = opcoes;
   let modo = opcoes.modo || "testar";          // "testar" | "ajustar"
-  let ferramenta = "digitar";                  // digitar | texto | caneta | marca | borracha
+  let ferramenta = "digitar";                  // digitar | texto | caneta | marca | borracha | certo | errado
   let cor = CORES.vermelho;
   let corMarca = CORES_MARCA.amarelo;
   let travada = somenteLeitura;
-  let estado = { campos: {}, textos: [], tracos: [] };
+  let estado = { campos: {}, textos: [], tracos: [], selos: [] };
+  let imagens = [];
+  let tamanho = 1;
   const historico = [];
   const porN = Object.fromEntries(paginas.map((p) => [p.n, p]));
 
@@ -59,13 +70,23 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       svg.innerHTML = "";
       return;
     }
+    const pw = p.w / p.h; // altura da imagem em % da página = w · ar · (largura/altura da página)
+    const editaImg = podeImagens && !travada;
     layer.innerHTML =
       p.campos.map((c) => `<input class="campo" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""}
           style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%;--fh:${c.h * 100}" value="${esc(estado.campos[c.id] || "")}" aria-label="Resposta">`).join("")
-      + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%"
+      + (estado.selos || []).filter((t) => t.n === n).map((t) => `<span class="selo selo-${t.tipo === "errado" ? "errado" : "certo"}" data-sl="${esc(t.id)}"
+          style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
+      + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
       + (p.links || []).map((l) => `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"
-          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="Abrir vídeo">▶ Vídeo</a>`).join("");
+          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="Abrir vídeo">▶ Vídeo</a>`).join("")
+      // imagens coladas ficam por cima (a professora arrasta para o lado se cobrir algo)
+      + imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img" data-i="${esc(im.id)}"
+          style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
+          <img src="${esc(im.src)}" alt="" draggable="false">
+          ${editaImg ? `<button type="button" class="img-x" data-irm="${esc(im.id)}" aria-label="Apagar imagem">×</button><span class="img-h" data-ih="${esc(im.id)}"></span>` : ""}
+        </div>`).join("");
     svg.innerHTML = estado.tracos.filter((t) => t.n === n).map((t) => `<path data-k="${esc(t.id)}" d="${esc(t.d)}"
         class="${t.tipo === "marca" ? "tr-marca" : "tr-caneta"}" stroke="${esc(t.cor)}"/>`).join("");
   }
@@ -122,12 +143,25 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (modo === "ajustar") return iniciarAjuste(ev, st, n);
 
     if (ferramenta === "borracha") {
-      const alvo = ev.target.closest("path[data-k], .texto-livre");
+      const alvo = ev.target.closest("path[data-k], .texto-livre, .selo, .lousa-img");
       if (!alvo) return;
       ev.preventDefault();
+      if (alvo.dataset.i) { if (podeImagens) apagarImagem(alvo.dataset.i); return; }
       guardar();
       if (alvo.dataset.k) estado.tracos = estado.tracos.filter((t) => t.id !== alvo.dataset.k);
+      else if (alvo.dataset.sl) estado.selos = estado.selos.filter((t) => t.id !== alvo.dataset.sl);
       else estado.textos = estado.textos.filter((t) => t.id !== alvo.dataset.t);
+      pintarPagina(n); avisar();
+      return;
+    }
+    // imagem colada: mover, mudar o tamanho ou apagar (professora, com "Aa" ou "T")
+    const im = ev.target.closest(".lousa-img");
+    if (im && podeImagens && (ferramenta === "digitar" || ferramenta === "texto")) return iniciarImagem(ev, st, n, im);
+    if (ferramenta === "certo" || ferramenta === "errado") {
+      ev.preventDefault();
+      const f = fracao(ev, st);
+      guardar();
+      estado.selos.push({ id: rid(), n, x: f.x, y: f.y, tipo: ferramenta, s: tamanho });
       pintarPagina(n); avisar();
       return;
     }
@@ -149,11 +183,11 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("click", (ev) => {
     if (ferramenta !== "texto" || modo === "ajustar" || travada) return;
     const st = ev.target.closest(".lousa-stage");
-    if (!st || ev.target.closest(".texto-livre, .campo, .lousa-link")) return;
+    if (!st || ev.target.closest(".texto-livre, .campo, .lousa-link, .lousa-img")) return;
     const n = Number(st.parentElement.dataset.n);
     const f = fracao(ev, st);
     guardar();
-    const t = { id: rid(), n, x: f.x, y: Math.max(f.y - 0.02, 0), t: "" };
+    const t = { id: rid(), n, x: f.x, y: Math.max(f.y - 0.02 * tamanho, 0), t: "", s: tamanho };
     estado.textos.push(t);
     pintarPagina(n);
     st.querySelector(`[data-t="${t.id}"]`)?.focus();
@@ -262,12 +296,74 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("pointerup", fimAjuste);
   raiz.addEventListener("pointercancel", fimAjuste);
 
+  // ---------- imagens coladas ----------
+  let arrastoImg = null;
+  function apagarImagem(id) {
+    const im = imagens.find((x) => x.id === id);
+    if (!im) return;
+    imagens = imagens.filter((x) => x !== im);
+    pintarPagina(im.n);
+    aoMudarImagem?.("apagar", im);
+  }
+  function iniciarImagem(ev, st, n, el) {
+    const img = imagens.find((x) => x.id === el.dataset.i);
+    if (!img || travada) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (ev.target.closest("[data-irm]")) return apagarImagem(img.id);
+    try { st.setPointerCapture?.(ev.pointerId); } catch {}
+    const f = fracao(ev, st);
+    arrastoImg = { img, st, n, el, f0: f, x0: img.x, y0: img.y, w0: img.w, tipo: ev.target.closest("[data-ih]") ? "tamanho" : "mover" };
+  }
+  raiz.addEventListener("pointermove", (ev) => {
+    if (!arrastoImg) return;
+    const a = arrastoImg, f = fracao(ev, a.st), im = a.img;
+    if (a.tipo === "mover") { im.x = Math.min(Math.max(a.x0 + f.x - a.f0.x, -im.w / 2), 1 - im.w / 2); im.y = Math.min(Math.max(a.y0 + f.y - a.f0.y, 0), 0.98); }
+    else im.w = Math.min(Math.max(a.w0 + f.x - a.f0.x, 0.05), 1);
+    const p = porN[a.n];
+    Object.assign(a.el.style, { left: im.x * 100 + "%", top: im.y * 100 + "%", width: im.w * 100 + "%", height: im.w * im.ar * (p.w / p.h) * 100 + "%" });
+  });
+  const fimImagem = () => {
+    if (!arrastoImg) return;
+    const a = arrastoImg; arrastoImg = null;
+    if (a.img.x !== a.x0 || a.img.y !== a.y0 || a.img.w !== a.w0) aoMudarImagem?.("mover", a.img);
+  };
+  raiz.addEventListener("pointerup", fimImagem);
+  raiz.addEventListener("pointercancel", fimImagem);
+
   // ---------- API ----------
   aplicarClasses();
   pintarTudo();
   return {
     getEstado: () => JSON.parse(snap()),
-    setEstado(novo) { estado = { campos: {}, textos: [], tracos: [], ...(novo || {}) }; pintarTudo(); },
+    setEstado(novo) { estado = { campos: {}, textos: [], tracos: [], selos: [], ...(novo || {}) }; pintarTudo(); },
+    /** Imagens vindas do banco (a que está sendo arrastada fica como está). */
+    setImagens(lista) {
+      const arrastando = arrastoImg?.img;
+      imagens = lista.map((im) => (arrastando && im.id === arrastando.id ? arrastando : im));
+      const ns = new Set([...lista.map((x) => x.n)]);
+      paginas.forEach((p) => { if (ns.has(p.n) || raiz.querySelector(`.lousa-pg[data-n="${p.n}"] .lousa-img`)) { if (!(arrastando && arrastando.n === p.n)) pintarPagina(p.n); } });
+    },
+    /** Cola uma imagem na página n (centralizada). src = data URL; ar = altura/largura. */
+    addImagem(n, src, ar) {
+      const p = porN[n];
+      let w = 0.5; const hFr = w * ar * (p.w / p.h);
+      if (hFr > 0.6) w = 0.6 / (ar * (p.w / p.h));
+      const im = { id: rid(), n, x: (1 - w) / 2, y: 0.2, w, ar, src };
+      imagens.push(im);
+      pintarPagina(n);
+      aoMudarImagem?.("novo", im);
+      return im;
+    },
+    /** Tamanho da letra (texto livre) e dos ✓/✗: vale para os próximos e para o texto em que o cursor está. */
+    setTamanho(v) {
+      tamanho = v;
+      const el = document.activeElement;
+      if (el?.matches?.(".texto-livre") && raiz.contains(el)) {
+        const t = estado.textos.find((x) => x.id === el.dataset.t);
+        if (t) { guardar(); t.s = v; el.style.setProperty("--s", v); avisar(); }
+      }
+    },
+    getTamanho: () => tamanho,
     /** Troca o que está numa página (mudança vinda do outro lado), sem tirar o cursor de quem está digitando. */
     setPagina(n, parte) {
       const ativo = document.activeElement;
@@ -278,13 +374,14 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       Object.assign(estado.campos, parte.campos || {});
       estado.textos = estado.textos.filter((t) => t.n !== n).concat(parte.textos || []);
       estado.tracos = estado.tracos.filter((t) => t.n !== n).concat(parte.tracos || []);
+      estado.selos = (estado.selos || []).filter((t) => t.n !== n).concat(parte.selos || []);
       let sel = null;
       if (foco) {
         // o que está sendo digitado agora vale mais do que o que chegou
         if (foco.dataset.c) estado.campos[foco.dataset.c] = foco.value;
         else {
           const t = estado.textos.find((x) => x.id === foco.dataset.t);
-          if (t) t.t = foco.textContent; else estado.textos.push({ id: foco.dataset.t, n, x: parseFloat(foco.style.left) / 100, y: parseFloat(foco.style.top) / 100, t: foco.textContent });
+          if (t) t.t = foco.textContent; else estado.textos.push({ id: foco.dataset.t, n, x: parseFloat(foco.style.left) / 100, y: parseFloat(foco.style.top) / 100, t: foco.textContent, s: Number(foco.style.getPropertyValue("--s")) || 1 });
         }
         sel = foco.dataset.c ? [foco.selectionStart, foco.selectionEnd] : null;
       }
@@ -307,13 +404,14 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     desfazer() {
       const ant = historico.pop();
       if (!ant) return false;
-      estado = JSON.parse(ant); pintarTudo(); avisar();
+      estado = { selos: [], ...JSON.parse(ant) }; pintarTudo(); avisar();
       return true;
     },
     limparPagina(n) {
       guardar();
       estado.tracos = estado.tracos.filter((t) => t.n !== n);
       estado.textos = estado.textos.filter((t) => t.n !== n);
+      estado.selos = estado.selos.filter((t) => t.n !== n);
       porN[n].campos.forEach((c) => delete estado.campos[c.id]);
       pintarPagina(n); avisar();
     },

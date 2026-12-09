@@ -1189,3 +1189,38 @@ body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 .lousa-num.aluno-aqui::after { content: attr(data-quem); }
 .lousa-num.aluno-aqui { font-size: 0; padding: 3px 10px; }
 .lousa-num.aluno-aqui::after { font-size: .72rem; }
+
+/* ✓ / ✗, tamanho da letra e imagens coladas */
+.tool-certo { color: #2e9d6b; }
+.tool-errado { color: #e5484d; }
+.tool-certo[aria-pressed="true"] { background: #2e9d6b; border-color: #2e9d6b; color: #fff; }
+.tool-errado[aria-pressed="true"] { background: #e5484d; border-color: #e5484d; color: #fff; }
+.tool-certo svg, .tool-errado svg { width: 20px; height: 20px; }
+.tam { display: inline-flex; align-items: center; gap: 4px; }
+.tool-tam { display: inline-flex; align-items: baseline; justify-content: center; font: 600 1rem var(--serif); }
+.tool-tam small { font: 700 .8rem var(--sans); margin-left: 1px; }
+.tam-val { min-width: 42px; text-align: center; font-size: .78rem; color: var(--ink-3); }
+.selo { position: absolute; width: calc(5.2cqh * var(--s, 1)); height: calc(5.2cqh * var(--s, 1)); transform: translate(-50%, -50%); display: block; pointer-events: none; }
+.selo svg { width: 100%; height: 100%; display: block; }
+.selo-certo { color: #2e9d6b; }
+.selo-errado { color: #e5484d; }
+.texto-livre { font-size: calc(3.4cqh * var(--s, 1)); }
+.lousa-img { position: absolute; touch-action: none; cursor: move; }
+.lousa-img img { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; border-radius: 4px; }
+.img-x { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #c0392b; color: #fff; font-size: 16px; line-height: 1; cursor: pointer; padding: 0; opacity: 0; transition: opacity .15s; }
+.img-h { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; background: #c0392b; border-radius: 4px; cursor: nwse-resize; opacity: 0; transition: opacity .15s; }
+.lousa-img:hover { outline: 2px dashed rgba(192, 57, 43, .6); }
+.lousa-img:hover .img-x, .lousa-img:hover .img-h, .lousa-img:focus-within .img-x { opacity: 1; }
+@media (pointer: coarse) { .img-x, .img-h { opacity: 1; } }
+.lousa[data-ferramenta="certo"] .lousa-stage, .lousa[data-ferramenta="errado"] .lousa-stage { cursor: copy; }
+.lousa[data-ferramenta="certo"] .lousa-layer > *, .lousa[data-ferramenta="errado"] .lousa-layer > * { pointer-events: none; }
+.lousa[data-ferramenta="borracha"] .selo { pointer-events: auto; cursor: pointer; }
+.lousa[data-ferramenta="borracha"] .selo:hover { opacity: .3; }
+.lousa[data-ferramenta="borracha"] .lousa-img:hover { opacity: .4; }
+.lousa[data-ferramenta="caneta"] .lousa-img, .lousa[data-ferramenta="marca"] .lousa-img { cursor: crosshair; }
+.paginas-trancadas { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 30px 18px; border: 2px dashed var(--line); border-radius: var(--radius); color: var(--ink-3); }
+.paginas-trancadas svg { width: 26px; height: 26px; }
+.paginas-trancadas b { font-family: var(--serif); font-weight: 500; font-size: 1.2rem; color: var(--ink); }
+.lib-pags { font-size: .82rem; }
+.aula-aviso { background: #fbeedd; color: #9a5b12; border-radius: 12px; padding: 10px 14px; font-size: .88rem; margin: 0; }
+.aula-aviso[hidden] { display: none; }

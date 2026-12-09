@@ -61,6 +61,10 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - **Tempo real** (`folha.html`): cada lado grava só o que mudou (`setDoc` com `merge` + `deleteField`) e escuta o outro (`onSnapshot`).
 - **Onde o aluno está:** a página do aluno grava `folhas/<id>/presenca/aluno` (`pagina`, `ativo`, `em`) ao rolar e a cada 25 s. A professora vê "Ana está na página 3", e o número da página fica verde.
 - **Celular:** com caneta ou marca-texto, um dedo desenha e dois dedos rolam a página.
+- **✓ e ✗:** carimbos verde e vermelho (`selos` no estado da página). A borracha apaga.
+- **Tamanho da letra:** A− e A+ (de 60% a 300%). Vale para o texto em que o cursor está e para os próximos textos, ✓ e ✗.
+- **Colar imagem (professora):** Ctrl+V ou o botão de imagem cola o print ou a figura copiada na página que está na tela. No celular, o botão abre a galeria. A imagem é reduzida para até 1000 px e fica em `folhas/<id>/imagens/<id>`. Arrastar move, o canto muda o tamanho, e × ou a borracha apagam.
+- **Concluir aula → até qual página o aluno vê** (`liberado_ate`). As páginas seguintes ficam escondidas para o aluno ("A teacher libera a continuação na próxima aula"). "Aluno vê até a página X · alterar" muda o limite sem reabrir. Reabrir libera todas.
 - **Importar PDF preenchido:** para guardar gabaritos antigos. A professora escolhe o aluno e a aula (ou uma data, se a aula não estiver na agenda). As anotações do PDF viram o Board concluído do aluno:
   - texto digitado em cima de uma lacuna vira a resposta do campo; o resto vira texto livre;
   - caneta vira traço; marca-texto vira marca-texto.
