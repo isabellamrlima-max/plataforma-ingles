@@ -66,6 +66,10 @@ const ROTULO_ST = { agendada: "Agendada", realizada: "Dada", falta: "Faltou", ca
 
 function tagDaAula(a) {
   if (a.status !== "agendada") return `<span class="ag-tag">${ROTULO_ST[a.status]}</span>`;
+  if (a.data === hojeTexto()) {
+    const agora = new Date().getHours() * 60 + new Date().getMinutes(), ini = minutos(a.hora);
+    if (agora >= ini && agora < ini + Number(a.duracao || 60)) return `<span class="ag-tag em-aula"><i class="pulso"></i>Em aula</span>`;
+  }
   if (Object.values(a.confirmacoes || {}).includes("remarcar")) return `<span class="ag-tag warn">Pediu para remarcar</span>`;
   if (a.alunos.length && a.alunos.every((u) => a.confirmacoes?.[u] === "confirmada")) return `<span class="ag-tag">Confirmada ✓</span>`;
   return `<span class="ag-tag">Agendada</span>`;

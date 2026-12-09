@@ -6,6 +6,7 @@ import { folhasDoAluno, daAula } from "../lib/folhas-api.js";
 import { minhaAgenda, STATUS } from "../lib/agenda-api.js";
 import { minhasAulas } from "../lib/aulas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
+import { abrirCorrecao } from "../lib/correcao-ui.js";
 
 setTitle("Aluno");
 registerSW();
@@ -37,7 +38,9 @@ function renderStats() {
   $("stats").innerHTML = tiles.map(([l, v]) => `<div class="stat"><span class="eyebrow">${l}</span><b>${v}</b></div>`).join("");
 }
 
+const aCorrigir = (t) => t.pendente_correcao && !t.correcao && t.nota_professora == null;
 function tagNota(t) {
+  if (aCorrigir(t)) return `<span class="tag warn">A corrigir</span>${t.notaFinal !== null ? ` <span class="hint">parcial ${nota(t.notaFinal)}</span>` : ""}`;
   if (t.notaFinal === null) return `<span class="tag done">Enviado</span>`;
   const cls = t.notaFinal >= 7 ? "pub" : t.notaFinal >= 5 ? "done" : "bad";
   return `<span class="tag ${cls}">Nota ${nota(t.notaFinal)}</span>`;
@@ -57,7 +60,7 @@ function renderTentativas() {
           <div class="attempt-score">
             ${tagNota(t)}
             ${t.automaticas ? `<span class="hint">${t.acertos} de ${t.automaticas} certas</span>` : ""}
-            ${t.pendente_correcao ? `<span class="hint">· tem resposta escrita</span>` : ""}
+            ${t.pendente_correcao ? `<button class="act ${aCorrigir(t) ? "act-forte" : ""}" type="button" data-corrigir="${esc(t.id)}">${icon("edit")}${aCorrigir(t) ? "Corrigir resposta escrita" : "Ver / mudar correção"}</button>` : ""}
           </div>
         </div>
         <span class="attempt-toggle" aria-hidden="true"></span>
@@ -202,6 +205,11 @@ if (p) {
   });
 
   $("attempts").addEventListener("toggle", (e) => { if (e.target.open) abrir(e.target); }, true);
+  $("attempts").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-corrigir]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (await abrirCorrecao(b.dataset.corrigir, (dados.aluno?.nome || "").split(" ")[0])) location.reload();
+  });
 }
 
 // ---------- Limpar histórico / excluir aluno ----------

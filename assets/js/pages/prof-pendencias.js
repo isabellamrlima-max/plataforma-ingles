@@ -6,6 +6,7 @@ import { deTexto } from "../lib/agenda-api.js";
 import { brl } from "../lib/financeiro-api.js";
 import { nomeMesCurto } from "../lib/mensal-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { abrirCorrecao } from "../lib/correcao-ui.js";
 
 setTitle("Pendências");
 registerSW();
@@ -44,6 +45,9 @@ async function carregar() {
       linha(`<b>${esc(nome(uid))}</b>${r.mensal ? `Mensalidade em atraso · ${r.atrasadas.map((l) => nomeMesCurto(l.mes)).join(", ")} · ${brl(r.aReceber)}` : r.semPacote.length ? `${r.semPacote.length} aula(s) sem pacote` : `Pacote não pago · ${brl(r.aReceber)}`}`, `<a class="act" href="prof-financeiro.html">Financeiro</a>`))),
     bloco("Para renovar", "Pacote no fim: ofereça o próximo.", g.renovar.map(({ uid, r }) =>
       linha(`<b>${esc(nome(uid))}</b>${r.situacao === "acabou" ? "Pacote acabou" : "Última aula do pacote"}`, `<a class="act" href="prof-financeiro.html?novo=${encodeURIComponent(uid)}">${icon("plus")}Novo pacote</a>`))),
+    bloco("Homework para corrigir", "Tem resposta escrita: marque certo, parcialmente certo ou errado (a correção escrita é opcional).", g.corrigir.map((e) =>
+      linha(`<b>${esc(nome(e.aluno))}</b>${esc(e.titulo)} · enviado em ${e.enviado_em?.toDate ? e.enviado_em.toDate().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : ""}`,
+        `<button class="act act-forte" type="button" data-corrigir="${esc(e.id)}" data-nome="${esc(firstName(nome(e.aluno)))}">${icon("edit")}Corrigir</button>`))),
     bloco("Homework feito", `O aluno fez e a nota saiu sozinha. Toque em “Visto” para tirar da lista.${g.feitos.length > 1 ? ` <button class="text-link" type="button" data-visto-todos>Marcar todos como vistos</button>` : ""}`, g.feitos.map((e) =>
       linha(`<b>${esc(nome(e.aluno))}</b>${esc(e.titulo)}${e.nota_final != null ? ` · nota ${String(e.nota_final).replace(".", ",")}` : ""} · ${e.enviado_em?.toDate ? e.enviado_em.toDate().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : ""}`,
         `<span class="pend-acoes"><a class="act" href="prof-aluno.html?id=${encodeURIComponent(e.aluno)}">Ver</a><button class="act act-forte" type="button" data-visto="${esc(e.id)}">${icon("check")}Visto</button></span>`))),
@@ -56,6 +60,8 @@ if (p) {
   try { alunos = await listarAlunosBasico(); } catch {}
   await carregar();
   $("grupos").addEventListener("click", async (e) => {
+    const c = e.target.closest("[data-corrigir]");
+    if (c) { if (await abrirCorrecao(c.dataset.corrigir, c.dataset.nome)) await carregar(); return; }
     const v = e.target.closest("[data-visto], [data-visto-todos]");
     if (v) {
       const ids = v.dataset.visto ? [v.dataset.visto] : dados.grupos.feitos.map((x) => x.id);

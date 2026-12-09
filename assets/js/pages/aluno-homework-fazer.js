@@ -64,7 +64,14 @@ function avisoTopo() {
         : " Refaça as questões com calma.";
     if (certas) txt += ` <button class="text-link" type="button" id="do-zero">Refazer tudo do zero</button>`;
   }
-  if (e.comentario) txt += `<br><i>Professora:</i> ${esc(e.comentario)}`;
+  // correção da teacher nas respostas escritas
+  const corr = ultima?.correcao;
+  if (corr) {
+    const rot = { certo: "✓ Certo", parcial: "◐ Parcialmente certo", errado: "✗ Errado" };
+    const ls = hw.questoes.filter((q) => corr[q.id]).map((q) => `<li><b>${esc(q.enunciado || "Resposta escrita")}</b> — ${rot[corr[q.id].r] || ""}${corr[q.id].obs ? `<br><span class="corr-obs">${esc(corr[q.id].obs)}</span>` : ""}</li>`);
+    if (ls.length) txt += `<ul class="corr-lista">${ls.join("")}</ul>`;
+  } else if (e.pendente_correcao && e.nota_professora == null) txt += `<br><small>Sua resposta escrita está aguardando a correção da teacher.</small>`;
+  if (e.comentario) txt += `<br><i>Teacher:</i> ${esc(e.comentario)}`;
   box.hidden = false;
   box.innerHTML = txt;
   $("do-zero")?.addEventListener("click", () => {

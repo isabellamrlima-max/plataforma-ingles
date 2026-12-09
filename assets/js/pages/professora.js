@@ -61,7 +61,14 @@ if (p) {
         const c = aula.confirmacoes?.[uid];
         return c === "confirmada" ? `<span class="tag pub">Confirmou</span>` : c === "remarcar" ? `<span class="tag warn">Pediu para remarcar</span>` : "";
       };
-      const selo = (a) => a.status === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill warn">Agendada</span>`;
+      // "Em aula": no horário da aula, ou com o Board dela já iniciado hoje
+      const agoraMin = new Date().getHours() * 60 + new Date().getMinutes();
+      const minDe = (h) => { const [x, y] = h.split(":").map(Number); return x * 60 + y; };
+      const hojeD = new Date().toDateString();
+      const emAula = (a) => a.status === "agendada" && (
+        (agoraMin >= minDe(a.hora) && agoraMin < minDe(a.hora) + Number(a.duracao || 60))
+        || folhas.some((f) => daAula(f, a.id) && f.aula === a.id && !f.preparada && !f.reabrir && !f.concluida && f.iniciado_em && new Date(f.iniciado_em).toDateString() === hojeD));
+      const selo = (a) => emAula(a) ? `<span class="done-pill em-aula"><i class="pulso"></i>Em aula</span>` : a.status === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill warn">Agendada</span>`;
       box.innerHTML = ativas.length ? ativas.map((a) => {
         const bs = folhas.filter((f) => daAula(f, a.id));
         const link = linkDaAula(a, sala);

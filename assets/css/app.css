@@ -1553,3 +1553,25 @@ body.em-apresentacao { overflow: hidden; }
 }
 .alert.warn { background: #fdf1dc; color: #7a4b0c; }
 .alert a.text-link { color: inherit; font-weight: 600; }
+/* correção de resposta escrita */
+.cr-q { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; margin: 0 0 12px; display: grid; gap: 10px; background: var(--ivory); }
+.cr-q legend { padding: 0 6px; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.cr-enunciado { margin: 0; font-family: var(--serif); font-size: 1.05rem; }
+.cr-resp { white-space: pre-wrap; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: .95rem; }
+.cr-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.cr-opt { position: relative; }
+.cr-opt input { position: absolute; opacity: 0; }
+.cr-opt span { display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card, #fff); cursor: pointer; font-size: .9rem; }
+.cr-certo input:checked + span { background: #2e9d6b; border-color: #2e9d6b; color: #fff; }
+.cr-parcial input:checked + span { background: #d99a2b; border-color: #d99a2b; color: #fff; }
+.cr-errado input:checked + span { background: #e5484d; border-color: #e5484d; color: #fff; }
+.cr-opt input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cr-obs-l { display: grid; gap: 6px; font-size: .88rem; font-weight: 500; }
+.cr-nota { margin-right: auto; font-weight: 600; }
+.corr-lista { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.corr-obs { color: var(--ink-2); font-style: italic; }
+.tag.warn { background: #fdf1dc; color: #7a4b0c; }
+.done-pill.em-aula { background: #e3f1e6; color: #1f6b3a; display: inline-flex; align-items: center; gap: 7px; }
+.pulso { width: 8px; height: 8px; border-radius: 50%; background: #2e9d6b; box-shadow: 0 0 0 0 rgba(46, 157, 107, .5); animation: pulso 1.6s infinite; }
+@keyframes pulso { 0% { box-shadow: 0 0 0 0 rgba(46, 157, 107, .5); } 70% { box-shadow: 0 0 0 8px rgba(46, 157, 107, 0); } 100% { box-shadow: 0 0 0 0 rgba(46, 157, 107, 0); } }
+.ag-tag.em-aula { background: #cfe8d3; color: #1f6b3a; display: inline-flex; align-items: center; gap: 6px; }

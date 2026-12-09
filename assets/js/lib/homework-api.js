@@ -249,7 +249,7 @@ export async function carregarParaFazer(id) {
   if (r?.exists() && r.data().entrega) {
     try {
       const e = await F.getDoc(F.doc(fs, "entregas", r.data().entrega));
-      if (e.exists()) ultima = { respostas: e.data().respostas || {}, detalhes: e.data().detalhes || [], enviado_em: iso(e.data().enviado_em) };
+      if (e.exists()) ultima = { respostas: e.data().respostas || {}, detalhes: e.data().detalhes || [], correcao: e.data().correcao || null, enviado_em: iso(e.data().enviado_em) };
     } catch { /* sem o último envio, abre em branco */ }
   }
   return { ...meta(id, h.data()), questoes: resolverImagens(questoes), entrega: r?.exists() ? entregaResumo(r.data()) : null, ultima };
@@ -331,3 +331,43 @@ export const demo = {
   homeworks: () => demoAll(),
   tentativas: () => { try { return JSON.parse(store.get(K.tent)) || []; } catch { return []; } },
 };
+
+// ---------- Correção da professora (respostas escritas) ----------
+/** Valor de cada avaliação da professora numa questão escrita. */
+export const AVALIACAO = { certo: 1, parcial: 0.5, errado: 0 };
+
+/** Nota final: questões automáticas + escritas avaliadas pela professora (0 a 10, uma casa). */
+export function notaComCorrecao(detalhes, correcao) {
+  let soma = 0, total = 0;
+  for (const d of detalhes || []) {
+    if (d.pontos === null || d.pontos === undefined) {
+      const c = correcao?.[d.id];
+      if (c && c.r in AVALIACAO) { soma += AVALIACAO[c.r]; total++; }
+    } else { soma += Number(d.pontos) || 0; total++; }
+  }
+  return total ? Math.round((soma / total) * 100) / 10 : null;
+}
+
+/** Professora: um envio completo (respostas, detalhes, correção) + o homework com as questões. */
+export async function carregarEntrega(id) {
+  const { fs, F } = await fb();
+  const e = await F.getDoc(F.doc(fs, "entregas", id));
+  if (!e.exists()) throw new Error("Envio não encontrado.");
+  const ent = { id: e.id, ...e.data(), enviado_em: iso(e.data().enviado_em) };
+  const hw = await carregarParaEditar(ent.hw);
+  return { entrega: ent, homework: hw };
+}
+
+/** Professora: grava a correção das respostas escritas; vira a nota do aluno e some das pendências. */
+export async function salvarCorrecao(entrega, correcao, comentario) {
+  const nota = notaComCorrecao(entrega.detalhes, correcao);
+  const { fs, F } = await fb();
+  const b = F.writeBatch(fs);
+  b.update(F.doc(fs, "entregas", entrega.id), { correcao, nota_professora: nota, comentario: comentario || "", visto: true, visto_em: F.serverTimestamp() });
+  // o resumo do aluno (última nota daquele homework) só muda se este for o último envio
+  const resId = resultadoId(entrega.hw, entrega.aluno);
+  const r = await F.getDoc(F.doc(fs, "resultados", resId)).catch(() => null);
+  if (r?.exists() && r.data().entrega === entrega.id) b.update(F.doc(fs, "resultados", resId), { nota_professora: nota, comentario: comentario || "", pendente_correcao: false });
+  await b.commit();
+  return nota;
+}

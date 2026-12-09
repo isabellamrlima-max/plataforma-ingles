@@ -22,6 +22,7 @@ function renderConteudos() {
 function status(e) {
   if (!e) return `<span class="tag new">Novo</span>`;
   if (e.nota_professora != null) return `<span class="tag done">Nota ${nota(e.nota_professora)}</span>`;
+  if (e.pendente_correcao && e.nota_professora == null) return `${e.nota != null ? `<span class="tag done">Nota ${nota(e.nota)}</span> ` : ""}<span class="tag">Aguardando correção</span>`;
   if (e.nota == null) return `<span class="tag done">Enviado ✓</span>`;
   return `<span class="tag done">Nota ${nota(e.nota)}</span>`;
 }

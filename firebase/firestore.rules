@@ -427,7 +427,8 @@ service cloud.firestore {
         && resource.data.nota == null && resource.data.detalhes == null
         && muda().hasOnly(['nota', 'pendente_correcao', 'detalhes']);
 
-      allow update: if professora() && muda().hasOnly(['nota_professora', 'comentario', 'visto', 'visto_em']);
+      allow update: if professora() && muda().hasOnly(['nota_professora', 'comentario', 'visto', 'visto_em', 'correcao'])
+        && request.resource.data.get('correcao', {}) is map;
 
       // Limpar histórico / excluir aluno
       allow delete: if professora();

@@ -27,9 +27,24 @@ async function homeworksFeitos() {
   ]);
   const titulo = Object.fromEntries(hws.map((h) => [h.id, h.titulo]));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-    .filter((e) => !e.visto)
+    .filter((e) => !e.visto && !(e.pendente_correcao && !e.correcao && e.nota_professora == null))
     .map((e) => ({ ...e, titulo: titulo[e.hw] || "Homework", nota_final: e.nota_professora ?? e.nota ?? null }))
     .sort((a, b) => (b.enviado_em?.toMillis?.() || 0) - (a.enviado_em?.toMillis?.() || 0));
+}
+
+/** Homeworks com resposta escrita que a professora ainda não corrigiu (sem limite de data). */
+async function aCorrigir() {
+  if (DEMO) return [];
+  const { fs, F } = await fb();
+  const [snap, hws] = await Promise.all([
+    F.getDocs(F.query(F.collection(fs, "entregas"), F.where("pendente_correcao", "==", true))),
+    listarTodos().catch(() => []),
+  ]);
+  const titulo = Object.fromEntries(hws.map((h) => [h.id, h.titulo]));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .filter((e) => !e.correcao && e.nota_professora == null)
+    .map((e) => ({ ...e, titulo: titulo[e.hw] || "Homework" }))
+    .sort((a, b) => (a.enviado_em?.toMillis?.() || 0) - (b.enviado_em?.toMillis?.() || 0));
 }
 
 /** A professora viu o homework feito: some das pendências. */
@@ -43,13 +58,14 @@ export async function marcarVisto(ids) {
 
 export async function calcularPendencias() {
   const hoje = hojeTexto();
-  const [agenda, consumidas, aulas, folhas, fin, feitos] = await Promise.all([
+  const [agenda, consumidas, aulas, folhas, fin, feitos, corrigir] = await Promise.all([
     listarPeriodo(somarDias(hoje, -60), somarDias(hoje, 30)),
     aulasConsumidas(),
     listarAulas(),
     todasAsFolhas(),
     resumoGeral(),
     homeworksFeitos().catch(() => []),
+    aCorrigir().catch(() => []),
   ]);
   const temTema = new Set(aulas.map((a) => a.id));
   const porAluno = fin.porAluno;
@@ -65,6 +81,7 @@ export async function calcularPendencias() {
     pagamentos: Object.entries(porAluno).filter(([, r]) => r.pendente && !r.emAnalise?.length).map(([uid, r]) => ({ uid, r })),
     renovar: Object.entries(porAluno).filter(([, r]) => !r.mensal && !r.pendente
       && (r.situacao === "acabou" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas))).map(([uid, r]) => ({ uid, r })),
+    corrigir,
     feitos,
   };
   const total = Object.values(grupos).reduce((s, l) => s + l.length, 0);
