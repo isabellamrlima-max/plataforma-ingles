@@ -167,8 +167,9 @@ select.input {
 .row-end { display: flex; justify-content: flex-end; }
 .text-link { background: none; border: 0; padding: 4px 0; color: var(--ink-2); font-size: .9rem; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--blush-deep); }
 .text-link:hover { color: var(--ink); }
-.back { display: flex; width: fit-content; align-items: center; gap: 6px; background: none; border: 0; color: var(--ink-2); cursor: pointer; padding: 6px 0; margin-bottom: 16px; font-size: .92rem; text-decoration: none; }
+.back { display: flex; width: fit-content; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; color: var(--ink); cursor: pointer; padding: 8px 16px 8px 10px; margin-bottom: 18px; font: 500 .92rem var(--sans); text-decoration: none; box-shadow: 0 1px 2px rgba(30, 27, 27, .05); transition: background .15s, border-color .15s, color .15s; }
 .back svg { width: 18px; height: 18px; }
+.back:hover { background: var(--ink); border-color: var(--ink); color: var(--ivory); }
 
 .alert { border-radius: var(--radius-sm); padding: 12px 14px; font-size: .9rem; display: none; }
 .alert.show { display: block; }

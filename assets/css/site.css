@@ -56,7 +56,7 @@ body.site { background: var(--ivory); }
 .login-card .first-access { padding: 14px 16px; }
 
 /* ---------- seções ---------- */
-.site-sec { padding: 64px clamp(18px, 5vw, 64px); max-width: 1200px; margin: 0 auto; }
+.site-sec { padding: 64px clamp(18px, 5vw, 64px); max-width: 1308px; margin: 0 auto; }
 .sec-title { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 5.5vw, 3rem); line-height: 1.08; margin: 8px 0 26px; }
 .sec-lead { color: var(--ink-2); font-size: 1.05rem; line-height: 1.6; max-width: 640px; margin: -12px 0 30px; }
 .num { font-family: var(--serif); font-style: italic; color: var(--blush-ink); font-size: 1.05rem; }
@@ -72,7 +72,7 @@ body.site { background: var(--ivory); }
 .dif-grid h3 { font-family: var(--serif); font-weight: 500; font-size: 1.35rem; margin: 4px 0 8px; }
 .dif-grid p { color: var(--ink-2); margin: 0; line-height: 1.6; }
 
-.sec-mod { background: var(--card); border-radius: 32px; max-width: 1136px; }
+.sec-mod { background: var(--card); border-radius: 32px; max-width: 1244px; }
 .mod-lista { margin: 0; border-top: 1px solid var(--line); }
 .mod-lista > div { display: grid; gap: 6px; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .mod-lista dt { font-family: var(--serif); font-size: 1.3rem; }
@@ -84,7 +84,7 @@ body.site { background: var(--ivory); }
 .met-grid figcaption { font-family: var(--serif); font-size: 1.2rem; margin-top: 12px; display: flex; gap: 8px; align-items: baseline; }
 
 .sec-plat { max-width: none; background: var(--ink); color: var(--ivory); }
-.sec-plat > * { max-width: 1136px; margin-left: auto; margin-right: auto; }
+.sec-plat > * { max-width: 1180px; margin-left: auto; margin-right: auto; }
 .sec-plat .eyebrow { color: var(--blush); }
 .sec-plat .sec-lead { color: #cfc6bf; margin-left: auto; margin-right: auto; }
 .sec-plat .sec-lead { margin-left: auto; }
@@ -136,9 +136,12 @@ body.site { background: var(--ivory); }
   .sec-contato { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 1000px) {
+  /* no computador o conteúdo fica numa faixa central: sem vazio no meio em telas largas */
+  .site-nav, .hero { padding-left: max(5vw, calc((100% - 1180px) / 2)); padding-right: max(5vw, calc((100% - 1180px) / 2)); }
   .site-links { display: flex; }
   .btn-entrar { margin-left: 18px; }
-  .hero { grid-template-columns: 1.15fr 1fr; gap: 56px; padding-top: 60px; padding-bottom: 80px; min-height: calc(100dvh - 70px); }
+  .hero { grid-template-columns: minmax(0, 1fr) 440px; gap: 72px; padding-top: 60px; padding-bottom: 80px; min-height: calc(100dvh - 70px); }
+  .hero .login-card { margin: 0; }
   .sec-prof { grid-template-columns: 420px 1fr; gap: 64px; }
   .plat-grid { grid-template-columns: repeat(3, 1fr); }
   .planos { grid-template-columns: 1fr 1fr 0.8fr; }
