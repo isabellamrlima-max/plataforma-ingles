@@ -30,6 +30,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   let modo = opcoes.modo || "testar";          // "testar" | "ajustar"
   let ferramenta = "digitar";                  // mover | digitar | texto | caneta | marca | borracha | certo | errado
   let selecionado = null;                      // { tipo: "texto"|"selo"|"traco", id } com a setinha
+  let imgSel = null;                           // imagem clicada: só ela mostra mover / tamanho / apagar
   let cor = CORES.vermelho;
   let corMarca = CORES_MARCA.amarelo;
   let travada = somenteLeitura;
@@ -87,14 +88,14 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       + (p.links || []).map((l) => `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"
           style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="Abrir vídeo">▶ Vídeo</a>`).join("");
     // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
-    st.querySelector(".lousa-imgs").innerHTML = imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img" data-i="${esc(im.id)}"
+    st.querySelector(".lousa-imgs").innerHTML = imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img${im.id === imgSel ? " is-sel" : ""}" data-i="${esc(im.id)}"
           style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
           <img src="${esc(im.src)}" alt="" draggable="false">
         </div>`).join("");
     // controles da imagem (mover, tamanho, apagar) ficam por cima de tudo, para nunca ficarem escondidos
-    st.querySelector(".lousa-imgctl").innerHTML = editaImg ? imagens.filter((im) => im.n === n).map((im) => `<div class="img-ctl" data-i="${esc(im.id)}"
+    st.querySelector(".lousa-imgctl").innerHTML = editaImg ? imagens.filter((im) => im.n === n && im.id === imgSel).map((im) => `<div class="img-ctl" data-i="${esc(im.id)}"
           style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
-          <span class="img-mv" title="Arraste para mover">✥</span>
+          <span class="img-mv" title="Arraste para mover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <button type="button" class="img-x" data-irm="${esc(im.id)}" aria-label="Apagar imagem">×</button>
           <span class="img-h" data-ih="${esc(im.id)}" title="Puxe para mudar o tamanho"></span>
         </div>`).join("") : "";
@@ -146,6 +147,18 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("pointerup", soltarToque, true);
   raiz.addEventListener("pointercancel", soltarToque, true);
 
+  // clicar fora da imagem esconde os botões dela
+  raiz.addEventListener("pointerdown", (ev) => {
+    if (!imgSel || ev.target.closest(".lousa-img, .img-ctl")) return;
+    soltarImagem();
+  }, true);
+  document.addEventListener("pointerdown", (ev) => { if (imgSel && !raiz.contains(ev.target) && !ev.target.closest?.(".lousa-bar")) soltarImagem(); });
+  function soltarImagem() {
+    const im = imagens.find((x) => x.id === imgSel);
+    imgSel = null;
+    if (im) pintarPagina(im.n);
+  }
+
   // ---------- caneta / marca-texto ----------
   let riscando = null;
   raiz.addEventListener("pointerdown", (ev) => {
@@ -184,6 +197,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     // imagem colada: mover, mudar o tamanho ou apagar (professora, com "Aa" ou "T")
     const im = ev.target.closest(".lousa-img, .img-ctl");
     if (im && podeImagens && (ferramenta === "digitar" || ferramenta === "texto")) return iniciarImagem(ev, st, n, im);
+
     if (ferramenta === "certo" || ferramenta === "errado") {
       ev.preventDefault();
       const f = fracao(ev, st);
@@ -366,9 +380,10 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("pointercancel", fimObj);
   // Delete / Backspace apaga o que está selecionado com a setinha
   document.addEventListener("keydown", (ev) => {
-    if (ferramenta !== "mover" || !selecionado || travada) return;
-    if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
     if (ev.key !== "Delete" && ev.key !== "Backspace") return;
+    if (ev.target.closest?.("input, textarea, [contenteditable]") || travada) return;
+    if (imgSel && podeImagens) { ev.preventDefault(); apagarImagem(imgSel); return; }
+    if (ferramenta !== "mover" || !selecionado) return;
     ev.preventDefault();
     const s = selecionado; selecionado = null;
     guardar();
@@ -383,6 +398,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   function apagarImagem(id) {
     const im = imagens.find((x) => x.id === id);
     if (!im) return;
+    if (imgSel === id) imgSel = null;
     imagens = imagens.filter((x) => x !== im);
     pintarPagina(im.n);
     aoMudarImagem?.("apagar", im);
@@ -391,6 +407,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const img = imagens.find((x) => x.id === el.dataset.i);
     if (!img || travada) return;
     selecionar(null);
+    if (imgSel !== img.id) { imgSel = img.id; pintarPagina(n); }
     ev.preventDefault(); ev.stopPropagation();
     if (ev.target.closest("[data-irm]")) return apagarImagem(img.id);
     try { st.setPointerCapture?.(ev.pointerId); } catch {}
@@ -481,7 +498,12 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       }
     },
     setModo(m) { modo = m; aplicarClasses(); pintarTudo(); },
-    setFerramenta(t) { ferramenta = t; if (t !== "mover") selecionar(null); aplicarClasses(); },
+    setFerramenta(t) {
+      ferramenta = t;
+      if (t !== "mover") selecionar(null);
+      if (imgSel && !["mover", "digitar", "texto"].includes(t)) soltarImagem();
+      aplicarClasses();
+    },
     setCor(c) { cor = c; },
     setCorMarca(c) { corMarca = c; },
     setTravada(v) { travada = !!v; aplicarClasses(); pintarTudo(); },

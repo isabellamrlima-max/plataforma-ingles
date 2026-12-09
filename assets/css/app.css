@@ -1274,3 +1274,7 @@ body.em-apresentacao { overflow: hidden; }
 .texto-livre.sel, .selo.sel { outline: 2px dashed #1f5fbf !important; outline-offset: 3px; border-radius: 4px; }
 .lousa[data-ferramenta="mover"] .lousa-img { cursor: move; }
 .tool-mover svg { width: 19px; height: 19px; }
+.is-apresentacao .tool.so-apres { display: grid !important; }
+.img-mv svg { width: 14px; height: 14px; display: block; }
+.img-mv, .img-x { display: grid; place-items: center; padding: 0; line-height: 0; }
+.lousa-img.is-sel { outline: 2px solid #c0392b; outline-offset: 1px; }
