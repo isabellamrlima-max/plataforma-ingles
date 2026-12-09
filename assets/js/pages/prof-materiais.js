@@ -1,6 +1,9 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { listarMateriais, converterPdf, salvarMaterial } from "../lib/materiais-api.js";
 import { esc } from "../lib/questoes.js";
+import { obterItem } from "../lib/agenda-api.js";
+import { folhasDoAluno, daAula, continuarFolha } from "../lib/folhas-api.js";
+import { alunosSemPacoteParaAula } from "../lib/financeiro-api.js";
 
 setTitle("Boards");
 registerSW();
@@ -59,15 +62,60 @@ async function enviar(file) {
   }
 }
 
+/** Vindo da Agenda: os Boards que os alunos desta aula já usaram, para continuar do ponto em que pararam. */
+async function mostrarContinuar() {
+  const aula = await obterItem(aulaPedida);
+  if (!aula) return;
+  const br = (d) => d.split("-").reverse().join("/");
+  $("aula-banner").textContent = `Aula de ${br(aula.data)}${aula.hora ? ` às ${aula.hora}` : ""}: continue um Board que o aluno já usou ou escolha um novo abaixo.`;
+  const listas = await Promise.all(aula.alunos.map((u) => folhasDoAluno(u).catch(() => [])));
+  const ja = new Set(listas.flat().filter((f) => daAula(f, aula.id)).map((f) => f.aluno));
+  // por aluno: o último uso de cada Board (sem os já ligados a esta aula)
+  const itens = listas.flatMap((l) => {
+    const vistos = new Set();
+    return l.filter((f) => !f.importado && !daAula(f, aula.id) && !ja.has(f.aluno))
+      .sort((a, b) => b.data.localeCompare(a.data))
+      .filter((f) => !vistos.has(f.material) && vistos.add(f.material)).slice(0, 6);
+  });
+  if (!itens.length) return;
+  const capa = Object.fromEntries(todos.map((m) => [m.id, m.capa]));
+  $("cont-lista").innerHTML = itens.map((f) => `
+    <article class="cont-item">
+      ${capa[f.material] ? `<img src="${esc(capa[f.material])}" alt="" loading="lazy">` : `<span class="cont-sem"></span>`}
+      <span class="cont-txt"><b>${esc(f.titulo)}</b>
+        <small>${esc((f.aluno_nome || "Aluno").split(" ")[0])} · aula de ${br(f.data)} · ${f.concluida ? (f.liberado_ate ? `parou na pág. ${f.liberado_ate}` : "concluído") : "em andamento"}</small></span>
+      <span class="cont-acoes">
+        <a class="act" href="folha.html?id=${encodeURIComponent(f.id)}">Ver</a>
+        <button class="btn btn-primary" type="button" data-cont="${esc(f.id)}">Continuar nesta aula</button>
+      </span>
+    </article>`).join("");
+  $("cont-box").hidden = false;
+  $("cont-lista").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-cont]"); if (!b) return;
+    const f = itens.find((x) => x.id === b.dataset.cont);
+    b.disabled = true;
+    try {
+      const falta = await alunosSemPacoteParaAula({ ...aula, alunos: [f.aluno] });
+      if (falta.length) { toast("Sem pacote ativo para esta aula. Crie o pacote em Financeiro."); setTimeout(() => location.assign(`prof-financeiro.html?novo=${encodeURIComponent(f.aluno)}`), 1200); return; }
+      await continuarFolha(f, aula);
+      location.assign(`folha.html?id=${encodeURIComponent(f.id)}`);
+    } catch (err) { toast(friendlyError(err)); b.disabled = false; }
+  });
+}
+
 if (p) {
   $("logout").addEventListener("click", logout);
   $("busca").addEventListener("input", render);
   $("f-nivel").addEventListener("change", render);
   if (aulaPedida) {
+    // vindo da Agenda: o aviso e o "continuar" sobem para antes do envio de PDF
+    const envio = $("drop").parentElement.closest("section, .card, .upload-card") || $("drop").parentElement;
+    envio.before($("aula-banner"), $("cont-box"));
     $("aula-banner").hidden = false;
     $("aula-banner").textContent = "Escolha o Board para usar na aula que você abriu na Agenda.";
   }
   await carregar();
+  if (aulaPedida) mostrarContinuar().catch(() => {});
   $("pdf").addEventListener("change", () => enviar($("pdf").files[0]));
   const drop = $("drop");
   ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
