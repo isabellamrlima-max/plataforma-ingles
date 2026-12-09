@@ -1431,3 +1431,60 @@ body.em-apresentacao { overflow: hidden; }
 .cor[style*="#ffffff"] { box-shadow: 0 0 0 1px var(--ink-3, #999); }
 .cor[style*="#ffffff"][aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
 .pend-item > span.pend-acoes { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+
+/* ---------- Agenda em grade (computador) ---------- */
+.shell-agenda { max-width: 1320px; }
+.wk-hoje { width: auto; height: 42px; padding: 0 24px; flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); letter-spacing: .02em; }
+.wk-hoje.is-atual { opacity: .55; }
+.ag-legenda { margin-left: auto; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.ag-leg { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--ink-2); }
+.ag-leg i { width: 22px; height: 22px; border-radius: 6px; background: var(--ag-bg); }
+.st-realizada { --ag-bg: #d6e9d4; --ag-tag: #bcdab9; --ag-ink: #1e1b1b; }
+.st-agendada { --ag-bg: #f6d3de; --ag-tag: #eebccb; --ag-ink: #1e1b1b; }
+.st-falta { --ag-bg: #f6e2c2; --ag-tag: #ecd0a2; --ag-ink: #1e1b1b; }
+.st-cancelada { --ag-bg: #ebe6e1; --ag-tag: #ddd6cf; --ag-ink: #958d87; }
+@media (max-width: 899px) { .ag-legenda { display: none; } }
+
+.week.is-grade { display: block; }
+.ag-grade { --lbl: 92px; border: 1px solid var(--line); border-radius: 18px; background: #fbf7f5; overflow: hidden; }
+.ag-cab { display: grid; grid-template-columns: var(--lbl) repeat(7, minmax(0, 1fr)); background: #f9eeee; border-bottom: 1px solid var(--line); }
+.ag-canto { border-right: 1px solid var(--line); }
+.ag-dia-cab { display: grid; justify-items: center; gap: 2px; padding: 14px 6px; border-right: 1px solid var(--line); }
+.ag-dia-cab:last-child { border-right: 0; }
+.ag-dia-cab strong { font-weight: 500; font-size: 1.05rem; }
+.ag-dia-cab span { color: var(--ink-2); font-size: .95rem; }
+.ag-dia-cab.is-hoje { background: #f4cfdc; }
+.ag-corpo { position: relative; }
+.ag-linha { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: var(--lbl) repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.ag-hora { display: flex; align-items: center; justify-content: center; font-weight: 500; background: #f9eeee; border-right: 1px solid var(--line); font-size: .98rem; }
+.ag-cel { border: 0; border-right: 1px solid var(--line); background: transparent; cursor: copy; padding: 0; }
+.ag-cel:last-child { border-right: 0; }
+.ag-cel:hover { background: rgba(235, 198, 192, .22); }
+.ag-salto { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; background: #f9eeee; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: .88rem; }
+.ag-salto::before, .ag-salto::after { content: ""; flex: 1; height: 1px; background: var(--line); margin: 0 18px; }
+.ag-aulas { position: absolute; top: 0; bottom: 0; left: var(--lbl); right: 0; pointer-events: none; }
+.ag-aula { position: absolute; pointer-events: auto; border-radius: 12px; background: var(--ag-bg); box-shadow: 0 1px 2px rgba(30, 27, 27, .06); transition: box-shadow .15s, transform .15s; }
+.ag-aula:hover { box-shadow: 0 6px 16px -8px rgba(30, 27, 27, .35); transform: translateY(-1px); }
+.ag-aula-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; height: 100%; padding: 6px 34px 6px 12px; overflow: hidden; color: var(--ag-ink); }
+.ag-aula-btn > * { flex-shrink: 0; }
+.ag-aula-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 12px; }
+.ag-aula-btn strong { font-weight: 600; font-size: 1rem; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-aula-hora { font-size: .86rem; color: var(--ink-2); }
+.ag-tag { margin-top: 4px; line-height: 1.5; font-size: .74rem; font-weight: 500; padding: 1px 10px; border-radius: 999px; background: var(--ag-tag); white-space: nowrap; }
+.ag-tag.warn { background: #f3c48f; }
+.st-cancelada .ag-aula-btn strong { text-decoration: line-through; }
+.ag-aula.is-curta .ag-tag { display: none; }
+.ag-aula.is-curta .ag-aula-btn { flex-direction: row; align-items: center; gap: 8px; padding: 4px 10px; }
+.ag-ok { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(30, 27, 27, .18); background: rgba(255, 255, 255, .7); display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--ink); }
+.ag-ok:hover { background: #fff; }
+.ag-ok svg { width: 14px; height: 14px; }
+@media (min-width: 900px) {
+  .shell-agenda .head-actions { align-items: center; gap: 26px; }
+  .shell-agenda .head-actions .btn-soft { background: none; border: 0; padding: 0; min-height: 0; text-decoration: underline; text-underline-offset: 4px; box-shadow: none; font-weight: 400; }
+  .shell-agenda .head-actions .btn-soft svg { display: none; }
+  .shell-agenda #btn-sala::after { content: "↗"; margin-left: 4px; text-decoration: none; display: inline-block; }
+}
+.ag-aula-hora { white-space: nowrap; }
+.ag-aula.is-estreita .ag-aula-btn { padding: 6px 8px; }
+.ag-aula.is-estreita .ag-ok { display: none; }
+.ag-aula.is-estreita .ag-aula-hora { font-size: .78rem; }

@@ -48,17 +48,112 @@ function nomes(ids) {
   return l.length ? l.map((a) => firstName(a.nome)).join(", ") : "Sem aluno";
 }
 
+/** "7 a 13 de dezembro de 2026" (ou com os dois meses/anos quando a semana atravessa). */
+function rotuloSemana(ini, fim) {
+  const a = deTexto(ini), b = deTexto(fim);
+  const mes = (d) => d.toLocaleDateString("pt-BR", { month: "long" });
+  if (a.getFullYear() !== b.getFullYear()) return `${a.getDate()} de ${mes(a)} de ${a.getFullYear()} a ${b.getDate()} de ${mes(b)} de ${b.getFullYear()}`;
+  if (a.getMonth() !== b.getMonth()) return `${a.getDate()} de ${mes(a)} a ${b.getDate()} de ${mes(b)} de ${b.getFullYear()}`;
+  return `${a.getDate()} a ${b.getDate()} de ${mes(b)} de ${b.getFullYear()}`;
+}
+
+// ---------- Grade da semana (computador): dias nas colunas, horas nas linhas ----------
+const LARGA = matchMedia("(min-width: 900px)");
+const ALT_H = 84, ALT_SALTO = 44;                 // altura de uma hora e da faixa "Salto"
+const minutos = (h) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
+const hh = (h) => `${String(h).padStart(2, "0")}:00`;
+const ROTULO_ST = { agendada: "Agendada", realizada: "Dada", falta: "Faltou", cancelada: "Cancelada" };
+
+function tagDaAula(a) {
+  if (a.status !== "agendada") return `<span class="ag-tag">${ROTULO_ST[a.status]}</span>`;
+  if (Object.values(a.confirmacoes || {}).includes("remarcar")) return `<span class="ag-tag warn">Pediu para remarcar</span>`;
+  if (a.alunos.length && a.alunos.every((u) => a.confirmacoes?.[u] === "confirmada")) return `<span class="ag-tag">Confirmada ✓</span>`;
+  return `<span class="ag-tag">Agendada</span>`;
+}
+
+function renderGrade(hoje) {
+  // horas com aula (mais uma antes e a do fim); horas vazias seguidas viram "Salto"
+  const marcadas = new Set();
+  for (const a of itens) {
+    const ini = minutos(a.hora), fim = ini + Number(a.duracao || 60);
+    for (let h = Math.max(0, Math.floor(ini / 60) - 1); h <= Math.min(23, Math.ceil(fim / 60)); h++) marcadas.add(h);
+  }
+  if (!marcadas.size) for (let h = 8; h <= 20; h++) marcadas.add(h);
+  const horas = [...marcadas].sort((a, b) => a - b);
+  const linhas = []; // { tipo: "h", h, top } | { tipo: "salto", de, ate, top }
+  let top = 0;
+  horas.forEach((h, i) => {
+    const ant = horas[i - 1];
+    if (ant !== undefined && h - ant > 1) {
+      if (h - ant === 2) { linhas.push({ tipo: "h", h: ant + 1, top }); top += ALT_H; }
+      else { linhas.push({ tipo: "salto", de: ant + 1, ate: h, top }); top += ALT_SALTO; }
+    }
+    linhas.push({ tipo: "h", h, top }); top += ALT_H;
+  });
+  const total = top;
+  const yDe = (min) => {
+    const l = linhas.find((x) => x.tipo === "h" && x.h === Math.floor(min / 60));
+    if (l) return l.top + ((min % 60) / 60) * ALT_H;
+    const prox = linhas.find((x) => x.tipo === "h" && x.h * 60 > min);
+    return prox ? prox.top : total;
+  };
+
+  const dias = DIAS.map((nome, i) => ({ nome, i, dia: somarDias(segunda, i) }));
+  const cab = `<div class="ag-canto"></div>` + dias.map((d) => `<div class="ag-dia-cab ${d.dia === hoje ? "is-hoje" : ""}">
+      <strong>${d.nome}</strong><span>${deTexto(d.dia).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "").replace(" de ", " ")}</span></div>`).join("");
+  const fundo = linhas.map((l) => l.tipo === "salto"
+    ? `<div class="ag-salto" style="top:${l.top}px;height:${ALT_SALTO}px"><span>··· Salto de ${hh(l.de)} a ${hh(l.ate)} ···</span></div>`
+    : `<div class="ag-linha" style="top:${l.top}px;height:${ALT_H}px"><span class="ag-hora">${hh(l.h)}</span>${dias.map((d) =>
+        `<button type="button" class="ag-cel ${d.dia === hoje ? "is-hoje" : ""}" data-add="${d.dia}" data-hora="${hh(l.h)}" aria-label="Agendar ${longa(d.dia)} às ${hh(l.h)}"></button>`).join("")}</div>`).join("");
+
+  // aulas: posição pela hora; aulas que se cruzam no mesmo dia dividem a coluna
+  const cartoes = dias.map((d) => {
+    const doDia = itens.filter((x) => x.data === d.dia).sort((a, b) => minutos(a.hora) - minutos(b.hora));
+    const faixas = [];
+    const pos = doDia.map((a) => {
+      const ini = minutos(a.hora), fim = ini + Number(a.duracao || 60);
+      let k = faixas.findIndex((f) => f <= ini);
+      if (k < 0) { k = faixas.length; faixas.push(fim); } else faixas[k] = fim;
+      return { a, ini, fim, k };
+    });
+    const nf = Math.max(1, faixas.length);
+    return pos.map(({ a, ini, fim, k }) => {
+      const y = yDe(ini), alt = Math.max(30, yDe(fim) - y - 4);
+      return `<div class="ag-aula st-${a.status} ${alt < 70 ? "is-curta" : ""} ${nf > 1 ? "is-estreita" : ""}" style="top:${y + 2}px;height:${alt}px;left:calc(${d.i} * 100% / 7 + ${k} * 100% / 7 / ${nf} + 4px);width:calc(100% / 7 / ${nf} - 8px)">
+        <button type="button" class="ag-aula-btn" data-item="${a.id}">
+          <strong>${esc(nomes(a.alunos))}</strong>
+          <span class="ag-aula-hora">${a.hora} – ${horaFim(a.hora, a.duracao)}</span>
+          ${tagDaAula(a)}
+        </button>
+        ${a.status === "agendada" ? `<button type="button" class="ag-ok" data-ok="${a.id}" aria-label="Marcar aula das ${a.hora} como dada" title="Marcar como dada">${icon("check")}</button>` : ""}
+      </div>`;
+    }).join("");
+  }).join("");
+
+  return `<div class="ag-grade">
+    <div class="ag-cab">${cab}</div>
+    <div class="ag-corpo" style="height:${total}px">
+      ${fundo}
+      <div class="ag-aulas">${cartoes}</div>
+    </div>
+  </div>`;
+}
+
 function render() {
   const fim = somarDias(segunda, 6);
-  const ano = deTexto(fim).getFullYear();
-  $("wk-label").textContent = `${mesCurto(segunda)} – ${mesCurto(fim)} ${ano}`;
+  $("wk-label").textContent = rotuloSemana(segunda, fim);
   const ativas = itens.filter((i) => i.status !== "cancelada").length;
   const canc = itens.length - ativas;
   $("wk-sum").textContent = itens.length ? `${ativas} aula(s)${canc ? ` · ${canc} cancelada(s)` : ""}` : "Semana vazia";
-  $("wk-today").hidden = segunda === segundaDe(hojeTexto());
+  $("wk-today").classList.toggle("is-atual", segunda === segundaDe(hojeTexto()));
+  const temSt = new Set(itens.map((x) => x.status));
+  $("ag-legenda").innerHTML = ["realizada", "agendada", "falta", "cancelada"].filter((s) => s === "realizada" || s === "agendada" || temSt.has(s))
+    .map((s) => `<span class="ag-leg st-${s}"><i></i>${ROTULO_ST[s]}</span>`).join("");
   history.replaceState(null, "", segunda === segundaDe(hojeTexto()) ? location.pathname : `?semana=${segunda}`);
 
   const hoje = hojeTexto();
+  $("week").classList.toggle("is-grade", LARGA.matches);
+  if (LARGA.matches) { $("week").innerHTML = renderGrade(hoje); return; }
   $("week").innerHTML = DIAS.map((nome, i) => {
     const dia = somarDias(segunda, i);
     const doDia = itens.filter((x) => x.data === dia);
@@ -101,13 +196,13 @@ async function exigirPacote(uids) {
 
 // ---------- Formulário (agendar / editar) ----------
 const dlgForm = $("dlg-form");
-function abrirForm(item = null, dia = null) {
+function abrirForm(item = null, dia = null, hora = "") {
   editando = item?.id || null;
-  $("f-title").textContent = item ? "Editar aula" : "Agendar aula";
+  $("f-title").textContent = !item ? "Agendar aula" : ["realizada", "falta"].includes(item.status) ? "Corrigir aula" : "Editar aula";
   $("f-eyebrow").textContent = item ? longa(item.data) : "Agenda";
   $("g-save").textContent = item ? "Salvar" : "Agendar";
   $("g-data").value = item?.data || dia || (segunda <= hojeTexto() && hojeTexto() <= somarDias(segunda, 6) ? hojeTexto() : segunda);
-  $("g-hora").value = item?.hora || "";
+  $("g-hora").value = item?.hora || hora || "";
   $("g-dur").value = String(item?.duracao || 60);
   $("g-local").value = item?.local || "";
   $("g-obs").value = item?.obs || "";
@@ -224,11 +319,13 @@ function abrirItem(id) {
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
       <button class="btn btn-primary" type="button" data-do="reativar">Reativar aula</button>`,
     realizada: `
+      <button class="act" type="button" data-do="editar">${icon("edit")}Editar data e horário</button>
       <button class="act" type="button" data-do="reativar">Desfazer “dada”</button>
       ${a.conteudo_id
         ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Minhas Aulas</a>`
         : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar tema</a>`}`,
     falta: `
+      <button class="act" type="button" data-do="editar">${icon("edit")}Editar data e horário</button>
       <button class="act" type="button" data-do="reativar">Desfazer “falta”</button>
       ${a.conteudo_id
         ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Minhas Aulas</a>`
@@ -278,6 +375,7 @@ if (p) {
   $("wk-prev").addEventListener("click", () => { segunda = somarDias(segunda, -7); carregar(); });
   $("wk-next").addEventListener("click", () => { segunda = somarDias(segunda, 7); carregar(); });
   $("wk-today").addEventListener("click", () => { segunda = segundaDe(hojeTexto()); carregar(); });
+  LARGA.addEventListener("change", render);
   $("btn-new").addEventListener("click", () => abrirForm());
   $("i-body").addEventListener("click", (e) => {
     const w = e.target.closest("[data-w]");
@@ -355,7 +453,7 @@ if (p) {
   }
   $("week").addEventListener("click", (e) => {
     const add = e.target.closest("[data-add]");
-    if (add) return abrirForm(null, add.dataset.add);
+    if (add) return abrirForm(null, add.dataset.add, add.dataset.hora || "");
     const ok = e.target.closest("[data-ok]");
     if (ok) {
       ok.disabled = true;

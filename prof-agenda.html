@@ -21,7 +21,7 @@
   <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
   <p class="loader-msg">Don't freak out! It's just loading...</p>
 </div>
-<main class="shell">
+<main class="shell shell-agenda">
   <header class="topbar">
     <a class="logo" href="professora.html" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
     <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
@@ -45,7 +45,8 @@
     <button class="icon-btn round" type="button" id="wk-prev" aria-label="Semana anterior"><svg aria-hidden="true" class="flip"><use href="assets/icons/sprite.svg#chev"/></svg></button>
     <div class="week-label"><strong id="wk-label"></strong><small id="wk-sum"></small></div>
     <button class="icon-btn round" type="button" id="wk-next" aria-label="Próxima semana"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></button>
-    <button class="text-link" type="button" id="wk-today">Esta semana</button>
+    <button class="btn btn-soft wk-hoje" type="button" id="wk-today">Hoje</button>
+    <div class="ag-legenda" id="ag-legenda" aria-label="Legenda"></div>
   </div>
 
   <div class="week" id="week" aria-live="polite"></div>
