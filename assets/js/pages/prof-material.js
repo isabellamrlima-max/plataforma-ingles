@@ -13,6 +13,7 @@ setTitle("Board");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
+document.body.classList.add("sou-prof");
 const p = await requireRole("professora");
 const id = new URLSearchParams(location.search).get("id");
 let mat = null;

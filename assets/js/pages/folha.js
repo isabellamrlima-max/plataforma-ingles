@@ -36,6 +36,7 @@ function aplicarCor(g, c, noTexto = true) {
 
 if (p) {
   const prof = p.papel === "professora";
+  document.body.classList.toggle("sou-prof", prof);
   $("home").href = HOME[p.papel];
   $("logout").addEventListener("click", logout);
   try {
