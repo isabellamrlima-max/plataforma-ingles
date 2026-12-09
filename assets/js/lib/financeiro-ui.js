@@ -39,9 +39,9 @@ export function cartaoMensal(r, { aluno = false } = {}) {
       <div class="pk-count"><b>${brl(pl.valor)}</b><span>por mês</span></div>
       ${st}
     </div>
-    <p class="pk-meta">Mensal · vence todo dia ${pl.dia} · ${pl.aulas} aula(s) por mês</p>
+    <p class="pk-meta">Mensal · vence todo dia ${pl.dia}${aluno ? "" : ` · ${pl.aulas} aula(s) por mês`}</p>
     <p class="pk-meta">${r.emDia ? `Próximo vencimento: <b>${dataBr(r.proximo)}</b>` : `Vencida desde <b>${dataBr(r.atrasadas[0].venc)}</b>${r.atrasadas.length > 1 ? ` · ${r.atrasadas.length} meses` : ""}`}
-      · Aulas neste mês: <b>${r.aulasMes} de ${pl.aulas}</b></p>
+      · ${aluno ? `Aulas que você já teve neste mês: <b>${r.aulasMes}</b>` : `Aulas neste mês: <b>${r.aulasMes} de ${pl.aulas}</b>`}</p>
     ${r.pendente && aluno && !r.emAnalise.length ? `<p class="pk-warn">Mensalidade em atraso. Faça contato com a profa Isabella.</p>` : ""}
     ${!aluno && r.emAnalise.length ? `<p class="pk-warn info">Aluno informou o pagamento de ${nomeMes(r.emAnalise[0].mes)} em ${dataBr(r.emAnalise[0].aviso_pagamento)}. Confira no banco e toque em “Marcar como pago”.</p>` : ""}
   </div>`;
