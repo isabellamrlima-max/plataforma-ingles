@@ -39,6 +39,8 @@ if (p) {
 if (p && mat) {
   setTitle(mat.titulo);
   $("titulo").value = mat.titulo;
+  const crescer = () => { const t = $("titulo"); t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
+  crescer(); $("titulo").addEventListener("input", crescer); addEventListener("resize", crescer);
   $("nivel").value = mat.nivel || "";
   info();
 
@@ -92,7 +94,7 @@ if (p && mat) {
     catch (err) { toast(friendlyError(err)); }
   };
   $("titulo").addEventListener("change", salvarMeta);
-  $("titulo").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+  $("titulo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
   $("nivel").addEventListener("change", salvarMeta);
 
   $("btn-del").addEventListener("click", async () => {

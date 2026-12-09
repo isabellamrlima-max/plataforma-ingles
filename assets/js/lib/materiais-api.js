@@ -39,6 +39,20 @@ function tituloDoArquivo(nome) {
 /** Lacunas "____" do texto da página → retângulos (em frações da página). */
 function lacunas(textContent, viewport, Util) {
   const campos = [];
+  // textos com letras (para saber se a lacuna já vem preenchida, como no gabarito do PDF)
+  const palavras = [];
+  for (const it of textContent.items) {
+    const s = it.str || "";
+    if (s.includes("_") || !/[\p{L}\d]/u.test(s)) continue; // só texto solto, sem a própria lacuna
+    const [, , , , x, y] = Util.transform(viewport.transform, it.transform);
+    const h = Math.hypot(it.transform[2], it.transform[3]) * viewport.scale;
+    palavras.push({ x, y, w: it.width * viewport.scale, h });
+  }
+  const preenchida = (x0, w, yBase, h) => palavras.some((p) => {
+    const sobreX = Math.min(x0 + w, p.x + p.w) - Math.max(x0, p.x);
+    const sobreY = Math.min(yBase, p.y) - Math.max(yBase - h, p.y - p.h);
+    return sobreX > w * 0.3 && sobreY > h * 0.3;
+  });
   for (const it of textContent.items) {
     const s = it.str || "";
     if (!/_{3,}/.test(s)) continue;
@@ -51,6 +65,7 @@ function lacunas(textContent, viewport, Util) {
       const x0 = x + larguraTotal * (m.index / s.length);
       const w = larguraTotal * (m[0].length / s.length);
       const h = Math.max(altura * 1.5, 18);
+      if (preenchida(x0, w, y, altura)) continue; // resposta já impressa: não vira campo
       campos.push({ id: uid(), x: x0 / viewport.width, y: (y - h * 0.82) / viewport.height, w: w / viewport.width, h: h / viewport.height });
     }
   }
