@@ -374,7 +374,8 @@ service cloud.firestore {
         function folha() { return get(/databases/$(database)/documents/folhas/$(id)).data; }
         allow get, list: if professora() || (logado() && folha().aluno == request.auth.uid);
         allow create, update: if (professora() || (logado() && folha().aluno == request.auth.uid && folha().concluida == false && folha().get('preparada', false) == false))
-          && request.resource.data.keys().hasOnly(['n', 'campos', 'cores', 'textos', 'tracos', 'selos'])
+          && request.resource.data.keys().hasOnly(['n', 'campos', 'cores', 'tams', 'textos', 'tracos', 'selos'])
+          && request.resource.data.get('tams', {}) is map && request.resource.data.get('tams', {}).size() <= 500
           && request.resource.data.get('cores', {}) is map && request.resource.data.get('cores', {}).size() <= 500
           && request.resource.data.get('selos', {}) is map && request.resource.data.get('selos', {}).size() <= 500
           && request.resource.data.n is int

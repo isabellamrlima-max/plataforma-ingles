@@ -259,16 +259,18 @@ export async function atualizarMaterial(id, { titulo, nivel }) {
 }
 
 /** Salva os campos ajustados de uma página. */
-export async function salvarCampos(id, n, campos, totalCampos) {
+export async function salvarCampos(id, n, campos, totalCampos, links = null) {
+  const lk = links ? links.filter((x) => x.url).map((x) => ({ x: x.x, y: x.y, w: x.w, h: x.h, url: x.url, ...(x.t ? { t: x.t } : {}) })) : null;
   if (DEMO) {
     const l = demoList(); const m = l.find((x) => x.id === id);
     m.paginasDados.find((p) => p.n === n).campos = campos;
+    if (lk) m.paginasDados.find((p) => p.n === n).links = lk;
     m.campos = m.paginasDados.reduce((s, p) => s + p.campos.length, 0);
     return demoSave(l);
   }
   const { fs, F } = await fb();
   const b = F.writeBatch(fs);
-  b.update(F.doc(fs, "materiais", id, "paginas", pid(n)), { campos });
+  b.update(F.doc(fs, "materiais", id, "paginas", pid(n)), lk ? { campos, links: lk } : { campos });
   b.update(F.doc(fs, "materiais", id), { campos: totalCampos, atualizado_em: F.serverTimestamp() });
   await b.commit();
 }

@@ -1,6 +1,7 @@
 import { requireRole, logout, store, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { NIVEIS, listarPublicados, niveisPermitidos } from "../lib/homework-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { listaComBusca } from "../lib/lista-ui.js";
 
 setTitle("Homework");
 registerSW();
@@ -39,6 +40,7 @@ function render() {
       ${icon("chev", "chev")}
     </a>`).join("")
     : `<div class="empty"><strong>Nenhum homework aqui ainda</strong>Experimente outro nível ou conteúdo.</div>`;
+  listaComBusca($("list"), { item: ":scope > .hw-card", placeholder: "Buscar homework pelo nome" });
 }
 
 if (p) {

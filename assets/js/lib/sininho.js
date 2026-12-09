@@ -2,7 +2,7 @@
 // SININHO — notificações de Tips, Avisos e Boards novos no topo das páginas do aluno.
 // ============================================================
 import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mural-api.js";
-import { folhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
+import { ouvirFolhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Prévia curta do texto: sem **, sem links, uma linha só. */
@@ -40,17 +40,19 @@ export async function instalarSininho(perfil) {
   bar.classList.add("has-bell");
 
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
-  let posts = [], novos = [];
-  try {
-    const [ps, boards] = await Promise.all([postsPublicados(), folhasDoAluno(perfil.id).catch(() => []).then(visiveisAoAluno)]);
-    // Board criado para uma aula do aluno vira notificação com botão para abrir
-    const itensBoard = boards.filter((f) => !f.importado).map((f) => ({
+  let posts = [], novos = [], dicas = [], boards = [];
+  // junta dicas/avisos e Boards; o número conta o que chegou depois da última leitura
+  const juntar = () => {
+    const itensBoard = visiveisAoAluno(boards).filter((f) => !f.importado).map((f) => ({
       id: "board-" + f.id, tipo: "board", folha: f.id, titulo: f.titulo, publicado_em: f.iniciado_em || f.criado_em,
       texto: `Board da aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}.`,
     }));
-    posts = [...ps, ...itensBoard].sort((a, b) => String(b.publicado_em).localeCompare(String(a.publicado_em)));
+    posts = [...dicas, ...itensBoard].sort((a, b) => String(b.publicado_em).localeCompare(String(a.publicado_em)));
     novos = naoLidos(posts, perfil);
-  } catch { /* sem conexão: o sininho fica sem número */ }
+  };
+  const lerDicas = async () => { try { dicas = await postsPublicados(); } catch { /* sem conexão */ } };
+  await lerDicas();
+  juntar();
 
   const pintar = () => {
     count.hidden = !novos.length;
@@ -87,6 +89,20 @@ export async function instalarSininho(perfil) {
       : `<div class="bell-empty-box"><span class="bell-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bell"/></svg></span><b>Nenhuma novidade por enquanto</b><small>Quando a teacher publicar uma dica, um aviso ou um Board da sua aula, ele aparece aqui.</small></div>`;
   };
   pintar();
+
+  // Board novo aparece na hora (a teacher iniciou a aula); dicas e avisos são conferidos a cada 2 min
+  let primeira = true;
+  ouvirFolhasDoAluno(perfil.id, (l) => {
+    const antes = new Set(novos.map((x) => x.id));
+    boards = l; juntar(); pintar();
+    if (!primeira && novos.some((x) => x.tipo === "board" && !antes.has(x.id))) {
+      btn.classList.remove("is-ping"); void btn.offsetWidth; btn.classList.add("is-ping");
+    }
+    primeira = false;
+  }).catch(() => {});
+  const atualizarDicas = async () => { await lerDicas(); juntar(); pintar(); };
+  setInterval(() => { if (!document.hidden) atualizarDicas(); }, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) atualizarDicas(); });
 
   const fechar = () => { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); };
   btn.addEventListener("click", async (e) => {

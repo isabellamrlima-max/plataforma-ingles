@@ -1084,7 +1084,8 @@ a.btn { text-decoration: none; }
 .tr-marca { stroke-width: 22; opacity: .45; stroke-linecap: butt; }
 .lousa-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .lousa-layer > * { pointer-events: auto; }
-.campo { position: absolute; box-sizing: border-box; border: 0; border-bottom: 2px solid rgba(192, 57, 43, .55); background: rgba(255, 240, 238, .55); color: #c0392b; font: 600 calc(var(--fh) * .62cqh) var(--sans); padding: 0 .3em; border-radius: 3px 3px 0 0; text-align: center; }
+.campo { position: absolute; box-sizing: border-box; border: 0; border-bottom: 2px solid rgba(192, 57, 43, .55); background: rgba(255, 240, 238, .55); color: #c0392b; font: 600 calc(var(--fh) * .62cqh * var(--s, 1) * var(--fit, 1)) var(--sans); padding: 0 .3em; border-radius: 3px 3px 0 0; text-align: center; }
+.campo.is-caixa { font-size: calc(3.4cqh * var(--s, 1)); line-height: 1.3; text-align: left; padding: .3em .45em; resize: none; overflow: auto; white-space: pre-wrap; border-radius: 4px; }
 .campo:focus { outline: 2px solid #c0392b; background: #fff; }
 .campo[readonly] { background: transparent; }
 .texto-livre { position: absolute; user-select: text; -webkit-user-select: text; min-width: 1.5em; padding: 0 .2em; color: #c0392b; font: 600 3.4cqh/1.25 var(--sans); white-space: pre; outline: none; border-radius: 3px; }
@@ -1490,3 +1491,28 @@ body.em-apresentacao { overflow: hidden; }
 .ag-aula.is-estreita .ag-aula-hora { font-size: .78rem; }
 .whats-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 @media (min-width: 900px) { .is-apresentacao .lousa-bar { padding-top: 76px; } .is-apresentacao .lousa-pg { scroll-margin-top: 140px; } .is-apresentacao .lousa-stage { width: min(100%, calc((100dvh - 160px) * var(--ar))); } .is-apresentacao .lousa-pg { min-height: calc(100dvh - 140px); } }
+@keyframes sino { 0%,100% { transform: rotate(0) } 20% { transform: rotate(-14deg) } 40% { transform: rotate(12deg) } 60% { transform: rotate(-8deg) } 80% { transform: rotate(5deg) } }
+.bell.is-ping svg { animation: sino .9s ease 2; transform-origin: 50% 10%; }
+.ajuste-hint { display: grid; gap: 8px; }
+.ajuste-hint .hint { margin: 0; }
+.ajuste-tipo { justify-self: start; }
+.seg-btn { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font: 500 .88rem var(--sans); color: var(--ink-2); cursor: pointer; }
+.seg-btn[aria-pressed="true"] { background: var(--ink); color: var(--ivory); }
+.link-edit { position: absolute; border: 2px dashed #1f5fbf; background: rgba(31, 95, 191, .14); border-radius: 8px; cursor: move; display: grid; place-items: center; }
+.link-edit-txt { font: 600 2.2cqh var(--sans); color: #1f5fbf; pointer-events: none; white-space: nowrap; overflow: hidden; max-width: 100%; padding: 0 4px; }
+.link-edit .campo-x { background: #1f5fbf; }
+.link-edit .campo-h { background: #1f5fbf; }
+.lousa-link { padding: 0 10px; white-space: nowrap; overflow: hidden; }
+.lousa[data-modo="ajustar"][data-ajuste="link"] .lousa-stage { cursor: crosshair; }
+.apres-num { display: inline-flex; align-items: center; gap: 4px; }
+.pg-ir { width: 3.2em; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--card, #fff); text-align: center; font: 500 .88rem var(--sans); color: var(--ink); padding: 0 4px; }
+.pg-ir:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pg-ir.is-erro { outline: 2px solid var(--err); }
+/* lista com busca + ver mais */
+.lista-busca { display: flex; align-items: center; gap: 10px; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 999px; padding: 0 16px; margin: 0 0 14px; min-height: 46px; }
+.lista-busca svg { width: 18px; height: 18px; color: var(--ink-2); flex-shrink: 0; }
+.lista-busca input { border: 0; background: transparent; flex: 1; min-width: 0; font: 400 .95rem var(--sans); color: var(--ink); outline: none; height: 44px; }
+.lista-busca:focus-within { border-color: var(--ink); }
+.lista-mais-box { display: grid; justify-items: center; gap: 6px; margin-top: 14px; }
+.lista-mais-box:has(.lista-mais[hidden]):has(.lista-nada[hidden]) { display: none; }
+.lista-mais { min-width: 180px; }

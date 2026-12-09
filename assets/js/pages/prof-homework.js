@@ -2,6 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { NIVEIS, listarTodos, publicar, excluir, duplicar, salvar } from "../lib/homework-api.js";
 import { lerArquivo } from "../lib/importar.js";
 import { esc, icon } from "../lib/questoes.js";
+import { listaComBusca } from "../lib/lista-ui.js";
 
 setTitle("Homework");
 registerSW();
@@ -46,6 +47,7 @@ function render() {
     </article>`).join("")
     : `<div class="empty"><strong>${all.length ? "Nada encontrado" : "Nenhum homework ainda"}</strong>${all.length ? "Tente outro filtro." : "Toque em “Novo homework” para criar o primeiro."}</div>`;
 
+  listaComBusca($("list"), { item: ":scope > .hw-card", busca: false });
   const pubs = all.filter((h) => h.publicado).length;
   $("count").textContent = all.length ? `${all.length} homework(s) · ${pubs} publicado(s)` : "";
 }

@@ -3,6 +3,7 @@ import { minhasAulas } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { minhaAgenda, CONSOME } from "../lib/agenda-api.js";
 import { folhasDoAluno, visiveisAoAluno } from "../lib/folhas-api.js";
+import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 setTitle("Minhas Aulas");
 registerSW();
@@ -38,12 +39,12 @@ if (p) {
   const itens = [...aulas.map((a) => ({ ...a, tipo: "aula" })), ...semTema.map((g) => ({ ...g, tipo: "pend" }))]
     .sort((a, b) => b.data.localeCompare(a.data));
   $("list").innerHTML = itens.length ? itens.map((a) => a.tipo === "pend" ? `
-    <article class="lesson-card is-pending">
+    <article class="lesson-card is-pending" data-busca="${buscaData(a.data)}">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
       <h3 class="hw-title muted">${a.status === "falta" ? "Aula não assistida" : a.status === "agendada" ? "Aula de hoje" : "Tema em breve"}</h3>
       ${folhasDe(a.data, a.id)}
     </article>` : `
-    <article class="lesson-card">
+    <article class="lesson-card" data-busca="${buscaData(a.data)}">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDe[a.id])}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
@@ -63,5 +64,6 @@ if (p) {
       <div class="lesson-top"><span class="eyebrow">Outros Boards</span></div>
       <div class="lesson-hws">${avulsos.map((f) => `<a class="btn btn-soft hw-go" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}<span>${esc(f.titulo)} · ${f.data.split("-").reverse().join("/")}</span>${icon("chev")}</a>`).join("")}</div>
     </article>`);
-  }
+  }  listaComBusca($("list"), { item: ":scope > .lesson-card" });
+
 }

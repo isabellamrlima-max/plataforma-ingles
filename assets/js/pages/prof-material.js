@@ -7,6 +7,7 @@ import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
 import { alunosSemPacoteParaAula } from "../lib/financeiro-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 setTitle("Board");
 registerSW();
@@ -52,10 +53,11 @@ if (p && mat) {
   info();
 
   lousa = montarLousa($("paginas"), mat.paginasDados, {
-    aoMudarCampos: async (n, campos) => {
-      try { await salvarCampos(mat.id, n, campos, info()); toast("Campos salvos."); }
+    aoMudarCampos: async (n, campos, links) => {
+      try { await salvarCampos(mat.id, n, campos, info(), links); toast("Salvo."); }
       catch (err) { toast(friendlyError(err)); }
     },
+    pedirLink: (atual) => pedirLink(atual),
   });
   pintarCores();
   ligarApresentacao(lousa);
@@ -67,6 +69,13 @@ if (p && mat) {
     $("tools").hidden = ajustar;
     $("ajuste-hint").hidden = !ajustar;
     lousa.setModo(b.dataset.modo);
+  }));
+  // no modo ajustar: desenhar campo de resposta ou link
+  document.querySelectorAll("[data-ajtipo]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-ajtipo]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    lousa.setAjusteTipo(b.dataset.ajtipo);
+    $("aj-dica-campo").hidden = b.dataset.ajtipo !== "campo";
+    $("aj-dica-link").hidden = b.dataset.ajtipo !== "link";
   }));
   // ferramentas
   $("tools").addEventListener("click", (e) => {
@@ -122,12 +131,13 @@ if (p && mat) {
     try { folhas = await folhasDoMaterial(mat.id); } catch (err) { folhas = []; toast(friendlyError(err)); }
     $("sec-folhas").hidden = !folhas.length;
     $("folhas").innerHTML = folhas.map((f) => `
-      <a class="folha-row" href="folha.html?id=${encodeURIComponent(f.id)}">
+      <a class="folha-row" href="folha.html?id=${encodeURIComponent(f.id)}" data-busca="${buscaData(f.data)}">
         <span class="avatar sm" data-av="${esc(f.aluno)}"></span>
         <span class="nome"><b>${esc(f.aluno_nome || "Aluno")}</b><small>Aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` · ${esc(f.hora)}` : ""}${f.importado ? " · PDF importado" : ""}</small></span>
         ${f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>` : f.preparada ? `<span class="done-pill prep">Preparado</span>` : `<span class="done-pill warn">Em andamento</span>`}
         ${icon("chev")}
       </a>`).join("");
+    listaComBusca($("folhas"), { item: ":scope > .folha-row", placeholder: "Buscar pelo aluno ou pela data (ex.: 09/12)" });
     folhas.forEach((f) => { const a = alunos.find((x) => x.id === f.aluno); const el = $("folhas").querySelector(`[data-av="${CSS.escape(f.aluno)}"]`); if (el) renderAvatar(el, a || { nome: f.aluno_nome }); });
   }
   try { alunos = await listarAlunosBasico(); } catch { alunos = []; }
@@ -237,5 +247,28 @@ if (p && mat) {
     if (!confirm(`Excluir o Board “${mat.titulo}”?${extra} Isso não pode ser desfeito.`)) return;
     try { if (folhas.length) await excluirFolhasDe("material", mat.id); await excluirMaterial(mat.id); toast("Board excluído."); setTimeout(() => location.replace("prof-materiais.html"), 600); }
     catch (err) { toast(friendlyError(err)); }
+  });
+}
+
+/** Pede o endereço e o texto do botão de um link (Promise: {url, t} ou null). */
+function pedirLink(atual = {}) {
+  const d = $("dlg-link");
+  $("lk-url").value = atual.url || "";
+  $("lk-t").value = atual.t || "";
+  $("lk-alert").className = "alert";
+  return new Promise((resolve) => {
+    let feito = false;
+    const fim = (v) => { if (feito) return; feito = true; d.close(); resolve(v); };
+    d.querySelectorAll("[data-lk-close]").forEach((b) => { b.onclick = () => fim(null); });
+    d.onclose = () => fim(null);
+    $("f-link").onsubmit = (e) => {
+      e.preventDefault();
+      let url = $("lk-url").value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+      try { if (!url) throw 0; new URL(url); } catch { $("lk-alert").className = "alert err show"; $("lk-alert").textContent = "Cole um endereço válido (ex.: https://youtu.be/…)."; return; }
+      fim({ url, t: $("lk-t").value.trim() });
+    };
+    d.showModal();
+    setTimeout(() => $("lk-url").focus(), 50);
   });
 }

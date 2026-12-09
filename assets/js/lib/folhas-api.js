@@ -36,10 +36,11 @@ const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || b.criado
 export function porPagina(estado, paginas) {
   const r = {};
   for (const p of paginas) {
-    const campos = {}, cores = {};
+    const campos = {}, cores = {}, tams = {};
     for (const c of p.campos || []) {
       const v = estado.campos?.[c.id]; if (v) campos[c.id] = v;
       if (v && estado.cores?.[c.id]) cores[c.id] = estado.cores[c.id];
+      if (estado.tams?.[c.id] && estado.tams[c.id] !== 1) tams[c.id] = estado.tams[c.id];
     }
     const textos = {}, tracos = {}, selos = {};
     for (const t of estado.textos || []) if (t.n === p.n && t.t) {
@@ -50,7 +51,7 @@ export function porPagina(estado, paginas) {
     }
     for (const t of estado.tracos || []) if (t.n === p.n) tracos[t.id] = t.s && t.s !== 1 ? { tipo: t.tipo, cor: t.cor, d: t.d, s: t.s } : { tipo: t.tipo, cor: t.cor, d: t.d };
     for (const t of estado.selos || []) if (t.n === p.n) selos[t.id] = { x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 };
-    r[p.n] = { campos, cores, textos, tracos, selos };
+    r[p.n] = { campos, cores, tams, textos, tracos, selos };
   }
   return r;
 }
@@ -59,17 +60,18 @@ export function daPagina(n, pg) {
   return {
     campos: { ...(pg?.campos || {}) },
     cores: { ...(pg?.cores || {}) },
+    tams: { ...(pg?.tams || {}) },
     textos: Object.entries(pg?.textos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, t: t.t, s: t.s || 1, ...(t.c ? { c: t.c } : {}) })),
     tracos: Object.entries(pg?.tracos || {}).map(([id, t]) => (t.s && t.s !== 1 ? { id, n, tipo: t.tipo, cor: t.cor, d: t.d, s: t.s } : { id, n, tipo: t.tipo, cor: t.cor, d: t.d })),
     selos: Object.entries(pg?.selos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 })),
   };
 }
-export const vazia = () => ({ campos: {}, cores: {}, textos: {}, tracos: {}, selos: {} });
+export const vazia = () => ({ campos: {}, cores: {}, tams: {}, textos: {}, tracos: {}, selos: {} });
 /** Compara duas páginas sem depender da ordem das chaves. */
 const canon = (v) => (v && typeof v === "object" && !Array.isArray(v)
   ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}"
   : JSON.stringify(v ?? null));
-const norm = (p) => ({ campos: p?.campos || {}, cores: p?.cores || {}, textos: p?.textos || {}, tracos: p?.tracos || {}, selos: p?.selos || {} });
+const norm = (p) => ({ campos: p?.campos || {}, cores: p?.cores || {}, tams: p?.tams || {}, textos: p?.textos || {}, tracos: p?.tracos || {}, selos: p?.selos || {} });
 export const iguais = (a, b) => canon(norm(a)) === canon(norm(b));
 
 // ---------- Criar / listar ----------
@@ -123,6 +125,13 @@ export const folhasDoMaterial = (id) => listar("material", id);
 export const folhasDoAluno = (uid) => listar("aluno", uid);
 export const todasAsFolhas = () => listar(null);
 
+/** Boards do aluno em tempo real (o sininho avisa na hora em que a teacher inicia a aula). */
+export async function ouvirFolhasDoAluno(uid, aoMudar) {
+  if (DEMO) { aoMudar(await folhasDoAluno(uid)); return () => {}; }
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.query(F.collection(fs, "folhas"), F.where("aluno", "==", uid)), (s) => aoMudar(ordenar(s.docs.map(daBase))), () => {});
+}
+
 // ---------- Uma folha ----------
 export async function carregarFolha(id) {
   if (DEMO) {
@@ -155,7 +164,7 @@ export async function ouvirEstado(id, aoMudar) {
     snap.docs.forEach((d) => {
       if (d.metadata?.hasPendingWrites) return; // é a nossa própria escrita a caminho
       const pg = d.data();
-      aoMudar(pg.n, { campos: pg.campos || {}, cores: pg.cores || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
+      aoMudar(pg.n, { campos: pg.campos || {}, cores: pg.cores || {}, tams: pg.tams || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
     });
   });
 }
@@ -177,7 +186,7 @@ export async function salvarPagina(id, n, antes, depois) {
   };
   // partes sem mudança ficam de fora: um mapa vazio no "merge" apagaria o que o outro escreveu
   const dados = { n };
-  for (const k of ["campos", "cores", "textos", "tracos", "selos"]) { const r = parte(k); if (Object.keys(r).length) dados[k] = r; }
+  for (const k of ["campos", "cores", "tams", "textos", "tracos", "selos"]) { const r = parte(k); if (Object.keys(r).length) dados[k] = r; }
   await F.setDoc(F.doc(fs, "folhas", id, "estado", pid(n)), dados, { merge: true });
 }
 

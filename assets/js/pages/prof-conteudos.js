@@ -8,6 +8,7 @@ import { listarTodos } from "../lib/homework-api.js";
 import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME, listarPeriodo } from "../lib/agenda-api.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
 import { todasAsFolhas } from "../lib/folhas-api.js";
+import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 let folhas = [];          // cópias de materiais usadas nas aulas (ligadas pela data + aluno)
 const folhasDaAula = (a, aulaAgenda) => {
@@ -76,7 +77,7 @@ function renderAulas() {
       </div>`;
   };
   $("list").innerHTML = itens.length ? itens.map((a) => a.tipo === "pend" ? `
-    <article class="lesson-card is-pending">
+    <article class="lesson-card is-pending" data-busca="${buscaData(a.data)}">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
       <h3 class="hw-title muted">Tema ainda não registrado</h3>
       ${folhasDaAula(a, a.id)}
@@ -87,7 +88,7 @@ function renderAulas() {
         ${a.status === "agendada" ? "" : `<button class="act danger" type="button" data-del-pend="${a.id}">${icon("trash")}Excluir</button>`}
       </div>
     </article>` : `
-    <article class="lesson-card ${editando === a.id ? "is-editing" : ""}">
+    <article class="lesson-card ${editando === a.id ? "is-editing" : ""}" data-busca="${buscaData(a.data)}">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}${agendaDe[a.id] ? ` · ${agendaDe[a.id].hora}` : ""}</span>${agendaDe[a.id] ? selo(statusDoConteudo[a.id]) : seloNaoDescontada}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
@@ -102,6 +103,7 @@ function renderAulas() {
     </article>`).join("")
     : `<div class="empty"><strong>${aulas.length || pendentes.length ? "Nenhuma aula com esse aluno" : "Nenhuma aula ainda"}</strong>${aulas.length || pendentes.length ? "Escolha outro aluno ou “Todos”." : "Agende na Agenda. As aulas de hoje e as já dadas aparecem aqui."}</div>`;
   $("list").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
+  listaComBusca($("list"), { item: ":scope > .lesson-card" });
   const total = aulas.length + pendentes.length;
   $("count").textContent = total ? `${itens.length} de ${total}` : "";
 }

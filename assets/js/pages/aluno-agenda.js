@@ -3,6 +3,7 @@ import { minhaAgenda, CONSOME, deTexto, hojeTexto, somarDias, horaFim, ehLink, l
 import { esc, icon } from "../lib/questoes.js";
 import { folhasDoAluno, visiveisAoAluno } from "../lib/folhas-api.js";
 import { lerSala, linkDaAula } from "../lib/rotina-api.js";
+import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 setTitle("Próximas aulas");
 registerSW();
@@ -29,12 +30,13 @@ if (p) {
   const dadas = todas.filter((a) => CONSOME.includes(a.status)).reverse();
   const dataCurta = (s) => { const t = deTexto(s).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", ""); return t.charAt(0).toUpperCase() + t.slice(1); };
   $("hist").innerHTML = dadas.length ? dadas.map((a) => `
-    <div class="row-card ${a.status === "falta" ? "is-miss" : ""}">
+    <div class="row-card ${a.status === "falta" ? "is-miss" : ""}" data-busca="${buscaData(a.data)}">
       <strong>${a.hora}</strong>
       <span><b>${dataCurta(a.data)}</b>${a.status === "falta" ? "Conta como aula dada" : `${a.duracao} min`}</span>
       ${a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill">${icon("check")}Dada</span>`}
     </div>`).join("")
     : `<div class="empty"><strong>Nenhuma aula concluída ainda</strong>As aulas que você já teve aparecem aqui.</div>`;
+  listaComBusca($("hist"), { item: ":scope > .row-card", placeholder: "Buscar pela data (ex.: 09/12)" });
   $("list").innerHTML = aulas.length ? aulas.map((a) => `
     <article class="ag-card st-${a.status}">
       <div class="ag-when"><small>${quando(a.data)}</small><strong>${a.hora}</strong><span>até ${horaFim(a.hora, a.duracao)}</span></div>

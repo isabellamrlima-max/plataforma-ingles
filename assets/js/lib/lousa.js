@@ -5,7 +5,7 @@
 // criados e apagados.
 //
 // Estado (o que foi feito numa folha):
-//   { campos: { <campoId>: "texto" }, cores: { <campoId>: "#cor" }, textos: [{ id, n, x, y, t, s, c }], tracos: [{ id, n, tipo, cor, d, s }],
+//   { campos: { <campoId>: "texto" }, cores: { <campoId>: "#cor" }, tams: { <campoId>: 0.8 }, textos: [{ id, n, x, y, t, s, c }], tracos: [{ id, n, tipo, cor, d, s }],
 //     selos: [{ id, n, x, y, tipo: "certo"|"errado", s }] }
 // Coordenadas de textos e selos: frações da página (s = tamanho, 1 = normal).
 // Traços: caminho SVG no viewBox 1000 × (1000·h/w).
@@ -23,6 +23,17 @@ export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b
 const COR_TEXTO_PADRAO = CORES_TEXTO.vermelho;
 const estiloCor = (c) => (c && c !== COR_TEXTO_PADRAO ? `color:${esc(c)};` : "");
 const rgbHex = (v) => { const m = String(v).match(/\d+/g); return m && m.length >= 3 ? "#" + m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : v; };
+/** Texto do botão de um link: o que a professora escreveu, ou ▶ Vídeo / 🔗 Link. */
+export const rotuloLink = (l) => l.t || (/youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
+/** Altura (fração da página) a partir da qual o campo vira caixa de várias linhas. */
+const CAIXA_MIN = 0.1;
+/** Diminui a letra de um campo de uma linha até o texto caber (mínimo 45%). */
+export function caber(el) {
+  if (!el || el.tagName !== "INPUT") return;
+  let f = 1;
+  el.style.setProperty("--fit", 1);
+  while (el.value && el.scrollWidth > el.clientWidth + 1 && f > 0.45) { f -= 0.07; el.style.setProperty("--fit", f.toFixed(2)); }
+}
 const classeCor = (c) => (c === CORES_TEXTO.branco ? " is-branco" : "");
 export const CORES_MARCA = { amarelo: "#ffe14d", verde: "#9be7a1", rosa: "#ffb3c7" };
 export const TAMANHOS = [0.6, 0.8, 1, 1.3, 1.7, 2.2, 3];
@@ -32,7 +43,8 @@ const SVG_SELO = {
 };
 
 export function montarLousa(raiz, paginas, opcoes = {}) {
-  const { aoMudar, aoMudarCampos, aoMudarImagem, somenteLeitura = false, podeImagens = false } = opcoes;
+  const { aoMudar, aoMudarCampos, aoMudarImagem, pedirLink, somenteLeitura = false, podeImagens = false } = opcoes;
+  let ajusteTipo = "campo";                    // no modo ajustar: desenhar "campo" ou "link"
   let modo = opcoes.modo || "testar";          // "testar" | "ajustar"
   let ferramenta = "digitar";                  // mover | digitar | texto | caneta | marca | borracha | certo | errado
   let selecionado = null;                      // { tipo: "texto"|"selo"|"traco", id } com a setinha
@@ -41,7 +53,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   let corMarca = CORES_MARCA.amarelo;
   let corTexto = COR_TEXTO_PADRAO;
   let travada = somenteLeitura;
-  let estado = { campos: {}, cores: {}, textos: [], tracos: [], selos: [] };
+  let estado = { campos: {}, cores: {}, tams: {}, textos: [], tracos: [], selos: [] };
   let imagens = [];
   let tamanho = 1;
   const historico = [];
@@ -86,6 +98,11 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
         <div class="campo-edit" data-c="${esc(c.id)}" style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%">
           <button type="button" class="campo-x" data-rm="${esc(c.id)}" aria-label="Apagar campo">×</button>
           <span class="campo-h" data-h="${esc(c.id)}"></span>
+        </div>`).join("") + (p.links || []).map((l, i) => `
+        <div class="link-edit" data-l="${i}" style="left:${l.x * 100}%;top:${l.y * 100}%;width:${l.w * 100}%;height:${l.h * 100}%" title="${esc(l.url)}">
+          <span class="link-edit-txt">${esc(rotuloLink(l))}</span>
+          <button type="button" class="campo-x" data-lrm="${i}" aria-label="Apagar link">×</button>
+          <span class="campo-h" data-lh="${i}"></span>
         </div>`).join("");
       svg.innerHTML = "";
       return;
@@ -93,14 +110,21 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const pw = p.w / p.h; // altura da imagem em % da página = w · ar · (largura/altura da página)
     const editaImg = podeImagens && !travada;
     layer.innerHTML =
-      p.campos.map((c) => `<input class="campo${classeCor(estado.cores?.[c.id])}" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""}
-          style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%;--fh:${c.h * 100};${estiloCor(estado.cores?.[c.id])}" value="${esc(estado.campos[c.id] || "")}" aria-label="Resposta">`).join("")
+      p.campos.map((c) => {
+        // campo alto (caixa de redação) vira área de várias linhas com letra de tamanho normal
+        const caixa = c.h >= CAIXA_MIN;
+        const est = `left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%;--fh:${c.h * 100};--s:${Number(estado.tams?.[c.id]) || 1};${estiloCor(estado.cores?.[c.id])}`;
+        const cls = `campo${caixa ? " is-caixa" : ""}${classeCor(estado.cores?.[c.id])}`;
+        return caixa
+          ? `<textarea class="${cls}" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""} style="${est}" aria-label="Resposta">${esc(estado.campos[c.id] || "")}</textarea>`
+          : `<input class="${cls}" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""} style="${est}" value="${esc(estado.campos[c.id] || "")}" aria-label="Resposta">`;
+      }).join("")
       + (estado.selos || []).filter((t) => t.n === n).map((t) => `<span class="selo selo-${t.tipo === "errado" ? "errado" : "certo"}" data-sl="${esc(t.id)}"
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
       + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre${classeCor(t.c)}" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1};${estiloCor(t.c)}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
       + (p.links || []).map((l) => `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"
-          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="Abrir vídeo">▶ Vídeo</a>`).join("");
+          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="${esc(l.url)}">${esc(rotuloLink(l))}</a>`).join("");
     // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
     st.querySelector(".lousa-imgs").innerHTML = imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img${im.id === imgSel ? " is-sel" : ""}" data-i="${esc(im.id)}"
           style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
@@ -117,6 +141,8 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
         class="${t.tipo === "marca" ? "tr-marca" : "tr-caneta"}" stroke="${esc(t.cor)}" style="stroke-width:${espessura(t.tipo, t.s)}"/>
       <path class="tr-hit" data-k="${esc(t.id)}" d="${esc(t.d)}" style="stroke-width:${Math.max(16, espessura(t.tipo, t.s) + 10)}"/>`).join("");
     marcarSelecao(n);
+    // respostas compridas: a letra diminui até caber no campo
+    requestAnimationFrame(() => layer.querySelectorAll("input.campo").forEach((el) => { if (el.value) caber(el); }));
   }
   const pintarTudo = () => paginas.forEach((p) => pintarPagina(p.n));
 
@@ -298,6 +324,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       // a resposta fica com a cor escolhida no momento em que é escrita
       estado.cores ||= {};
       if ((estado.cores[c.dataset.c] || COR_TEXTO_PADRAO) !== corTexto) pintarCorCampo(c, corTexto);
+      caber(c);
       avisar(); return;
     }
     const t = ev.target.closest(".texto-livre");
@@ -318,20 +345,29 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   let timerCampos = null;
   function mudouCampos(n) {
     clearTimeout(timerCampos);
-    timerCampos = setTimeout(() => aoMudarCampos?.(n, porN[n].campos), 500);
+    timerCampos = setTimeout(() => aoMudarCampos?.(n, porN[n].campos, porN[n].links || []), 500);
   }
   function iniciarAjuste(ev, st, n) {
     const p = porN[n];
+    p.links ||= [];
     const rm = ev.target.closest("[data-rm]");
     if (rm) { ev.preventDefault(); p.campos = p.campos.filter((c) => c.id !== rm.dataset.rm); pintarPagina(n); mudouCampos(n); return; }
+    const lrm = ev.target.closest("[data-lrm]");
+    if (lrm) { ev.preventDefault(); p.links.splice(Number(lrm.dataset.lrm), 1); pintarPagina(n); mudouCampos(n); return; }
     ev.preventDefault();
     try { st.setPointerCapture?.(ev.pointerId); } catch {}
     const f = fracao(ev, st);
-    const h = ev.target.closest("[data-h]");
-    const box = ev.target.closest(".campo-edit");
+    const h = ev.target.closest("[data-h]"), lh = ev.target.closest("[data-lh]");
+    const box = ev.target.closest(".campo-edit"), lbox = ev.target.closest(".link-edit");
     if (h) ajuste = { tipo: "tamanho", n, st, c: p.campos.find((c) => c.id === h.dataset.h), f0: f };
+    else if (lh) ajuste = { tipo: "tamanho", link: true, n, st, c: p.links[Number(lh.dataset.lh)], f0: f };
     else if (box) { const c = p.campos.find((x) => x.id === box.dataset.c); ajuste = { tipo: "mover", n, st, c, f0: f, x0: c.x, y0: c.y }; }
-    else {
+    else if (lbox) { const c = p.links[Number(lbox.dataset.l)]; ajuste = { tipo: "mover", link: true, n, st, c, f0: f, x0: c.x, y0: c.y }; }
+    else if (ajusteTipo === "link") {
+      const c = { x: f.x, y: f.y, w: 0.01, h: 0.01, url: "" };
+      p.links.push(c);
+      ajuste = { tipo: "novo", link: true, n, st, c, f0: f };
+    } else {
       const c = { id: rid(), x: f.x, y: f.y, w: 0.01, h: 0.01 };
       p.campos.push(c);
       ajuste = { tipo: "novo", n, st, c, f0: f };
@@ -345,18 +381,34 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (ajuste.tipo === "mover") { c.x = Math.min(Math.max(ajuste.x0 + f.x - f0.x, 0), 1 - c.w); c.y = Math.min(Math.max(ajuste.y0 + f.y - f0.y, 0), 1 - c.h); }
     else if (ajuste.tipo === "tamanho") { c.w = Math.max(f.x - c.x, 0.02); c.h = Math.max(f.y - c.y, 0.02); }
     else { c.x = Math.min(f0.x, f.x); c.y = Math.min(f0.y, f.y); c.w = Math.abs(f.x - f0.x); c.h = Math.abs(f.y - f0.y); }
-    const el = ajuste.st.querySelector(`.campo-edit[data-c="${c.id}"]`);
+    const el = ajuste.link ? ajuste.st.querySelector(`.link-edit[data-l="${porN[ajuste.n].links.indexOf(c)}"]`) : ajuste.st.querySelector(`.campo-edit[data-c="${c.id}"]`);
     if (el) Object.assign(el.style, { left: c.x * 100 + "%", top: c.y * 100 + "%", width: c.w * 100 + "%", height: c.h * 100 + "%" });
     else pintarPagina(ajuste.n);
   });
-  const fimAjuste = () => {
+  const fimAjuste = async () => {
     if (!ajuste) return;
     const a = ajuste; ajuste = null;
     const p = porN[a.n];
+    const mexeu = JSON.stringify(a.c) !== JSON.stringify(a.c0);
+    if (a.link) {
+      if (a.tipo === "novo" && (a.c.w < 0.015 || a.c.h < 0.012)) { p.links = p.links.filter((x) => x !== a.c); pintarPagina(a.n); return; }
+      // link novo (ou clique num link sem arrastar): pergunta o endereço e o texto do botão
+      if (a.tipo === "novo" || (a.tipo === "mover" && !mexeu)) {
+        pintarPagina(a.n);
+        const r = await pedirLink?.({ url: a.c.url, t: a.c.t || "" });
+        if (r && r.url) { a.c.url = r.url; if (r.t) a.c.t = r.t; else delete a.c.t; }
+        else if (a.tipo === "novo") p.links = p.links.filter((x) => x !== a.c);
+        else { pintarPagina(a.n); return; }
+        pintarPagina(a.n); mudouCampos(a.n); return;
+      }
+      pintarPagina(a.n);
+      if (mexeu) mudouCampos(a.n);
+      return;
+    }
     // clique solto no vazio (sem arrastar) não cria campo
     if (a.tipo === "novo" && (a.c.w < 0.015 || a.c.h < 0.012)) p.campos = p.campos.filter((x) => x !== a.c);
     pintarPagina(a.n);
-    if (JSON.stringify(a.c) !== JSON.stringify(a.c0) || a.tipo === "novo") mudouCampos(a.n);
+    if (mexeu || a.tipo === "novo") mudouCampos(a.n);
   };
   raiz.addEventListener("pointerup", fimAjuste);
   raiz.addEventListener("pointercancel", fimAjuste);
@@ -457,7 +509,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   pintarTudo();
   return {
     getEstado: () => JSON.parse(snap()),
-    setEstado(novo) { estado = { campos: {}, cores: {}, textos: [], tracos: [], selos: [], ...(novo || {}) }; pintarTudo(); },
+    setEstado(novo) { estado = { campos: {}, cores: {}, tams: {}, textos: [], tracos: [], selos: [], ...(novo || {}) }; pintarTudo(); },
     /** Imagens vindas do banco (a que está sendo arrastada fica como está). */
     setImagens(lista) {
       const arrastando = arrastoImg?.img;
@@ -483,6 +535,12 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       if (el?.matches?.(".texto-livre") && raiz.contains(el)) {
         const t = estado.textos.find((x) => x.id === el.dataset.t);
         if (t) { guardar(); t.s = v; el.style.setProperty("--s", v); avisar(); }
+      } else if (el?.matches?.(".campo") && raiz.contains(el) && !travada) {
+        // A−/A+ com o cursor num campo de resposta muda a letra só daquele campo
+        guardar();
+        estado.tams ||= {};
+        if (v === 1) delete estado.tams[el.dataset.c]; else estado.tams[el.dataset.c] = v;
+        el.style.setProperty("--s", v); caber(el); avisar();
       }
     },
     getTamanho: () => tamanho,
@@ -497,6 +555,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       estado.cores ||= {};
       for (const k of Object.keys(estado.cores)) if (ids.has(k)) delete estado.cores[k];
       Object.assign(estado.cores, parte.cores || {});
+      estado.tams ||= {};
+      for (const k of Object.keys(estado.tams)) if (ids.has(k)) delete estado.tams[k];
+      Object.assign(estado.tams, parte.tams || {});
       estado.textos = estado.textos.filter((t) => t.n !== n).concat(parte.textos || []);
       estado.tracos = estado.tracos.filter((t) => t.n !== n).concat(parte.tracos || []);
       estado.selos = (estado.selos || []).filter((t) => t.n !== n).concat(parte.selos || []);
@@ -522,6 +583,8 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       }
     },
     setModo(m) { modo = m; aplicarClasses(); pintarTudo(); },
+    /** No modo ajustar: o que arrastar desenha — "campo" de resposta ou "link". */
+    setAjusteTipo(t) { ajusteTipo = t; raiz.dataset.ajuste = t; },
     setFerramenta(t) {
       ferramenta = t;
       if (t !== "mover") selecionar(null);
@@ -551,7 +614,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     desfazer() {
       const ant = historico.pop();
       if (!ant) return false;
-      estado = { selos: [], cores: {}, ...JSON.parse(ant) }; pintarTudo(); avisar();
+      estado = { selos: [], cores: {}, tams: {}, ...JSON.parse(ant) }; pintarTudo(); avisar();
       return true;
     },
     limparPagina(n) {
@@ -559,7 +622,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       estado.tracos = estado.tracos.filter((t) => t.n !== n);
       estado.textos = estado.textos.filter((t) => t.n !== n);
       estado.selos = estado.selos.filter((t) => t.n !== n);
-      porN[n].campos.forEach((c) => { delete estado.campos[c.id]; delete estado.cores?.[c.id]; });
+      porN[n].campos.forEach((c) => { delete estado.campos[c.id]; delete estado.cores?.[c.id]; delete estado.tams?.[c.id]; });
       pintarPagina(n); avisar();
     },
     paginaVisivel() {

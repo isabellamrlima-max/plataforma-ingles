@@ -8,22 +8,32 @@ export function ligarApresentacao(lousa) {
   const $ = (id) => document.getElementById(id);
   const box = $("apres");
   if (!box || !$("btn-tela")) return;
+  let t = null;
   const paginas = () => [...box.querySelectorAll(".lousa-pg")];
   const ativa = () => box.classList.contains("is-apresentacao");
   const irPara = (n, suave = true) => {
     const el = box.querySelector(`.lousa-pg[data-n="${n}"]`);
-    el?.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" });
+    if (!el) return;
+    if (ativa()) { el.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" }); return; }
+    // fora da tela cheia a barra de ferramentas fica grudada no topo: a página começa logo abaixo dela
+    const bar = box.querySelector(".lousa-bar");
+    const alt = bar && getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0;
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY - alt - 10, behavior: suave ? "smooth" : "auto" });
   };
   // no fim da rolagem, a última página conta como a da tela (ela pode não chegar ao meio)
   const atual = () => {
     const l = paginas();
     if (ativa() && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) return Number(l[l.length - 1]?.dataset.n);
-    return lousa.paginaVisivel();
+    // a página "da vez" é a primeira que aparece logo abaixo da barra de ferramentas
+    const barra = box.querySelector(".lousa-bar")?.getBoundingClientRect().bottom || 0;
+    const p = l.find((x) => x.getBoundingClientRect().bottom > Math.max(barra, 0) + 60);
+    return p ? Number(p.dataset.n) : lousa.paginaVisivel();
   };
   const numero = () => {
     const l = paginas(), n = atual();
     const i = Math.max(0, l.findIndex((x) => Number(x.dataset.n) === n));
-    $("pg-num").textContent = `${i + 1} / ${l.length}`;
+    if (document.activeElement !== $("pg-ir")) $("pg-ir").value = String(l[i]?.dataset.n ?? i + 1);
+    $("pg-tot").textContent = `/ ${Number(l[l.length - 1]?.dataset.n) || l.length}`;
     $("pg-ant").disabled = i <= 0;
     $("pg-prox").disabled = i >= l.length - 1;
   };
@@ -52,11 +62,28 @@ export function ligarApresentacao(lousa) {
 
   $("btn-tela").addEventListener("click", entrar);
   $("btn-sair-tela").addEventListener("click", sair);
+  // digitar a página e apertar Enter (funciona na tela cheia e fora dela)
+  const ir = $("pg-ir");
+  ir.addEventListener("focus", () => ir.select());
+  ir.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { ir.blur(); numero(); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const l = paginas(), n = parseInt(ir.value, 10);
+    const alvo = l.find((x) => Number(x.dataset.n) === n) || (n > 0 ? l[l.length - 1] : null);
+    if (alvo) irPara(alvo.dataset.n);
+    else toastPagina();
+    ir.blur();
+    setTimeout(numero, 400);
+  });
+  ir.addEventListener("blur", () => setTimeout(numero, 50));
+  const toastPagina = () => { ir.classList.add("is-erro"); setTimeout(() => ir.classList.remove("is-erro"), 900); };
+  addEventListener("scroll", () => { if (!ativa()) { clearTimeout(t); t = setTimeout(numero, 80); } }, { passive: true });
+  requestAnimationFrame(numero);
   $("pg-ant").addEventListener("click", () => passo(-1));
   $("pg-prox").addEventListener("click", () => passo(1));
   // Esc do navegador sai da tela cheia: sai do modo apresentação junto
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) sair(); });
-  let t = null;
   box.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(numero, 80); }, { passive: true });
   addEventListener("keydown", (e) => {
     if (!ativa() || e.target.closest?.("input, textarea, [contenteditable]")) return;

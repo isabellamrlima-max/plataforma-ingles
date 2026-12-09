@@ -5,6 +5,7 @@ import { esc, icon, renderQuestao, preencherRespostas, mostrarCorrecao } from ".
 import { folhasDoAluno } from "../lib/folhas-api.js";
 import { minhaAgenda, STATUS } from "../lib/agenda-api.js";
 import { minhasAulas } from "../lib/aulas-api.js";
+import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 setTitle("Aluno");
 registerSW();
@@ -121,20 +122,19 @@ async function renderAulas() {
     return m < 0 ? `<span class="tag done">Enviado</span>` : `<span class="tag ${m >= 7 ? "pub" : m >= 5 ? "done" : "bad"}">Nota ${nota(m)}</span>`;
   };
   const selo = (st) => (!st ? "" : st === "falta" ? `<span class="done-pill miss">Falta</span>` : st === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : `<span class="done-pill warn">${STATUS[st]}</span>`);
-  let mostrar = 6;
   const pintar = () => {
 
-    $("aulas-tl").innerHTML = itens.length ? itens.slice(0, mostrar).map((x) => `
-      <article class="tl-aula">
+    $("aulas-tl").innerHTML = itens.length ? itens.map((x) => `
+      <article class="tl-aula" data-busca="${buscaData(x.data)}">
         <div class="tl-top"><span class="eyebrow">${dataCurta(x.data)}${x.hora ? ` · ${esc(x.hora)}` : ""}</span>${selo(x.status)}</div>
         <h3 class="hw-title ${x.tema ? "" : "muted"}">${x.tema ? esc(x.tema.tema) : x.status === "agendada" ? "Próxima aula" : "Tema não registrado"}</h3>
         ${x.boards.length ? `<div class="tl-linha"><span class="tl-rot">Board</span>${x.boards.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)}${f.concluida ? ` · concluído${f.liberado_ate ? ` até a pág. ${f.liberado_ate}` : ""}` : " · em andamento"}</a>`).join("")}</div>` : ""}
         ${x.tema?.homeworks?.length ? `<div class="tl-linha"><span class="tl-rot">Homework</span>${x.tema.homeworks.map((h) => `<span class="tl-hw"><a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>${notaDe(h.id)}</span>`).join("")}</div>` : ""}
       </article>`).join("")
       : `<div class="empty"><strong>Nenhuma aula ainda</strong>As aulas da agenda aparecem aqui com o Board e o homework de cada uma.</div>`;
-    $("aulas-mais").hidden = itens.length <= mostrar;
+    $("aulas-mais").hidden = true;
+    listaComBusca($("aulas-tl"), { item: ":scope > .tl-aula" });
   };
-  $("aulas-mais").onclick = () => { mostrar = itens.length; pintar(); };
   pintar();
 }
 
