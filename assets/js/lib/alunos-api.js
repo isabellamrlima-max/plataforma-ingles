@@ -22,7 +22,7 @@ function estatisticas(tentativas) {
   const notas = tentativas.map((t) => resumoTentativa(t).notaFinal).filter((n) => n !== null);
   const ultima = tentativas.map((t) => t.enviado_em).filter(Boolean).sort().at(-1) || null;
   return { envios: tentativas.length, media: media(notas), ultimo: ultima,
-    pendentes: tentativas.filter((t) => t.pendente_correcao && t.nota_professora == null).length };
+    pendentes: tentativas.filter((t) => !t.visto && t.enviado_em && Date.now() - new Date(t.enviado_em) < 30 * 86400000).length };
 }
 
 // ---------- Modo demonstração ----------

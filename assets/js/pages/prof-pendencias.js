@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, firstName } from "../lib/core.js";
-import { calcularPendencias } from "../lib/pendencias-api.js";
+import { calcularPendencias, marcarVisto } from "../lib/pendencias-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { deTexto } from "../lib/agenda-api.js";
@@ -44,8 +44,9 @@ async function carregar() {
       linha(`<b>${esc(nome(uid))}</b>${r.mensal ? `Mensalidade em atraso · ${r.atrasadas.map((l) => nomeMesCurto(l.mes)).join(", ")} · ${brl(r.aReceber)}` : r.semPacote.length ? `${r.semPacote.length} aula(s) sem pacote` : `Pacote não pago · ${brl(r.aReceber)}`}`, `<a class="act" href="prof-financeiro.html">Financeiro</a>`))),
     bloco("Para renovar", "Pacote no fim: ofereça o próximo.", g.renovar.map(({ uid, r }) =>
       linha(`<b>${esc(nome(uid))}</b>${r.situacao === "acabou" ? "Pacote acabou" : "Última aula do pacote"}`, `<a class="act" href="prof-financeiro.html?novo=${encodeURIComponent(uid)}">${icon("plus")}Novo pacote</a>`))),
-    bloco("Homework para corrigir", "Respostas escritas esperando a sua nota.", g.corrigir.map((e) =>
-      linha(`<b>${esc(nome(e.aluno))}</b>enviado em ${e.enviado_em?.toDate ? e.enviado_em.toDate().toLocaleDateString("pt-BR") : ""}`, `<a class="act" href="prof-aluno.html?id=${encodeURIComponent(e.aluno)}">Corrigir</a>`))),
+    bloco("Homework feito", `O aluno fez e a nota saiu sozinha. Toque em “Visto” para tirar da lista.${g.feitos.length > 1 ? ` <button class="text-link" type="button" data-visto-todos>Marcar todos como vistos</button>` : ""}`, g.feitos.map((e) =>
+      linha(`<b>${esc(nome(e.aluno))}</b>${esc(e.titulo)}${e.nota_final != null ? ` · nota ${String(e.nota_final).replace(".", ",")}` : ""} · ${e.enviado_em?.toDate ? e.enviado_em.toDate().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : ""}`,
+        `<span class="pend-acoes"><a class="act" href="prof-aluno.html?id=${encodeURIComponent(e.aluno)}">Ver</a><button class="act act-forte" type="button" data-visto="${esc(e.id)}">${icon("check")}Visto</button></span>`))),
   ].join("");
   $("grupos").innerHTML = html || `<div class="empty"><strong>Tudo em dia!</strong>Nenhuma pendência agora.</div>`;
 }
@@ -55,6 +56,14 @@ if (p) {
   try { alunos = await listarAlunosBasico(); } catch {}
   await carregar();
   $("grupos").addEventListener("click", async (e) => {
+    const v = e.target.closest("[data-visto], [data-visto-todos]");
+    if (v) {
+      const ids = v.dataset.visto ? [v.dataset.visto] : dados.grupos.feitos.map((x) => x.id);
+      v.disabled = true;
+      try { await marcarVisto(ids); toast(ids.length > 1 ? "Todos marcados como vistos." : "Visto."); await carregar(); }
+      catch (err) { toast(friendlyError(err)); v.disabled = false; }
+      return;
+    }
     const b = e.target.closest("[data-encerrar]");
     if (!b) return;
     const aula = dados.grupos.encerrar.find((x) => x.id === b.dataset.encerrar);

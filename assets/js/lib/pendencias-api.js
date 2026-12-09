@@ -9,28 +9,47 @@ import { listarPeriodo, aulasConsumidas, hojeTexto, somarDias } from "./agenda-a
 import { listarAulas } from "./aulas-api.js";
 import { todasAsFolhas } from "./folhas-api.js";
 import { resumoGeral } from "./financeiro-api.js";
+import { listarTodos } from "./homework-api.js";
 
 const minutosAgora = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 /** A aula de hoje já terminou? (conta em minutos: aula que passa da meia-noite termina amanhã) */
 const terminou = (g) => { const [h, m] = g.hora.split(":").map(Number); return h * 60 + m + Number(g.duracao || 60) <= minutosAgora(); };
 
-/** Homeworks com resposta escrita esperando a nota da professora. */
-async function aCorrigir() {
+/** Homeworks feitos (últimos 30 dias) que a professora ainda não marcou como "visto".
+ *  Todo homework é autocorrigido: aqui é só para ela saber quem fez. */
+async function homeworksFeitos() {
   if (DEMO) return [];
   const { fs, F } = await fb();
-  const snap = await F.getDocs(F.query(F.collection(fs, "entregas"), F.where("pendente_correcao", "==", true)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.nota_professora == null);
+  const desde = new Date(Date.now() - 30 * 86400000);
+  const [snap, hws] = await Promise.all([
+    F.getDocs(F.query(F.collection(fs, "entregas"), F.where("enviado_em", ">=", desde))),
+    listarTodos().catch(() => []),
+  ]);
+  const titulo = Object.fromEntries(hws.map((h) => [h.id, h.titulo]));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .filter((e) => !e.visto)
+    .map((e) => ({ ...e, titulo: titulo[e.hw] || "Homework", nota_final: e.nota_professora ?? e.nota ?? null }))
+    .sort((a, b) => (b.enviado_em?.toMillis?.() || 0) - (a.enviado_em?.toMillis?.() || 0));
+}
+
+/** A professora viu o homework feito: some das pendências. */
+export async function marcarVisto(ids) {
+  if (DEMO || !ids.length) return;
+  const { fs, F } = await fb();
+  const b = F.writeBatch(fs);
+  for (const id of ids) b.update(F.doc(fs, "entregas", id), { visto: true, visto_em: F.serverTimestamp() });
+  await b.commit();
 }
 
 export async function calcularPendencias() {
   const hoje = hojeTexto();
-  const [agenda, consumidas, aulas, folhas, fin, corrigir] = await Promise.all([
+  const [agenda, consumidas, aulas, folhas, fin, feitos] = await Promise.all([
     listarPeriodo(somarDias(hoje, -60), somarDias(hoje, 30)),
     aulasConsumidas(),
     listarAulas(),
     todasAsFolhas(),
     resumoGeral(),
-    aCorrigir().catch(() => []),
+    homeworksFeitos().catch(() => []),
   ]);
   const temTema = new Set(aulas.map((a) => a.id));
   const porAluno = fin.porAluno;
@@ -39,13 +58,14 @@ export async function calcularPendencias() {
     encerrar: agenda.filter((g) => g.status === "agendada" && (g.data < hoje || (g.data === hoje && terminou(g)))),
     // aluno pediu para remarcar (pela confirmação)
     remarcar: agenda.filter((g) => g.status === "agendada" && g.data >= hoje && Object.values(g.confirmacoes || {}).includes("remarcar")),
-    semTema: consumidas.filter((g) => !g.conteudo_id || !temTema.has(g.conteudo_id)),
+    // falta não tem tema: não entra aqui
+    semTema: consumidas.filter((g) => g.status !== "falta" && (!g.conteudo_id || !temTema.has(g.conteudo_id))),
     boards: folhas.filter((f) => !f.concluida && !f.importado && f.data < hoje),
     pix: Object.entries(porAluno).filter(([, r]) => r.emAnalise?.length).map(([uid, r]) => ({ uid, r })),
     pagamentos: Object.entries(porAluno).filter(([, r]) => r.pendente && !r.emAnalise?.length).map(([uid, r]) => ({ uid, r })),
     renovar: Object.entries(porAluno).filter(([, r]) => !r.mensal && !r.pendente
       && (r.situacao === "acabou" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas))).map(([uid, r]) => ({ uid, r })),
-    corrigir,
+    feitos,
   };
   const total = Object.values(grupos).reduce((s, l) => s + l.length, 0);
   return { grupos, total, porAluno, agenda };

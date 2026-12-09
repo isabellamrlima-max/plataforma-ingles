@@ -36,13 +36,21 @@ const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || b.criado
 export function porPagina(estado, paginas) {
   const r = {};
   for (const p of paginas) {
-    const campos = {};
-    for (const c of p.campos || []) { const v = estado.campos?.[c.id]; if (v) campos[c.id] = v; }
+    const campos = {}, cores = {};
+    for (const c of p.campos || []) {
+      const v = estado.campos?.[c.id]; if (v) campos[c.id] = v;
+      if (v && estado.cores?.[c.id]) cores[c.id] = estado.cores[c.id];
+    }
     const textos = {}, tracos = {}, selos = {};
-    for (const t of estado.textos || []) if (t.n === p.n && t.t) textos[t.id] = t.s && t.s !== 1 ? { x: t.x, y: t.y, t: t.t, s: t.s } : { x: t.x, y: t.y, t: t.t };
+    for (const t of estado.textos || []) if (t.n === p.n && t.t) {
+      const o = { x: t.x, y: t.y, t: t.t };
+      if (t.s && t.s !== 1) o.s = t.s;
+      if (t.c) o.c = t.c;
+      textos[t.id] = o;
+    }
     for (const t of estado.tracos || []) if (t.n === p.n) tracos[t.id] = t.s && t.s !== 1 ? { tipo: t.tipo, cor: t.cor, d: t.d, s: t.s } : { tipo: t.tipo, cor: t.cor, d: t.d };
     for (const t of estado.selos || []) if (t.n === p.n) selos[t.id] = { x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 };
-    r[p.n] = { campos, textos, tracos, selos };
+    r[p.n] = { campos, cores, textos, tracos, selos };
   }
   return r;
 }
@@ -50,17 +58,18 @@ export function porPagina(estado, paginas) {
 export function daPagina(n, pg) {
   return {
     campos: { ...(pg?.campos || {}) },
-    textos: Object.entries(pg?.textos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, t: t.t, s: t.s || 1 })),
+    cores: { ...(pg?.cores || {}) },
+    textos: Object.entries(pg?.textos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, t: t.t, s: t.s || 1, ...(t.c ? { c: t.c } : {}) })),
     tracos: Object.entries(pg?.tracos || {}).map(([id, t]) => (t.s && t.s !== 1 ? { id, n, tipo: t.tipo, cor: t.cor, d: t.d, s: t.s } : { id, n, tipo: t.tipo, cor: t.cor, d: t.d })),
     selos: Object.entries(pg?.selos || {}).map(([id, t]) => ({ id, n, x: t.x, y: t.y, tipo: t.tipo, s: t.s || 1 })),
   };
 }
-export const vazia = () => ({ campos: {}, textos: {}, tracos: {}, selos: {} });
+export const vazia = () => ({ campos: {}, cores: {}, textos: {}, tracos: {}, selos: {} });
 /** Compara duas páginas sem depender da ordem das chaves. */
 const canon = (v) => (v && typeof v === "object" && !Array.isArray(v)
   ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}"
   : JSON.stringify(v ?? null));
-const norm = (p) => ({ campos: p?.campos || {}, textos: p?.textos || {}, tracos: p?.tracos || {}, selos: p?.selos || {} });
+const norm = (p) => ({ campos: p?.campos || {}, cores: p?.cores || {}, textos: p?.textos || {}, tracos: p?.tracos || {}, selos: p?.selos || {} });
 export const iguais = (a, b) => canon(norm(a)) === canon(norm(b));
 
 // ---------- Criar / listar ----------
@@ -146,7 +155,7 @@ export async function ouvirEstado(id, aoMudar) {
     snap.docs.forEach((d) => {
       if (d.metadata?.hasPendingWrites) return; // é a nossa própria escrita a caminho
       const pg = d.data();
-      aoMudar(pg.n, { campos: pg.campos || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
+      aoMudar(pg.n, { campos: pg.campos || {}, cores: pg.cores || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
     });
   });
 }
@@ -168,7 +177,7 @@ export async function salvarPagina(id, n, antes, depois) {
   };
   // partes sem mudança ficam de fora: um mapa vazio no "merge" apagaria o que o outro escreveu
   const dados = { n };
-  for (const k of ["campos", "textos", "tracos", "selos"]) { const r = parte(k); if (Object.keys(r).length) dados[k] = r; }
+  for (const k of ["campos", "cores", "textos", "tracos", "selos"]) { const r = parte(k); if (Object.keys(r).length) dados[k] = r; }
   await F.setDoc(F.doc(fs, "folhas", id, "estado", pid(n)), dados, { merge: true });
 }
 

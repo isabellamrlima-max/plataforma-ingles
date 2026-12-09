@@ -31,13 +31,13 @@ function renderStats() {
     ["Envios", d.envios],
     ["Média", d.media !== null ? nota(d.media) : "—"],
     ["Último envio", d.ultimo ? new Date(d.ultimo).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }) : "—"],
-    ["A corrigir", d.pendentes],
+    ["Não vistos", d.pendentes],
   ];
   $("stats").innerHTML = tiles.map(([l, v]) => `<div class="stat"><span class="eyebrow">${l}</span><b>${v}</b></div>`).join("");
 }
 
 function tagNota(t) {
-  if (t.notaFinal === null) return `<span class="tag">Aguardando correção</span>`;
+  if (t.notaFinal === null) return `<span class="tag done">Enviado</span>`;
   const cls = t.notaFinal >= 7 ? "pub" : t.notaFinal >= 5 ? "done" : "bad";
   return `<span class="tag ${cls}">Nota ${nota(t.notaFinal)}</span>`;
 }
@@ -118,7 +118,7 @@ async function renderAulas() {
     const ts = dados.tentativas.filter((t) => t.hw === hw);
     if (!ts.length) return `<span class="tag">Não fez</span>`;
     const m = Math.max(...ts.map((t) => t.notaFinal ?? -1));
-    return m < 0 ? `<span class="tag">Aguardando correção</span>` : `<span class="tag ${m >= 7 ? "pub" : m >= 5 ? "done" : "bad"}">Nota ${nota(m)}</span>`;
+    return m < 0 ? `<span class="tag done">Enviado</span>` : `<span class="tag ${m >= 7 ? "pub" : m >= 5 ? "done" : "bad"}">Nota ${nota(m)}</span>`;
   };
   const selo = (st) => (!st ? "" : st === "falta" ? `<span class="done-pill miss">Falta</span>` : st === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : `<span class="done-pill warn">${STATUS[st]}</span>`);
   let mostrar = 6;

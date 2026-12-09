@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, TAMANHOS } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, TAMANHOS } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
 import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
@@ -16,14 +16,22 @@ const dataBr = (s) => (s ? s.split("-").reverse().join("/") : "");
 let folha = null, mat = null, lousa = null;
 let ferramenta = "digitar";
 
+// cor escolhida em cada grupo de ferramenta (fica lembrada ao trocar de ferramenta)
+const corEscolhida = { caneta: CORES.vermelho, marca: CORES_MARCA.amarelo, texto: CORES_TEXTO.vermelho };
+const grupoCor = () => (ferramenta === "marca" ? "marca" : ferramenta === "caneta" ? "caneta" : ["digitar", "texto"].includes(ferramenta) ? "texto" : null);
 function pintarCores() {
-  const marca = ferramenta === "marca";
-  const lista = marca ? CORES_MARCA : CORES;
-  $("cores").hidden = !(ferramenta === "caneta" || marca);
-  $("pen-hint").hidden = !((ferramenta === "caneta" || marca) && matchMedia("(pointer: coarse)").matches);
-  $("cores").innerHTML = Object.entries(lista).map(([nome, c], i) =>
-    `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${i === 0}"></button>`).join("");
-  if (marca) lousa.setCorMarca(Object.values(lista)[0]); else lousa.setCor(Object.values(lista)[0]);
+  const g = grupoCor();
+  const lista = g === "marca" ? CORES_MARCA : g === "caneta" ? CORES : CORES_TEXTO;
+  $("cores").hidden = !g;
+  $("pen-hint").hidden = !((g === "caneta" || g === "marca") && matchMedia("(pointer: coarse)").matches);
+  if (!g) return;
+  $("cores").innerHTML = Object.entries(lista).map(([nome, c]) =>
+    `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${c === corEscolhida[g]}"></button>`).join("");
+  aplicarCor(g, corEscolhida[g], false);
+}
+function aplicarCor(g, c, noTexto = true) {
+  corEscolhida[g] = c;
+  if (g === "marca") lousa.setCorMarca(c); else if (g === "caneta") lousa.setCor(c); else lousa.setCorTexto(c, noTexto);
 }
 
 if (p) {
@@ -311,9 +319,11 @@ if (p) {
       const c = e.target.closest("[data-cor]");
       if (c) {
         $("cores").querySelectorAll("[data-cor]").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
-        ferramenta === "marca" ? lousa.setCorMarca(c.dataset.cor) : lousa.setCor(c.dataset.cor);
+        aplicarCor(grupoCor(), c.dataset.cor);
       }
     });
+    // tocar numa cor não tira o cursor do texto: assim dá para mudar a cor do que está sendo escrito
+    $("cores").addEventListener("pointerdown", (e) => { if (e.target.closest("[data-cor]")) e.preventDefault(); });
     $("undo").addEventListener("click", () => { if (!lousa.desfazer()) toast("Nada para desfazer."); });
     $("limpar").addEventListener("click", () => {
       const n = lousa.paginaVisivel();

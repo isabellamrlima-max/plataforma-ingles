@@ -1238,10 +1238,10 @@ body:has(.savebar) .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
 .is-apresentacao .so-apres { display: inline-flex !important; }
 .is-apresentacao .so-normal { display: none !important; }
-.is-apresentacao .lousa-bar { margin: 0 0 16px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: rgba(245, 241, 235, .96); backdrop-filter: blur(8px); justify-content: center; }
+.is-apresentacao .lousa-bar { margin: 0 0 16px; padding: calc(max(22px, env(safe-area-inset-top) + 14px)) 16px 10px; background: rgba(245, 241, 235, .96); backdrop-filter: blur(8px); justify-content: center; }
 .is-apresentacao .lousa-bar .seg { display: none; }
 .is-apresentacao .mat-paginas { gap: 16px; }
-.is-apresentacao .lousa-pg { scroll-snap-align: start; scroll-margin-top: 64px; display: flex; justify-content: center; align-items: center; min-height: calc(100dvh - 76px); padding: 0 12px; }
+.is-apresentacao .lousa-pg { scroll-snap-align: start; scroll-margin-top: calc(80px + env(safe-area-inset-top)); display: flex; justify-content: center; align-items: center; min-height: calc(100dvh - 76px); padding: 0 12px; }
 .is-apresentacao .lousa-stage { width: min(100%, calc((100dvh - 96px) * var(--ar))); }
 .is-apresentacao .lousa-num, .is-apresentacao .pen-hint { display: none; }
 .apres-nav { align-items: center; gap: 4px; }
@@ -1424,3 +1424,10 @@ body.em-apresentacao { overflow: hidden; }
 .vigia button { border: 0; background: var(--ink); color: var(--ivory); border-radius: 999px; padding: 10px 20px; font: 500 .9rem var(--sans); cursor: pointer; }
 .done-pill.prep { background: var(--blush, #f3e4e1); color: var(--ink-2); }
 .folha-concluir.is-iniciar { background: var(--ink); color: var(--ivory); }
+
+/* cores da parte escrita: branco ganha contorno para aparecer na página clara */
+.campo.is-branco, .texto-livre.is-branco { text-shadow: 0 0 2px rgba(0, 0, 0, .85), 0 0 1px rgba(0, 0, 0, .9); }
+.campo.is-branco { background: rgba(30, 27, 27, .18); }
+.cor[style*="#ffffff"] { box-shadow: 0 0 0 1px var(--ink-3, #999); }
+.cor[style*="#ffffff"][aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.pend-item > span.pend-acoes { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }

@@ -102,7 +102,7 @@ if (p) {
       const enc = grupos.encerrar.length;
       ban.hidden = !enc;
       ban.innerHTML = enc ? `${icon("bell")}<span><b>${enc} aula(s) que já passaram ainda sem presença.</b> Toque para encerrar.</span>` : "";
-    } catch { document.getElementById("pend-sub").textContent = "Aulas, pagamentos e correções"; }
+    } catch { document.getElementById("pend-sub").textContent = "Aulas, pagamentos e homeworks"; }
   }
   pintarPendencias();
   bindSoon();

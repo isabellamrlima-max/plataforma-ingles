@@ -42,7 +42,7 @@ function render() {
             ${a.media !== null ? `<span>média ${nota(a.media)}</span>` : ""}
             ${a.ultimo ? `<span>último ${quando(a.ultimo)}</span>` : ""}
           </div>
-          ${a.pendentes ? `<span class="tag" style="display:inline-block;margin-top:8px">${a.pendentes} aguardando correção</span>` : ""}
+          ${a.pendentes ? `<span class="tag" style="display:inline-block;margin-top:8px">${a.pendentes} homework(s) novo(s)</span>` : ""}
         </div>
       </div>
       ${icon("chev", "chev")}

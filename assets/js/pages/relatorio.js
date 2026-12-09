@@ -46,7 +46,7 @@ if (p) {
       </article>`).join("") : `<div class="empty"><strong>Nenhuma aula neste mês</strong></div>`;
     $("hw").innerHTML = r.envios.length ? r.envios.map((e) => `
       <div class="pend-item"><span><b>${esc(e.titulo)}</b>${e.enviado_em ? new Date(e.enviado_em).toLocaleDateString("pt-BR") : ""}</span>
-        ${typeof e.nota === "number" ? `<span class="tag ${e.nota >= 7 ? "pub" : e.nota >= 5 ? "done" : "bad"}">Nota ${nota(e.nota)}</span>` : `<span class="tag">Aguardando correção</span>`}</div>`).join("")
+        ${typeof e.nota === "number" ? `<span class="tag ${e.nota >= 7 ? "pub" : e.nota >= 5 ? "done" : "bad"}">Nota ${nota(e.nota)}</span>` : `<span class="tag done">Enviado</span>`}</div>`).join("")
       : `<p class="hint">Nenhum homework enviado neste mês.</p>`;
   }
   await pintar();

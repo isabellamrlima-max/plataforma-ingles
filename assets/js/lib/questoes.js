@@ -323,7 +323,7 @@ export function mostrarCorrecao(root, questoes, resultado) {
         break;
     }
 
-    const label = { ok: "Correct!", part: `Quase lá · ${Math.round(pts * 100)}%`, bad: "Incorrect", wait: "Aguardando correção da professora" }[state];
+    const label = { ok: "Correct!", part: `Quase lá · ${Math.round(pts * 100)}%`, bad: "Incorrect", wait: "Resposta enviada ✓" }[state];
     const fb = el.querySelector(".q-feedback");
     fb.hidden = false;
     fb.innerHTML = `<b>${label}</b>${resp ? `<span>Resposta: ${resp}</span>` : ""}`;

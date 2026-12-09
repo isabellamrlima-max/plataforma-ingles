@@ -5,7 +5,7 @@
 // criados e apagados.
 //
 // Estado (o que foi feito numa folha):
-//   { campos: { <campoId>: "texto" }, textos: [{ id, n, x, y, t, s }], tracos: [{ id, n, tipo, cor, d, s }],
+//   { campos: { <campoId>: "texto" }, cores: { <campoId>: "#cor" }, textos: [{ id, n, x, y, t, s, c }], tracos: [{ id, n, tipo, cor, d, s }],
 //     selos: [{ id, n, x, y, tipo: "certo"|"errado", s }] }
 // Coordenadas de textos e selos: frações da página (s = tamanho, 1 = normal).
 // Traços: caminho SVG no viewBox 1000 × (1000·h/w).
@@ -17,7 +17,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const rid = () => Math.random().toString(36).slice(2, 9);
 /** Espessura do traço no viewBox (1000 de largura): caneta 3.2, marca-texto 22, vezes o tamanho escolhido. */
 const espessura = (tipo, s) => +((tipo === "marca" ? 22 : 3.2) * (Number(s) || 1)).toFixed(2);
-export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f" };
+export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f", branco: "#ffffff" };
+/** Cores da parte escrita (campos de resposta e texto livre). Vermelho é o padrão. */
+export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", branco: "#ffffff" };
+const COR_TEXTO_PADRAO = CORES_TEXTO.vermelho;
+const estiloCor = (c) => (c && c !== COR_TEXTO_PADRAO ? `color:${esc(c)};` : "");
+const rgbHex = (v) => { const m = String(v).match(/\d+/g); return m && m.length >= 3 ? "#" + m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : v; };
+const classeCor = (c) => (c === CORES_TEXTO.branco ? " is-branco" : "");
 export const CORES_MARCA = { amarelo: "#ffe14d", verde: "#9be7a1", rosa: "#ffb3c7" };
 export const TAMANHOS = [0.6, 0.8, 1, 1.3, 1.7, 2.2, 3];
 const SVG_SELO = {
@@ -33,8 +39,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   let imgSel = null;                           // imagem clicada: só ela mostra mover / tamanho / apagar
   let cor = CORES.vermelho;
   let corMarca = CORES_MARCA.amarelo;
+  let corTexto = COR_TEXTO_PADRAO;
   let travada = somenteLeitura;
-  let estado = { campos: {}, textos: [], tracos: [], selos: [] };
+  let estado = { campos: {}, cores: {}, textos: [], tracos: [], selos: [] };
   let imagens = [];
   let tamanho = 1;
   const historico = [];
@@ -43,6 +50,13 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   const snap = () => JSON.stringify(estado);
   const guardar = () => { historico.push(snap()); if (historico.length > 80) historico.shift(); };
   const avisar = () => aoMudar?.(estado);
+  /** Grava e mostra a cor de um campo (vermelho = padrão, não guarda nada). */
+  const pintarCorCampo = (el, c) => {
+    estado.cores ||= {};
+    if (c === COR_TEXTO_PADRAO) delete estado.cores[el.dataset.c]; else estado.cores[el.dataset.c] = c;
+    el.style.color = c === COR_TEXTO_PADRAO ? "" : c;
+    el.classList.toggle("is-branco", c === CORES_TEXTO.branco);
+  };
 
   // ---------- montagem das páginas ----------
   raiz.classList.add("lousa");
@@ -79,11 +93,11 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const pw = p.w / p.h; // altura da imagem em % da página = w · ar · (largura/altura da página)
     const editaImg = podeImagens && !travada;
     layer.innerHTML =
-      p.campos.map((c) => `<input class="campo" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""}
-          style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%;--fh:${c.h * 100}" value="${esc(estado.campos[c.id] || "")}" aria-label="Resposta">`).join("")
+      p.campos.map((c) => `<input class="campo${classeCor(estado.cores?.[c.id])}" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""}
+          style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%;--fh:${c.h * 100};${estiloCor(estado.cores?.[c.id])}" value="${esc(estado.campos[c.id] || "")}" aria-label="Resposta">`).join("")
       + (estado.selos || []).filter((t) => t.n === n).map((t) => `<span class="selo selo-${t.tipo === "errado" ? "errado" : "certo"}" data-sl="${esc(t.id)}"
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
-      + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}"
+      + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre${classeCor(t.c)}" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1};${estiloCor(t.c)}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
       + (p.links || []).map((l) => `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"
           style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="Abrir vídeo">▶ Vídeo</a>`).join("");
@@ -230,6 +244,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const f = fracao(ev, st);
     guardar();
     const t = { id: rid(), n, x: f.x, y: Math.max(f.y - 0.02 * tamanho, 0), t: "", s: tamanho };
+    if (corTexto !== COR_TEXTO_PADRAO) t.c = corTexto;
     estado.textos.push(t);
     pintarPagina(n);
     st.querySelector(`[data-t="${t.id}"]`)?.focus();
@@ -278,7 +293,13 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   });
   raiz.addEventListener("input", (ev) => {
     const c = ev.target.closest(".campo");
-    if (c) { estado.campos[c.dataset.c] = c.value; avisar(); return; }
+    if (c) {
+      estado.campos[c.dataset.c] = c.value;
+      // a resposta fica com a cor escolhida no momento em que é escrita
+      estado.cores ||= {};
+      if ((estado.cores[c.dataset.c] || COR_TEXTO_PADRAO) !== corTexto) pintarCorCampo(c, corTexto);
+      avisar(); return;
+    }
     const t = ev.target.closest(".texto-livre");
     if (t) { const it = estado.textos.find((x) => x.id === t.dataset.t); if (it) it.t = t.textContent; avisar(); }
   });
@@ -436,7 +457,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   pintarTudo();
   return {
     getEstado: () => JSON.parse(snap()),
-    setEstado(novo) { estado = { campos: {}, textos: [], tracos: [], selos: [], ...(novo || {}) }; pintarTudo(); },
+    setEstado(novo) { estado = { campos: {}, cores: {}, textos: [], tracos: [], selos: [], ...(novo || {}) }; pintarTudo(); },
     /** Imagens vindas do banco (a que está sendo arrastada fica como está). */
     setImagens(lista) {
       const arrastando = arrastoImg?.img;
@@ -473,6 +494,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       const ids = new Set((porN[n]?.campos || []).map((c) => c.id));
       for (const k of Object.keys(estado.campos)) if (ids.has(k)) delete estado.campos[k];
       Object.assign(estado.campos, parte.campos || {});
+      estado.cores ||= {};
+      for (const k of Object.keys(estado.cores)) if (ids.has(k)) delete estado.cores[k];
+      Object.assign(estado.cores, parte.cores || {});
       estado.textos = estado.textos.filter((t) => t.n !== n).concat(parte.textos || []);
       estado.tracos = estado.tracos.filter((t) => t.n !== n).concat(parte.tracos || []);
       estado.selos = (estado.selos || []).filter((t) => t.n !== n).concat(parte.selos || []);
@@ -482,7 +506,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
         if (foco.dataset.c) estado.campos[foco.dataset.c] = foco.value;
         else {
           const t = estado.textos.find((x) => x.id === foco.dataset.t);
-          if (t) t.t = foco.textContent; else estado.textos.push({ id: foco.dataset.t, n, x: parseFloat(foco.style.left) / 100, y: parseFloat(foco.style.top) / 100, t: foco.textContent, s: Number(foco.style.getPropertyValue("--s")) || 1 });
+          if (t) t.t = foco.textContent; else estado.textos.push({ id: foco.dataset.t, n, x: parseFloat(foco.style.left) / 100, y: parseFloat(foco.style.top) / 100, t: foco.textContent, s: Number(foco.style.getPropertyValue("--s")) || 1, ...(foco.style.color ? { c: rgbHex(foco.style.color) } : {}) });
         }
         sel = foco.dataset.c ? [foco.selectionStart, foco.selectionEnd] : null;
       }
@@ -505,12 +529,29 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       aplicarClasses();
     },
     setCor(c) { cor = c; },
+    /** Cor da parte escrita: vale para o que for escrito agora e para o texto/campo em que o cursor está. */
+    setCorTexto(c, aplicar = true) {
+      corTexto = c;
+      const el = document.activeElement;
+      if (!aplicar || !el || !raiz.contains(el) || travada) return;
+      if (el.matches(".texto-livre")) {
+        const t = estado.textos.find((x) => x.id === el.dataset.t);
+        if (t) {
+          guardar();
+          if (c === COR_TEXTO_PADRAO) delete t.c; else t.c = c;
+          el.style.color = c === COR_TEXTO_PADRAO ? "" : c;
+          el.classList.toggle("is-branco", c === CORES_TEXTO.branco);
+          avisar();
+        }
+      } else if (el.matches(".campo") && el.value) { guardar(); pintarCorCampo(el, c); avisar(); }
+    },
+    getCorTexto: () => corTexto,
     setCorMarca(c) { corMarca = c; },
     setTravada(v) { travada = !!v; aplicarClasses(); pintarTudo(); },
     desfazer() {
       const ant = historico.pop();
       if (!ant) return false;
-      estado = { selos: [], ...JSON.parse(ant) }; pintarTudo(); avisar();
+      estado = { selos: [], cores: {}, ...JSON.parse(ant) }; pintarTudo(); avisar();
       return true;
     },
     limparPagina(n) {
@@ -518,7 +559,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       estado.tracos = estado.tracos.filter((t) => t.n !== n);
       estado.textos = estado.textos.filter((t) => t.n !== n);
       estado.selos = estado.selos.filter((t) => t.n !== n);
-      porN[n].campos.forEach((c) => delete estado.campos[c.id]);
+      porN[n].campos.forEach((c) => { delete estado.campos[c.id]; delete estado.cores?.[c.id]; });
       pintarPagina(n); avisar();
     },
     paginaVisivel() {
