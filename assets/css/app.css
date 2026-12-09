@@ -1534,3 +1534,19 @@ body.em-apresentacao { overflow: hidden; }
 .cont-txt small { color: var(--ink-2); }
 .cont-acoes { display: flex; gap: 8px; align-items: center; }
 @media (max-width: 640px) { .cont-item { grid-template-columns: 56px 1fr; } .cont-item img, .cont-sem { width: 56px; height: 42px; } .cont-acoes { grid-column: 1 / -1; justify-content: flex-end; } }
+/* barra do Board: navegação de páginas sempre em linha */
+.apres-nav { display: inline-flex; flex-wrap: nowrap; }
+.apres-nav .tool { flex-shrink: 0; }
+.tam { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+/* computador: tudo numa linha só, botões um pouco mais compactos */
+@media (min-width: 900px) {
+  .tools { flex-wrap: nowrap; gap: 5px; }
+  .tools .tool { width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0; }
+  .tools .tool svg { width: 17px; height: 17px; }
+  .tools .tam-val { min-width: 36px; font-size: .76rem; }
+  .tools .cor { width: 24px; height: 24px; flex-shrink: 0; }
+  .tools .cores { gap: 5px; }
+  .tools .tool-sep { height: 24px; margin: 0 2px; flex-shrink: 0; }
+  .tools .pg-ir { height: 32px; width: 2.9em; }
+  .tools .apres-num { min-width: 0; font-size: .8rem; }
+}
