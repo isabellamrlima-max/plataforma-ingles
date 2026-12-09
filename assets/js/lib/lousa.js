@@ -36,7 +36,26 @@ export function caber(el) {
 }
 const classeCor = (c) => (c === CORES_TEXTO.branco ? " is-branco" : "");
 export const CORES_MARCA = { amarelo: "#ffe14d", verde: "#9be7a1", rosa: "#ffb3c7" };
-export const TAMANHOS = [0.6, 0.8, 1, 1.3, 1.7, 2.2, 3];
+// passos pequenos perto do normal (90%, 85%…), maiores nos extremos
+export const TAMANHOS = [0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.1, 1.2, 1.3, 1.45, 1.6, 1.8, 2, 2.4, 3];
+/** Liga A− / A+ e a lista de tamanhos (select) a uma lousa. */
+export function ligarTamanho(lousa, { menor, maior, sel }) {
+  sel.innerHTML = TAMANHOS.map((v) => `<option value="${v}">${Math.round(v * 100)}%</option>`).join("");
+  const perto = (v) => TAMANHOS.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a), 1);
+  const pintar = () => { sel.value = String(perto(lousa.tamanhoAtual())); };
+  const mudar = (d) => {
+    const i = TAMANHOS.indexOf(perto(lousa.tamanhoAtual()));
+    lousa.setTamanho(TAMANHOS[Math.min(Math.max(i + d, 0), TAMANHOS.length - 1)]);
+    pintar();
+  };
+  // o clique no botão não tira o cursor do texto que está sendo mudado
+  [menor, maior].forEach((b) => b.addEventListener("mousedown", (e) => e.preventDefault()));
+  menor.addEventListener("click", () => mudar(-1));
+  maior.addEventListener("click", () => mudar(1));
+  sel.addEventListener("change", () => { lousa.setTamanho(Number(sel.value)); pintar(); });
+  lousa.raiz.addEventListener("focusin", () => setTimeout(pintar, 0));
+  pintar();
+}
 const SVG_SELO = {
   certo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   errado: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/></svg>`,
@@ -52,6 +71,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   let cor = CORES.vermelho;
   let corMarca = CORES_MARCA.amarelo;
   let corTexto = COR_TEXTO_PADRAO;
+  let ultimoFoco = null;                       // último campo/texto com o cursor (para a lista de tamanhos)
   let travada = somenteLeitura;
   let estado = { campos: {}, cores: {}, tams: {}, textos: [], tracos: [], selos: [] };
   let imagens = [];
@@ -72,6 +92,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
 
   // ---------- montagem das páginas ----------
   raiz.classList.add("lousa");
+  raiz.addEventListener("focusin", (e) => { if (e.target.matches?.(".campo, .texto-livre")) ultimoFoco = e.target; });
+  // clicar fora (na página vazia ou em outra ferramenta) esquece o último texto
+  raiz.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".campo, .texto-livre")) ultimoFoco = null; }, true);
   raiz.innerHTML = paginas.map((p) => `
     <section class="lousa-pg" data-n="${p.n}" aria-label="Página ${p.n}">
       <span class="lousa-num">${p.n}</span>
@@ -531,7 +554,8 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     /** Tamanho da letra (texto livre) e dos ✓/✗: vale para os próximos e para o texto em que o cursor está. */
     setTamanho(v) {
       tamanho = v;
-      const el = document.activeElement;
+      const ativo = document.activeElement;
+      const el = ativo && raiz.contains(ativo) ? ativo : (ultimoFoco?.isConnected ? ultimoFoco : null);
       if (el?.matches?.(".texto-livre") && raiz.contains(el)) {
         const t = estado.textos.find((x) => x.id === el.dataset.t);
         if (t) { guardar(); t.s = v; el.style.setProperty("--s", v); avisar(); }
@@ -544,6 +568,15 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       }
     },
     getTamanho: () => tamanho,
+    /** Tamanho do texto/campo em que o cursor está (ou o tamanho escolhido para os próximos). */
+    tamanhoAtual() {
+      const ativo = document.activeElement;
+      const el = ativo && raiz.contains(ativo) ? ativo : (ultimoFoco?.isConnected ? ultimoFoco : null);
+      if (el?.matches?.(".texto-livre")) return Number(estado.textos.find((x) => x.id === el.dataset.t)?.s) || 1;
+      if (el?.matches?.(".campo")) return Number(estado.tams?.[el.dataset.c]) || 1;
+      return tamanho;
+    },
+    raiz,
     /** Troca o que está numa página (mudança vinda do outro lado), sem tirar o cursor de quem está digitando. */
     setPagina(n, parte) {
       const ativo = document.activeElement;

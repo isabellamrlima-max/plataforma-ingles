@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, TAMANHOS } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
 import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
@@ -159,17 +159,7 @@ if (p) {
     });
 
     // ---------- tamanho da letra ----------
-    const pintarTam = () => { $("tam-val").textContent = `${Math.round(lousa.getTamanho() * 100)}%`; };
-    const mudarTam = (d) => {
-      const i = TAMANHOS.indexOf(lousa.getTamanho());
-      lousa.setTamanho(TAMANHOS[Math.min(Math.max((i < 0 ? 2 : i) + d, 0), TAMANHOS.length - 1)]);
-      pintarTam();
-    };
-    // o clique no botão não tira o cursor do texto que está sendo aumentado
-    ["menor", "maior"].forEach((b) => $(b).addEventListener("mousedown", (e) => e.preventDefault()));
-    $("menor").addEventListener("click", () => mudarTam(-1));
-    $("maior").addEventListener("click", () => mudarTam(1));
-    pintarTam();
+    ligarTamanho(lousa, { menor: $("menor"), maior: $("maior"), sel: $("tam-val") });
 
     // ---------- colar imagem (professora) ----------
     if (prof) {
