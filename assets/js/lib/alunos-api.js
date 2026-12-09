@@ -172,8 +172,8 @@ export async function limparHistorico(uid, { homework = false, aulas = false, fi
     });
   }
   if (financeiro) {
-    const pac = await q("pacotes", "aluno");
-    pac.docs.forEach((d) => ops.push((b) => b.delete(d.ref)));
+    const [pac, men] = await Promise.all([q("pacotes", "aluno"), q("mensalidades", "aluno")]);
+    [...pac.docs, ...men.docs].forEach((d) => ops.push((b) => b.delete(d.ref)));
   }
   await emLotes(ops);
   return { apagados: ops.length };

@@ -31,7 +31,7 @@
     <div>
       <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
       <h1 class="page-title">Financeiro</h1>
-      <p class="hello-sub">Pacotes de aulas e pagamentos.</p>
+      <p class="hello-sub">Pacotes, mensalidades e pagamentos.</p>
     </div>
     <div class="head-actions">
       <button class="btn btn-soft btn-new" type="button" id="btn-pix"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#key"/></svg>Chave Pix</button>
@@ -96,6 +96,23 @@
     <div class="sheet-foot">
       <button class="btn btn-soft" type="button" data-close>Cancelar</button>
       <button class="btn btn-primary" type="submit" id="d-save">Criar pacote</button>
+    </div>
+  </form>
+</dialog>
+<!-- Plano de cobrança -->
+<dialog class="sheet" id="dlg-plano" aria-labelledby="pl-title">
+  <form class="sheet-form" id="f-plano" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow" id="pl-nome"></span><h2 id="pl-title">Plano de cobrança</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <div id="pl-box"></div>
+      <div class="alert" id="pl-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="pl-save">Salvar</button>
     </div>
   </form>
 </dialog>

@@ -32,7 +32,10 @@ if (p) {
 
   // Meu pacote (financeiro)
   meuResumo(p.id)
-    .then((r) => { document.getElementById("pack").innerHTML = cartaoAtual(r, { aluno: true }); })
+    .then((r) => {
+      document.getElementById("pack").innerHTML = cartaoAtual(r, { aluno: true });
+      if (r?.mensal) document.getElementById("t-pack").textContent = "Minha mensalidade";
+    })
     .catch(() => { document.getElementById("pack").innerHTML = cartaoAtual(null, { aluno: true }); });
 
   // Próximas aulas: a primeira em destaque, as outras em lista

@@ -4,6 +4,7 @@
 import { brl } from "./financeiro-api.js";
 import { deTexto } from "./agenda-api.js";
 import { esc } from "./questoes.js";
+import { nomeMes, nomeMesCurto } from "./mensal-api.js";
 
 export const dataBr = (s) => (s ? deTexto(s.slice(0, 10)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
 export const diaMes = (s) => deTexto(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -27,7 +28,27 @@ export function seloPagamento(p) {
  * Cartão do pacote atual a partir do resumo de um aluno.
  * opts.aluno = true muda os textos para o aluno ("fale com a profa").
  */
+/** Cartão do aluno mensal: em dia ou em atraso, vencimento e aulas do mês. */
+export function cartaoMensal(r, { aluno = false } = {}) {
+  const pl = r.plano;
+  const st = r.emDia
+    ? `<span class="tag pub">Em dia</span>`
+    : `<span class="tag bad">Em atraso · ${r.atrasadas.map((l) => nomeMesCurto(l.mes)).join(", ")}</span>`;
+  return `<div class="pk-card ${r.pendente ? "is-pending" : ""}">
+    <div class="pk-top">
+      <div class="pk-count"><b>${brl(pl.valor)}</b><span>por mês</span></div>
+      ${st}
+    </div>
+    <p class="pk-meta">Mensal · vence todo dia ${pl.dia} · ${pl.aulas} aula(s) por mês</p>
+    <p class="pk-meta">${r.emDia ? `Próximo vencimento: <b>${dataBr(r.proximo)}</b>` : `Vencida desde <b>${dataBr(r.atrasadas[0].venc)}</b>${r.atrasadas.length > 1 ? ` · ${r.atrasadas.length} meses` : ""}`}
+      · Aulas neste mês: <b>${r.aulasMes} de ${pl.aulas}</b></p>
+    ${r.pendente && aluno && !r.emAnalise.length ? `<p class="pk-warn">Mensalidade em atraso. Faça contato com a profa Isabella.</p>` : ""}
+    ${!aluno && r.emAnalise.length ? `<p class="pk-warn info">Aluno informou o pagamento de ${nomeMes(r.emAnalise[0].mes)} em ${dataBr(r.emAnalise[0].aviso_pagamento)}. Confira no banco e toque em “Marcar como pago”.</p>` : ""}
+  </div>`;
+}
+
 export function cartaoAtual(r, { aluno = false } = {}) {
+  if (r?.mensal) return cartaoMensal(r, { aluno });
   if (!r || r.situacao === "sem") {
     return `<div class="pk-card is-empty">
       <strong>Nenhum pacote ativo</strong>
@@ -62,6 +83,17 @@ export function cartaoAtual(r, { aluno = false } = {}) {
 
 /** Lista de pacotes (histórico), do mais novo para o mais antigo. */
 export function historico(r, { acoes = false } = {}) {
+  if (r?.mensal) {
+    return r.linhas.length ? r.linhas.map((l) => `
+      <div class="pk-row ${!l.pago && l.vencido ? "is-over" : ""}">
+        <div class="pk-row-head"><strong>${nomeMes(l.mes)} · ${brl(l.valor)}</strong>
+          ${l.pago ? `<span class="tag pub">Pago</span>` : l.aviso_pagamento ? `<span class="tag">Pagamento informado</span>` : l.vencido ? `<span class="tag bad">Em atraso</span>` : `<span class="tag">A vencer</span>`}</div>
+        <p class="pk-meta">Vencimento ${dataBr(l.venc)}${l.pago && l.pago_em ? ` · pago em ${dataBr(l.pago_em)}` : ""}</p>
+        ${acoes ? `<div class="hw-actions">${l.pago
+          ? `<button class="act" type="button" data-mes="${l.mes}" data-valor="${l.valor}" data-v="0">Marcar como não pago</button>`
+          : `<button class="act" type="button" data-mes="${l.mes}" data-valor="${l.valor}" data-v="1">Marcar como pago</button>`}</div>` : ""}
+      </div>`).join("") : `<p class="hint">Nenhuma mensalidade ainda.</p>`;
+  }
   if (!r?.pacotes.length) return `<p class="hint">Nenhum pacote ainda.</p>`;
   const extra = r.semPacote.length ? `<div class="pk-row is-over">
       <div class="pk-row-head"><strong>Aulas sem pacote</strong><span class="tag bad">${r.semPacote.length} aula(s)</span></div>

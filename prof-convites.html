@@ -56,6 +56,7 @@
             <option>Avançado</option>
           </select>
         </div>
+        <div id="i-plano-box" class="span-all"></div>
         <div class="alert" id="a-invite" role="alert"></div>
         <button class="btn btn-primary" type="submit">Cadastrar convite</button>
       </form>
@@ -80,6 +81,28 @@
     <span class="eyebrow">ISpeak by Isabella</span>
   </footer>
 </main>
+<dialog class="sheet" id="dlg-edit" aria-labelledby="e-title">
+  <form class="sheet-form" id="f-edit" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow" id="e-email"></span><h2 id="e-title">Editar pré-cadastro</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <div class="field" id="e-nivel-box">
+        <label for="e-nivel">Nível</label>
+        <select class="input" id="e-nivel">
+          <option value="">Definir depois</option><option>Iniciante</option><option>Básico</option><option>Intermediário</option><option>Avançado</option>
+        </select>
+      </div>
+      <div id="e-plano-box"></div>
+      <div class="alert" id="e-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="e-save">Salvar</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="assets/js/pages/prof-convites.js"></script>
 </body>
 </html>

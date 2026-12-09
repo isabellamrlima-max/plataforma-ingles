@@ -5,6 +5,7 @@
 // ============================================================
 import { DEMO, fb, iso, chaveConvite } from "./firebase.js";
 import { store } from "./core.js";
+import { planoDe, camposPlano } from "./mensal-api.js";
 
 // ---------- Modo demonstração ----------
 const DEMO_KEY = "demo_convites";
@@ -95,16 +96,16 @@ export async function listarConvites() {
     .map((d) => {
       const x = d.data();
       return { id: d.id, email: x.email, data_nascimento: x.data_nascimento, nivel: x.nivel,
-        usado_em: iso(x.usado_em), criado_em: iso(x.criado_em), nome: nomes[x.email] };
+        usado_em: iso(x.usado_em), criado_em: iso(x.criado_em), nome: nomes[x.email], uid: x.uid || null, plano: planoDe(x) };
     })
     .sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)));
 }
 
-export async function criarConvite({ email, data_nascimento, nivel }) {
+export async function criarConvite({ email, data_nascimento, nivel, plano = { cobranca: "pacote" } }) {
   if (DEMO) {
     const l = demoList();
     if (l.some((x) => x.email === email)) throw { code: "duplicado" };
-    l.unshift({ id: "d" + Date.now(), usado_em: null, email, data_nascimento, nivel });
+    l.unshift({ id: "d" + Date.now(), usado_em: null, email, data_nascimento, nivel, plano });
     return demoSave(l);
   }
   const { fs, F } = await fb();
@@ -112,8 +113,15 @@ export async function criarConvite({ email, data_nascimento, nivel }) {
   if (!ja.empty) throw { code: "duplicado" };
   await F.setDoc(F.doc(fs, "convites", await chaveConvite(email, data_nascimento)), {
     email, data_nascimento, nivel: nivel || null, papel: "aluno",
-    usado_em: null, criado_em: F.serverTimestamp(),
+    usado_em: null, criado_em: F.serverTimestamp(), ...camposPlano(plano),
   });
+}
+
+/** Professora: muda o nível (só antes do primeiro acesso) e o plano de cobrança. */
+export async function atualizarConvite(id, { nivel, plano, usado = false }) {
+  if (DEMO) { const l = demoList(); const c = l.find((x) => x.id === id); if (c) Object.assign(c, usado ? {} : { nivel }, { plano }); return demoSave(l); }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "convites", id), { ...(usado ? {} : { nivel: nivel || null }), ...camposPlano(plano) });
 }
 
 export async function apagarConvite(id) {

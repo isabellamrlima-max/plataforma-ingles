@@ -1,5 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { listarConvites, criarConvite, apagarConvite } from "../lib/convites-api.js";
+import { listarConvites, criarConvite, apagarConvite, atualizarConvite } from "../lib/convites-api.js";
+import { camposPlanoHtml, ligarPlano, preencherPlano, lerPlano } from "../lib/plano-ui.js";
+import { brl } from "../lib/financeiro-api.js";
 
 setTitle("Pré-cadastro");
 registerSW();
@@ -36,8 +38,10 @@ function render() {
           <div class="invite-main">
             <b>${esc(i.nome || i.email)}</b>
             <small>${i.nome ? esc(i.email) + " · " : ""}Nasc. ${fmtDate(i.data_nascimento)}${i.nivel ? " · " + esc(i.nivel) : ""}</small>
+            <small class="plano-tag ${i.plano?.cobranca === "mensal" ? "mensal" : ""}">${i.plano?.cobranca === "mensal" ? `Mensal · ${brl(i.plano.valor)} · vence dia ${i.plano.dia} · ${i.plano.aulas} aulas/mês` : "Por pacote"}</small>
           </div>
           <span class="status ${active ? "active" : "pending"}">${active ? "Conta ativa" : "Aguardando"}</span>
+          <button class="del" type="button" data-edit="${i.id}" aria-label="Editar ${esc(i.email)}" title="Editar"><svg><use href="assets/icons/sprite.svg#edit"/></svg></button>
           ${active ? "" : `<button class="del" type="button" data-del="${i.id}" aria-label="Apagar convite de ${esc(i.email)}"><svg><use href="assets/icons/sprite.svg#trash"/></svg></button>`}
         </div>`;
       }).join("")
@@ -69,7 +73,40 @@ if (p) {
   );
   $("q").addEventListener("input", render);
 
+  // plano de cobrança: no novo convite e na edição
+  $("i-plano-box").innerHTML = camposPlanoHtml("ip");
+  ligarPlano("ip");
+  $("e-plano-box").innerHTML = camposPlanoHtml("ep");
+  ligarPlano("ep");
+  let editId = null;
+  const dlg = $("dlg-edit");
+  dlg.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));
+  $("f-edit").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const inv = all.find((x) => x.id === editId);
+    const r = lerPlano("ep");
+    if (r.erro) { $("e-alert").className = "alert err show"; $("e-alert").textContent = r.erro; return; }
+    $("e-save").disabled = true;
+    try {
+      await atualizarConvite(editId, { nivel: $("e-nivel").value || null, plano: r.plano, usado: !!inv?.usado_em });
+      dlg.close(); toast("Pré-cadastro atualizado."); load();
+    } catch (err) { $("e-alert").className = "alert err show"; $("e-alert").textContent = friendlyError(err); }
+    $("e-save").disabled = false;
+  });
+
   $("list").addEventListener("click", async (e) => {
+    const ed = e.target.closest("[data-edit]");
+    if (ed) {
+      const inv = all.find((x) => x.id === ed.dataset.edit);
+      editId = inv.id;
+      $("e-email").textContent = inv.nome || inv.email;
+      $("e-nivel").value = inv.nivel || "";
+      $("e-nivel-box").hidden = !!inv.usado_em; // depois do 1º acesso, o nível muda em Meus Alunos
+      $("e-alert").className = "alert";
+      preencherPlano("ep", inv.plano);
+      dlg.showModal();
+      return;
+    }
     const btn = e.target.closest("[data-del]");
     if (!btn) return;
     const id = btn.dataset.del;
@@ -89,13 +126,16 @@ if (p) {
     const nivel = $("i-level").value || null;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say("Digite um e-mail válido.");
     if (!data_nascimento) return say("Informe a data de nascimento.");
+    const rp = lerPlano("ip");
+    if (rp.erro) return say(rp.erro);
 
     const btn = e.target.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
-      await criarConvite({ email, data_nascimento, nivel });
+      await criarConvite({ email, data_nascimento, nivel, plano: rp.plano });
       say(`Convite criado! Avise o aluno para entrar em “Primeiro acesso” com ${email}.`, "ok");
       e.target.reset();
+      preencherPlano("ip", { cobranca: "pacote" });
       load();
     } catch (err) {
       say(err?.code === "duplicado" ? "Este e-mail já tem um convite." : friendlyError(err));

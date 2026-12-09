@@ -48,6 +48,12 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - O login do aluno continua existindo no Firebase Authentication, mas sem perfil ele não entra ("Sua conta não tem perfil"). Se ele for pré-cadastrado de novo, o primeiro acesso reaproveita esse login quando ele usa a mesma senha. Para apagar o login de vez: Firebase → Authentication → Usuários → excluir.
 
 
+## Aluno mensal x por pacote
+- No **pré-cadastro**, a professora escolhe a cobrança: **Por pacote** (como antes) ou **Mensal** (valor, dia de vencimento, aulas por mês e a partir de qual mês). Dá para editar o plano no próprio pré-cadastro (✎) e, depois do primeiro acesso, em **Financeiro → Plano**.
+- O plano fica no convite (`cobranca`, `mensal_valor`, `mensal_dia`, `mensal_aulas`, `mensal_inicio`). Cada mês pago fica em `mensalidades/<uid>_<AAAA-MM>` (`lib/mensal-api.js`).
+- **Mensal:** o Financeiro mostra só se está **em dia** ou **em atraso** (quais meses), o próximo vencimento e as aulas dadas no mês ("1 de 4"). "Marcar dez como pago" registra o mês. O aluno paga por Pix e toca "Já paguei"; se atrasar, vê a faixa "Mensalidade em atraso".
+- Aluno mensal **não precisa de pacote**: aula dada, Pronto, Board e Minhas Aulas não pedem pacote para ele.
+
 ## Meus Alunos → página do aluno
 - **Continuar de onde parou:** mostra o último Board do aluno. Se ele foi concluído com limite de páginas, o botão "Continuar da página N" abre o Board já nessa página (`folha.html?pagina=N`). "Usar em outra aula" abre o Board original.
 - **Aulas:** linha do tempo com cada aula da agenda (ou registrada), o tema, os Boards e o homework daquela aula, com a nota do aluno em cada um.

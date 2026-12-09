@@ -38,6 +38,14 @@ service cloud.firestore {
         && nivelLiberado(get(/databases/$(database)/documents/homeworks/$(hw)).data.nivel);
     }
     function texto(v, max) { return v is string && v.size() <= max; }
+    function planoValido() {
+      return request.resource.data.get('cobranca', 'pacote') in ['pacote', 'mensal']
+        && (request.resource.data.get('cobranca', 'pacote') == 'pacote'
+          || (request.resource.data.mensal_valor is number && request.resource.data.mensal_valor >= 0
+              && request.resource.data.mensal_dia is int && request.resource.data.mensal_dia >= 1 && request.resource.data.mensal_dia <= 31
+              && request.resource.data.mensal_aulas is int && request.resource.data.mensal_aulas >= 1
+              && request.resource.data.mensal_inicio is string && request.resource.data.mensal_inicio.size() == 7));
+    }
     function textoOuNulo(v, max) { return v == null || texto(v, max); }
 
     // ---------- Configuração inicial ----------
@@ -58,7 +66,9 @@ service cloud.firestore {
 
       // Professora cria convites de aluno
       allow create: if professora()
-        && request.resource.data.keys().hasOnly(['email', 'data_nascimento', 'nivel', 'papel', 'usado_em', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['email', 'data_nascimento', 'nivel', 'papel', 'usado_em', 'criado_em',
+             'cobranca', 'mensal_valor', 'mensal_dia', 'mensal_aulas', 'mensal_inicio'])
+        && planoValido()
         && request.resource.data.papel == 'aluno'
         && request.resource.data.usado_em == null
         && texto(request.resource.data.email, 200)
@@ -89,7 +99,13 @@ service cloud.firestore {
       // Professora corrige ou apaga convites de aluno ainda não usados
       allow update: if professora()
         && resource.data.papel == 'aluno' && resource.data.usado_em == null
-        && muda().hasOnly(['nivel']);
+        && muda().hasOnly(['nivel', 'cobranca', 'mensal_valor', 'mensal_dia', 'mensal_aulas', 'mensal_inicio'])
+        && planoValido();
+      // Plano de cobrança (pacote ou mensal): a professora muda quando quiser, mesmo depois do 1º acesso
+      allow update: if professora()
+        && resource.data.papel == 'aluno'
+        && muda().hasOnly(['cobranca', 'mensal_valor', 'mensal_dia', 'mensal_aulas', 'mensal_inicio'])
+        && planoValido();
       allow delete: if professora() && resource.data.papel == 'aluno' && resource.data.usado_em == null;
       // Excluir aluno: a professora apaga também o convite já usado
       allow delete: if professora() && resource.data.papel == 'aluno';
@@ -247,6 +263,25 @@ service cloud.firestore {
         && texto(request.resource.data.inicio, 10)
         && request.resource.data.pago is bool
         && textoOuNulo(request.resource.data.get('obs', ''), 500);
+      allow delete: if professora();
+    }
+
+    // Mensalidades de alunos mensais: mensalidades/<uid>_<AAAA-MM>
+    match /mensalidades/{id} {
+      allow get, list: if professora() || (logado() && resource.data.aluno == request.auth.uid);
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['aluno', 'mes', 'valor', 'pago', 'pago_em', 'aviso_pagamento'])
+        && id == request.resource.data.aluno + '_' + request.resource.data.mes
+        && request.resource.data.valor is number && request.resource.data.pago is bool;
+      // o aluno só avisa que pagou (Pix) o próprio mês ainda não pago
+      allow create, update: if logado()
+        && request.resource.data.aluno == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.mes
+        && (resource == null || resource.data.pago == false)
+        && request.resource.data.keys().hasOnly(['aluno', 'mes', 'valor', 'pago', 'aviso_pagamento'])
+        && request.resource.data.pago == false
+        && request.resource.data.valor is number
+        && request.resource.data.aviso_pagamento == request.time;
       allow delete: if professora();
     }
 

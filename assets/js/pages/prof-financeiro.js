@@ -5,6 +5,8 @@ import { cartaoAtual, historico } from "../lib/financeiro-ui.js";
 import { hojeTexto } from "../lib/agenda-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { lerPix, salvarPix, tipoChave } from "../lib/pix.js";
+import { marcarMesPago, salvarPlano, nomeMesCurto } from "../lib/mensal-api.js";
+import { camposPlanoHtml, ligarPlano, preencherPlano, lerPlano } from "../lib/plano-ui.js";
 
 setTitle("Financeiro");
 registerSW();
@@ -15,13 +17,14 @@ const p = await requireRole("professora");
 let alunos = [];
 let porAluno = {};
 let pacotes = [];
+let mensalidades = [];
 let filtro = "";
 let editando = null;
 const abertos = new Set();
 
 const vazio = { pacotes: [], atual: null, semPacote: [], naoPagos: [], aReceber: 0, pendente: false, situacao: "sem" };
 const resumoDe = (uid) => porAluno[uid] || vazio;
-const precisaRenovar = (r) => r.situacao === "acabou" || r.situacao === "devendo" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas);
+const precisaRenovar = (r) => !r.mensal && (r.situacao === "acabou" || r.situacao === "devendo" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas));
 const peso = (r) => (r.emAnalise?.length ? -1 : r.pendente ? 0 : precisaRenovar(r) ? 1 : r.situacao === "sem" ? 3 : 2);
 
 async function carregar() {
@@ -29,6 +32,7 @@ async function carregar() {
     const r = await resumoGeral();
     porAluno = r.porAluno;
     pacotes = r.pacotes;
+    mensalidades = r.mensalidades || [];
   } catch (err) { toast(friendlyError(err)); }
   render();
 }
@@ -37,14 +41,15 @@ function render() {
   const mes = hojeTexto().slice(0, 7);
   const lista = alunos.map((a) => ({ a, r: resumoDe(a.id) }));
   const aReceber = lista.reduce((s, x) => s + x.r.aReceber, 0);
-  const recebidoMes = pacotes.filter((x) => x.pago && (x.pago_em || "").slice(0, 7) === mes).reduce((s, x) => s + x.valor, 0);
-  const ativos = lista.filter((x) => x.r.situacao === "ativo").length;
+  const recebidoMes = pacotes.filter((x) => x.pago && (x.pago_em || "").slice(0, 7) === mes).reduce((s, x) => s + x.valor, 0)
+    + mensalidades.filter((x) => x.pago && (x.pago_em || "").slice(0, 7) === mes).reduce((s, x) => s + x.valor, 0);
+  const ativos = lista.filter((x) => !x.r.pendente && (x.r.mensal || x.r.situacao === "ativo")).length;
   const renovar = lista.filter((x) => precisaRenovar(x.r)).length;
   const nomeMes = new Date().toLocaleDateString("pt-BR", { month: "long" });
   $("stats").innerHTML = [
     ["A receber", brl(aReceber), aReceber ? "bad" : ""],
     [`Recebido em ${nomeMes}`, brl(recebidoMes), ""],
-    ["Pacotes ativos", ativos, ""],
+    ["Alunos em dia", ativos, ""],
     ["Para renovar", renovar, renovar ? "warn" : ""],
   ].map(([l, v, c]) => `<div class="stat ${c}"><span class="eyebrow">${l}</span><b>${v}</b></div>`).join("");
 
@@ -62,14 +67,18 @@ function render() {
       <header class="fin-head">
         <a class="fin-who" href="prof-aluno.html?id=${encodeURIComponent(a.id)}">
           <span class="avatar sm" data-av="${esc(a.id)}"></span>
-          <span><strong>${esc(a.nome)}</strong><small>${a.nivel ? esc(a.nivel) : "Sem nível"}</small></span>
+          <span><strong>${esc(a.nome)}</strong><small>${a.nivel ? esc(a.nivel) : "Sem nível"} · ${r.mensal ? "Mensal" : "Por pacote"}</small></span>
         </a>
       </header>
       ${cartaoAtual(r)}
       <div class="hw-actions">
-        ${pendente ? `<button class="act" type="button" data-pago="${pendente.id}" data-v="1">${icon("check")}Marcar como pago · ${brl(pendente.valor)}</button>` : ""}
-        <button class="act primary" type="button" data-novo="${esc(a.id)}">${icon("plus")}Novo pacote</button>
-        ${r.pacotes.length || r.semPacote.length ? `<button class="act" type="button" data-hist="${esc(a.id)}" aria-expanded="${abertos.has(a.id)}">Histórico</button>` : ""}
+        ${r.mensal
+          ? `${r.aberta ? `<button class="act" type="button" data-mes="${r.aberta.mes}" data-valor="${r.aberta.valor}" data-v="1">${icon("check")}Marcar ${nomeMesCurto(r.aberta.mes)} como pago · ${brl(r.aberta.valor)}</button>` : ""}`
+          : `${pendente ? `<button class="act" type="button" data-pago="${pendente.id}" data-v="1">${icon("check")}Marcar como pago · ${brl(pendente.valor)}</button>` : ""}
+        <button class="act primary" type="button" data-novo="${esc(a.id)}">${icon("plus")}Novo pacote</button>`}
+        <button class="act" type="button" data-plano="${esc(a.id)}">Plano</button>
+        ${r.mensal ? (r.linhas.length ? `<button class="act" type="button" data-hist="${esc(a.id)}" aria-expanded="${abertos.has(a.id)}">Histórico</button>` : "")
+          : r.pacotes.length || r.semPacote.length ? `<button class="act" type="button" data-hist="${esc(a.id)}" aria-expanded="${abertos.has(a.id)}">Histórico</button>` : ""}
       </div>
       <div class="fin-hist" ${abertos.has(a.id) ? "" : "hidden"}>${historico(r, { acoes: true })}</div>
     </article>`;
@@ -140,6 +149,36 @@ $("f-pac").addEventListener("submit", async (e) => {
     await carregar();
   } catch (err) { say(friendlyError(err)); }
   $("d-save").disabled = false;
+});
+
+// ---------- Plano de cobrança (pacote x mensal) ----------
+const dlgPlano = $("dlg-plano");
+let planoUid = null;
+$("pl-box").innerHTML = camposPlanoHtml("fp");
+ligarPlano("fp");
+function abrirPlano(uid) {
+  planoUid = uid;
+  const r = resumoDe(uid);
+  $("pl-nome").textContent = alunos.find((a) => a.id === uid)?.nome || "";
+  $("pl-alert").className = "alert";
+  preencherPlano("fp", r.mensal ? r.plano : { cobranca: "pacote" });
+  dlgPlano.showModal();
+}
+$("f-plano").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const say = (m) => { $("pl-alert").className = "alert err show"; $("pl-alert").textContent = m; };
+  const r = lerPlano("fp");
+  if (r.erro) return say(r.erro);
+  const conv = resumoDe(planoUid).conviteId;
+  if (!conv) return say("Não encontrei o pré-cadastro deste aluno.");
+  $("pl-save").disabled = true;
+  try {
+    await salvarPlano(conv, r.plano);
+    dlgPlano.close();
+    toast(r.plano.cobranca === "mensal" ? "Aluno agora é mensal." : "Aluno agora paga por pacote.");
+    await carregar();
+  } catch (err) { say(friendlyError(err)); }
+  $("pl-save").disabled = false;
 });
 
 // ---------- Chave Pix ----------
@@ -214,8 +253,14 @@ if (p) {
       return render();
     }
     if (b.dataset.edit) return abrir({ pacote: pacotes.find((x) => x.id === b.dataset.edit) });
+    if (b.dataset.plano) return abrirPlano(b.dataset.plano);
     try {
-      if (b.dataset.pago) {
+      if (b.dataset.mes) {
+        const uid = b.closest("[data-aluno]").dataset.aluno;
+        const pago = b.dataset.v === "1";
+        await marcarMesPago(uid, b.dataset.mes, Number(b.dataset.valor), pago);
+        toast(pago ? "Mensalidade registrada como paga." : "Mensalidade marcada como não paga.");
+      } else if (b.dataset.pago) {
         const pago = b.dataset.v === "1";
         await marcarPago(b.dataset.pago, pago);
         toast(pago ? "Pagamento registrado." : "Pacote marcado como pendente.");

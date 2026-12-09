@@ -35,13 +35,13 @@ if (p) {
     mat = await carregarMaterial(folha.material);
   } catch (err) {
     $("titulo").textContent = folha ? "O Board original foi excluído" : "Board não encontrado";
-    $("voltar").href = prof ? "prof-materiais.html" : "aluno-materiais.html";
+    $("voltar").href = prof ? "prof-materiais.html" : "aluno-conteudos.html";
     toast(friendlyError(err));
   }
 
   if (folha && mat) {
-    $("voltar").href = prof ? `prof-material.html?id=${encodeURIComponent(folha.material)}` : "aluno-materiais.html";
-    $("voltar-txt").textContent = prof ? "Board original" : "Meus Boards";
+    $("voltar").href = prof ? `prof-material.html?id=${encodeURIComponent(folha.material)}` : "aluno-conteudos.html";
+    $("voltar-txt").textContent = prof ? "Board original" : "Minhas Aulas";
     $("titulo").textContent = mat.titulo;
     setTitle(mat.titulo);
     $("info").textContent = prof ? `Board de ${folha.aluno_nome || "aluno"} · aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}` : `Aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}`;

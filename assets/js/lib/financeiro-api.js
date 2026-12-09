@@ -10,6 +10,7 @@
 import { DEMO, store } from "./core.js";
 import { fb, iso } from "./firebase.js";
 import { minhaAgenda, aulasConsumidas, CONSOME, hojeTexto } from "./agenda-api.js";
+import { planosDosAlunos, listarMensalidades, meuPlano, mensalidadesDoAluno, situacaoMensal } from "./mensal-api.js";
 
 export const PACOTES_SUGERIDOS = [4, 8, 12];
 export const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -132,11 +133,20 @@ export function distribuir(pacotes, aulas) {
 
 /** Professora: resumo de todos os alunos, { uid: resumo } */
 export async function resumoGeral() {
-  const [pacotes, aulas] = await Promise.all([listarPacotes(), aulasConsumidas()]);
-  const uids = new Set([...pacotes.map((p) => p.aluno), ...aulas.flatMap((a) => a.alunos)]);
+  const [pacotes, aulas, planos, mensalidades] = await Promise.all([
+    listarPacotes(), aulasConsumidas(), planosDosAlunos().catch(() => ({})), listarMensalidades().catch(() => []),
+  ]);
+  const uids = new Set([...pacotes.map((p) => p.aluno), ...aulas.flatMap((a) => a.alunos), ...Object.keys(planos)]);
   const out = {};
-  for (const uid of uids) out[uid] = distribuir(pacotes.filter((p) => p.aluno === uid), aulas.filter((a) => a.alunos.includes(uid)));
-  return { porAluno: out, pacotes };
+  for (const uid of uids) {
+    const pl = planos[uid]?.plano;
+    const minhas = aulas.filter((a) => a.alunos.includes(uid));
+    // aluno mensal: paga por mês, as aulas não descontam de pacote
+    out[uid] = pl?.cobranca === "mensal"
+      ? { ...situacaoMensal(pl, mensalidades.filter((m) => m.aluno === uid), minhas), conviteId: planos[uid].conviteId }
+      : { ...distribuir(pacotes.filter((p) => p.aluno === uid), minhas), conviteId: planos[uid]?.conviteId || null };
+  }
+  return { porAluno: out, pacotes, planos, mensalidades };
 }
 
 /**
@@ -148,6 +158,7 @@ export async function alunosSemPacote(uids) {
   const { porAluno } = await resumoGeral();
   return uids.filter((uid) => {
     const r = porAluno[uid];
+    if (r?.mensal) return false; // mensal não depende de pacote
     return !r || !r.atual || r.atual.restantes < 1 || r.semPacote.length > 0;
   });
 }
@@ -159,11 +170,16 @@ export async function alunosSemPacote(uids) {
 export async function alunosSemPacoteParaAula(aula) {
   if (!CONSOME.includes(aula.status)) return alunosSemPacote(aula.alunos);
   const { porAluno } = await resumoGeral();
-  return aula.alunos.filter((uid) => !porAluno[uid] || porAluno[uid].semPacote.some((x) => x.id === aula.id));
+  return aula.alunos.filter((uid) => !porAluno[uid]?.mensal && (!porAluno[uid] || porAluno[uid].semPacote.some((x) => x.id === aula.id)));
 }
 
 /** Aluno: o próprio resumo. */
 export async function meuResumo(uid) {
+  const plano = await meuPlano(uid).catch(() => ({ cobranca: "pacote" }));
+  if (plano.cobranca === "mensal") {
+    const [mens, aulas] = await Promise.all([mensalidadesDoAluno(uid), minhaAgenda(uid, { todas: true })]);
+    return situacaoMensal(plano, mens, aulas);
+  }
   const [pacotes, aulas] = await Promise.all([pacotesDoAluno(uid), minhaAgenda(uid, { todas: true })]);
   return distribuir(pacotes, aulas);
 }
@@ -175,10 +191,12 @@ export async function avisoPendencia(p) {
     document.querySelector(".pay-banner")?.remove();
     if (!r.pendente) return r;
     const el = document.createElement("div");
-    const soAnalise = !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento);
+    const soAnalise = r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento);
     el.className = "pay-banner" + (soAnalise ? " is-waiting" : "");
     el.setAttribute("role", "alert");
-    el.innerHTML = soAnalise
+    el.innerHTML = r.mensal && !soAnalise
+      ? `<strong>Mensalidade em atraso.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">Pagar com Pix</a>`
+      : soAnalise
       ? `<strong>Pagamento informado.</strong> <span>Aguardando a confirmação da profa Isabella.</span>`
       : `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">${r.naoPagos.length ? "Pagar com Pix" : "Ver detalhes"}</a>`;
     // Abaixo da logo (no topo da tela o iPhone borra o texto, e fica agressivo demais)

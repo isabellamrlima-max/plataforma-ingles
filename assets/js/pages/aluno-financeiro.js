@@ -1,5 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { meuResumo, informarPagamento, avisoPendencia, brl } from "../lib/financeiro-api.js";
+import { informarMensalidade, nomeMes } from "../lib/mensal-api.js";
 import { cartaoAtual, historico, dataBr } from "../lib/financeiro-ui.js";
 import { lerPix, brCode, qrSvg, txidPacote, tipoChave, normalizarChave } from "../lib/pix.js";
 import { esc, icon } from "../lib/questoes.js";
@@ -21,6 +22,9 @@ function chaveMascarada(chave) {
 }
 const horaBr = (s) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+/** Mensalidade em aberto vira um "pacote" para a caixa do Pix. */
+const comoPacote = (l, uid) => ({ id: `${uid}_${l.mes}`, mes: l.mes, valor: l.valor, aviso_pagamento: l.aviso_pagamento, rotulo: `Mensalidade de ${nomeMes(l.mes)} · vence ${dataBr(l.venc)}` });
+
 function caixaPix(pac, pix) {
   if (pac.aviso_pagamento) {
     return `<section class="pix-box is-sent" id="pix">
@@ -32,11 +36,11 @@ function caixaPix(pac, pix) {
     return `<section class="pix-box" id="pix"><p class="hint">O pagamento por Pix ainda não está disponível. Faça contato com a profa Isabella.</p></section>`;
   }
   const codigo = brCode({ chave: pix.chave, nome: pix.nome, cidade: pix.cidade, valor: pac.valor, txid: txidPacote(pac.id) });
-  return `<section class="pix-box" id="pix" data-pac="${esc(pac.id)}">
+  return `<section class="pix-box" id="pix" data-pac="${esc(pac.id)}" ${pac.mes ? `data-mes="${esc(pac.mes)}" data-valor="${pac.valor}"` : ""}>
     <div class="pix-head">
       <span class="eyebrow">Pagar com Pix</span>
       <strong>${brl(pac.valor)}</strong>
-      <small>Pacote de ${pac.aulas} aulas · início ${dataBr(pac.inicio)}</small>
+      <small>${pac.rotulo ? esc(pac.rotulo) : `Pacote de ${pac.aulas} aulas · início ${dataBr(pac.inicio)}`}</small>
     </div>
     <div class="pix-qr" role="img" aria-label="QR Code Pix de ${brl(pac.valor)}">${qrSvg(codigo)}</div>
     <ol class="pix-steps">
@@ -56,10 +60,14 @@ function caixaPix(pac, pix) {
 async function render() {
   let r = null, pix = null;
   try { [r, pix] = await Promise.all([meuResumo(p.id), lerPix().catch(() => null)]); } catch (err) { toast(friendlyError(err)); }
-  const pagar = r ? r.naoPagos : [];
+  const pagar = !r ? [] : r.mensal ? (r.aberta ? [comoPacote(r.aberta, p.id)] : []) : r.naoPagos;
+  $("sub").textContent = r?.mensal ? "Sua mensalidade." : "Seu pacote de aulas.";
+  $("hist-title").textContent = r?.mensal ? "Histórico de mensalidades" : "Histórico de pacotes";
   $("atual").innerHTML = cartaoAtual(r, { aluno: true })
     + pagar.map((pac) => caixaPix(pac, pix)).join("")
-    + `<p class="hint fin-rule">Cada aula dada é descontada do pacote. Faltas ou avisos em cima da hora também contam como aula dada; aulas desmarcadas com antecedência podem ser reagendadas.</p>`;
+    + (r?.mensal
+      ? `<p class="hint fin-rule">Você paga um valor fixo por mês. Faltas ou avisos em cima da hora contam como aula dada; aulas desmarcadas com antecedência podem ser reagendadas.</p>`
+      : `<p class="hint fin-rule">Cada aula dada é descontada do pacote. Faltas ou avisos em cima da hora também contam como aula dada; aulas desmarcadas com antecedência podem ser reagendadas.</p>`);
   $("hist").innerHTML = historico(r);
 }
 
@@ -83,7 +91,8 @@ if (p) {
     if (!confirm("Confirma que você já fez o Pix? A profa Isabella vai conferir o pagamento.")) return;
     b.disabled = true;
     try {
-      await informarPagamento(box.dataset.pac);
+      if (box.dataset.mes) await informarMensalidade(p.id, box.dataset.mes, Number(box.dataset.valor));
+      else await informarPagamento(box.dataset.pac);
       toast("Obrigado! Pagamento informado à profa Isabella.");
       await render();
       avisoPendencia(p);

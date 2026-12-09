@@ -62,7 +62,7 @@ body.site { background: var(--ivory); }
 .num { font-family: var(--serif); font-style: italic; color: var(--blush-ink); font-size: 1.05rem; }
 
 .sec-prof { display: grid; gap: 30px; align-items: center; }
-.prof-foto img { width: 100%; max-width: 320px; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 20%; border-radius: 24px; display: block; margin: 0 auto; box-shadow: var(--shadow); }
+.prof-foto img { width: 100%; max-width: 340px; height: auto; max-height: 420px; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 22%; border-radius: 24px; display: block; margin: 0 auto; box-shadow: var(--shadow); }
 .prof-cred { list-style: none; padding: 0; margin: 0 0 24px; border-top: 1px solid var(--line); }
 .prof-cred li { padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); }
 .prof-frase { font-family: var(--serif); font-style: italic; font-size: 1.25rem; line-height: 1.5; color: var(--ink); margin: 0; }
