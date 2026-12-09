@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Entrar · ISpeak</title>
-  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <title>ISpeak by Isabella · Aulas de inglês online</title>
+  <meta name="description" content="Aulas de inglês online, personalizadas, com a teacher Isabella Lima. Individuais, em dupla ou em pequenos grupos, com plataforma própria e material digital incluso.">
+  <meta property="og:title" content="ISpeak by Isabella · Aulas de inglês online">
+  <meta property="og:description" content="More confidence. More opportunities. Aulas de inglês personalizadas com a teacher Isabella Lima.">
+  <meta property="og:image" content="https://ispeakbyisabella.com.br/assets/img/isabella.jpg">
+  <meta property="og:type" content="website">
   <meta name="theme-color" content="#f5f1eb">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icons/icon-192.png">
@@ -14,32 +18,46 @@
   <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/brand.css">
   <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="stylesheet" href="assets/css/site.css">
 </head>
-<body>
-<div class="auth">
-  <!-- Painel da marca (só no computador) -->
-  <aside class="auth-art" aria-hidden="true">
-    <span></span>
-    <div class="center">
-      <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
-      <hr class="rule">
-      <span class="eyebrow">English learning</span>
-      <p class="tagline">More confidence. More opportunities.</p>
-    </div>
-    <p class="quote">A new language<br>opens new doors.</p>
-  </aside>
+<body class="site">
+<header class="site-nav">
+  <a class="logo" href="#topo" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
+  <nav class="site-links" aria-label="Seções">
+    <a href="#professora">A teacher</a>
+    <a href="#aulas">Aulas</a>
+    <a href="#plataforma">Plataforma</a>
+    <a href="#planos">Planos</a>
+    <a href="#contato">Contato</a>
+  </nav>
+  <a class="btn-entrar" href="#entrar" id="btn-entrar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#key"/></svg>Entrar</a>
+</header>
 
-  <main class="auth-main">
-    <div class="auth-brand">
-      <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
-      <hr class="rule">
-      <span class="eyebrow">English learning</span>
+<main id="topo">
+  <!-- HERO + LOGIN -->
+  <section class="hero">
+    <div class="hero-txt">
+      <span class="eyebrow">English learning · aulas online</span>
+      <h1 class="hero-title">More confidence.<br><em>More opportunities.</em></h1>
+      <p class="hero-lead">Aulas de inglês personalizadas com a teacher <b>Isabella Lima</b>: individuais, em dupla ou em pequenos grupos, com horários flexíveis e uma plataforma feita para as nossas aulas.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="https://wa.me/5522999277072?text=Ol%C3%A1%2C%20Isabella!%20Quero%20saber%20mais%20sobre%20as%20aulas%20de%20ingl%C3%AAs." target="_blank" rel="noopener">Quero começar</a>
+        <a class="btn btn-ghost" href="#planos">Ver planos</a>
+      </div>
+      <ul class="hero-pontos">
+        <li><svg aria-hidden="true"><use href="assets/icons/sprite.svg#check"/></svg>10 anos de experiência</li>
+        <li><svg aria-hidden="true"><use href="assets/icons/sprite.svg#check"/></svg>Material digital incluso</li>
+        <li><svg aria-hidden="true"><use href="assets/icons/sprite.svg#check"/></svg>App no celular</li>
+      </ul>
     </div>
 
+    <div class="hero-login" id="entrar">
+      <div class="login-card">
+        <span class="login-tag"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#lock"/></svg>Já é aluno?</span>
     <!-- 1. ENTRAR -->
     <section class="view" id="v-login">
-      <h1 class="auth-title">Welcome back!</h1>
-      <p class="auth-sub">Entre para continuar praticando.</p>
+      <h2 class="auth-title">Welcome back!</h2>
+      <p class="auth-sub">Área do aluno e da professora.</p>
       <form class="form" id="f-login" novalidate>
         <div class="field">
           <label for="l-email">E-mail</label>
@@ -78,7 +96,7 @@
       <button class="back" type="button" data-go="v-login"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Voltar</button>
       <div class="steps" aria-hidden="true"><i class="on"></i><i></i></div>
       <div class="eyebrow step-label">Passo 1 de 2</div>
-      <h1 class="auth-title">Primeiro acesso</h1>
+      <h2 class="auth-title">Primeiro acesso</h2>
       <p class="auth-sub">Use o e-mail e a data de nascimento informados à professora.</p>
       <form class="form" id="f-check" novalidate>
         <div class="field">
@@ -99,7 +117,7 @@
       <button class="back" type="button" data-go="v-check"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Voltar</button>
       <div class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i></div>
       <div class="eyebrow step-label">Passo 2 de 2</div>
-      <h1 class="auth-title">Tudo certo!</h1>
+      <h2 class="auth-title">Tudo certo!</h2>
       <p class="auth-sub">Agora complete seu cadastro.</p>
       <form class="form" id="f-signup" novalidate>
         <div class="field">
@@ -133,7 +151,7 @@
     <!-- 4. ESQUECI A SENHA -->
     <section class="view" id="v-forgot" hidden>
       <button class="back" type="button" data-go="v-login"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Voltar</button>
-      <h1 class="auth-title">Esqueceu a senha?</h1>
+      <h2 class="auth-title">Esqueceu a senha?</h2>
       <p class="auth-sub">Enviaremos um link para você criar uma nova.</p>
       <form class="form" id="f-forgot" novalidate>
         <div class="field">
@@ -144,8 +162,120 @@
         <button class="btn btn-primary" type="submit">Enviar link</button>
       </form>
     </section>
-  </main>
-</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROFESSORA -->
+  <section class="site-sec sec-prof" id="professora">
+    <div class="prof-foto"><img src="assets/img/isabella.jpg" alt="Teacher Isabella Lima" loading="lazy" width="720" height="928"></div>
+    <div class="prof-txt">
+      <span class="eyebrow">Sobre a professora</span>
+      <h2 class="sec-title">Teacher<br>Isabella Lima</h2>
+      <ul class="prof-cred">
+        <li>Licenciada em Letras – Português/Inglês</li>
+        <li>Pós-graduada em Educação Bilíngue</li>
+        <li>10 anos de experiência ensinando inglês para adolescentes e adultos</li>
+      </ul>
+      <p class="prof-frase">Aulas para levar o seu inglês para além do básico, pensadas para o que você precisa de verdade.</p>
+    </div>
+  </section>
+
+  <!-- DIFERENCIAIS -->
+  <section class="site-sec" id="aulas">
+    <span class="eyebrow">Diferenciais</span>
+    <h2 class="sec-title">Aulas pensadas para você</h2>
+    <div class="dif-grid">
+      <article><span class="num">01</span><h3>Aulas personalizadas</h3><p>As aulas se adaptam às suas necessidades de aprendizado, seja para situações sociais ou para o trabalho.</p></article>
+      <article><span class="num">02</span><h3>Flexibilidade</h3><p>Aulas <em>online</em> individuais, em dupla ou em grupos de até quatro pessoas, com horários flexíveis.</p></article>
+      <article><span class="num">03</span><h3>Abordagem dinâmica</h3><p>Aulas envolventes, com recursos e métodos variados que deixam o aprendizado agradável e eficaz.</p></article>
+      <article><span class="num">04</span><h3>Material digital</h3><p>Todo o material fica na plataforma: você estuda, preenche e revisa direto no celular ou no computador.</p></article>
+    </div>
+  </section>
+
+  <!-- MODALIDADES -->
+  <section class="site-sec sec-mod">
+    <span class="eyebrow">Modalidades</span>
+    <h2 class="sec-title">O que você pode estudar</h2>
+    <dl class="mod-lista">
+      <div><dt>Inglês Social</dt><dd>Comunicação em situações sociais, como viagens, encontros e interações do dia a dia.</dd></div>
+      <div><dt>Inglês Business</dt><dd>Inglês para o trabalho: apresentações, reuniões, negociações e e-mails profissionais.</dd></div>
+      <div><dt>Entrevistas e avaliações</dt><dd>Preparação para entrevistas de emprego em inglês e reforço escolar.</dd></div>
+      <div><dt>Conversação</dt><dd>Prática de conversação em um ambiente descontraído e estimulante.</dd></div>
+    </dl>
+  </section>
+
+  <!-- METODOLOGIA -->
+  <section class="site-sec">
+    <span class="eyebrow">Metodologia</span>
+    <h2 class="sec-title">Como aprendemos</h2>
+    <div class="met-grid">
+      <figure><img src="assets/img/metodo-1.jpg" alt="" loading="lazy" width="720" height="540"><figcaption><span class="num">01</span>Abordagem comunicativa</figcaption></figure>
+      <figure><img src="assets/img/metodo-2.jpg" alt="" loading="lazy" width="720" height="540"><figcaption><span class="num">02</span>Participação ativa dos alunos</figcaption></figure>
+      <figure><img src="assets/img/metodo-3.jpg" alt="" loading="lazy" width="720" height="540"><figcaption><span class="num">03</span>Aulas personalizadas</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- PLATAFORMA -->
+  <section class="site-sec sec-plat" id="plataforma">
+    <span class="eyebrow">Plataforma ISpeak</span>
+    <h2 class="sec-title">Tudo do seu curso em um só lugar</h2>
+    <p class="sec-lead">Criamos uma plataforma própria para as nossas aulas. Ela funciona no navegador e pode ser instalada no celular como um aplicativo.</p>
+    <div class="plat-grid">
+      <article><span class="plat-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></span><h3>Boards ao vivo</h3><p>O material da aula vira um quadro interativo. Você e a teacher escrevem, riscam e marcam ao mesmo tempo, e tudo fica guardado como o seu gabarito.</p></article>
+      <article><span class="plat-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#homework"/></svg></span><h3>Homework com nota na hora</h3><p>Centenas de exercícios por nível e tema. A correção sai na hora, e você refaz só o que errou. As respostas ficam salvas sozinhas.</p></article>
+      <article><span class="plat-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg></span><h3>Agenda das aulas</h3><p>Suas próximas aulas sempre à vista, com atalho para salvar no Google Agenda ou no celular.</p></article>
+      <article><span class="plat-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#book"/></svg></span><h3>Minhas Aulas</h3><p>O que foi estudado em cada aula, com o Board e o homework daquele dia, para revisar quando quiser.</p></article>
+      <article><span class="plat-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#coins"/></svg></span><h3>Pacote e Pix</h3><p>Acompanhe quantas aulas restam no seu pacote e pague por Pix direto na plataforma.</p></article>
+      <article><span class="plat-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg></span><h3>Tips da teacher</h3><p>Dicas e avisos da teacher, com notificação no sininho.</p></article>
+    </div>
+  </section>
+
+  <!-- PLANOS -->
+  <section class="site-sec sec-planos" id="planos">
+    <span class="eyebrow">Investimento</span>
+    <h2 class="sec-title">Planos mensais</h2>
+    <div class="planos">
+      <article class="plano">
+        <h3>Aulas individuais</h3>
+        <div class="plano-linha"><span><b>4 aulas</b> por mês<small>1 por semana · R$ 110 por aula</small></span><strong>R$ 440</strong></div>
+        <div class="plano-linha"><span><b>8 aulas</b> por mês<small>2 por semana · R$ 102,50 por aula</small></span><strong>R$ 820</strong></div>
+      </article>
+      <article class="plano">
+        <h3>Aulas em dupla <em>valor por aluno</em></h3>
+        <div class="plano-linha"><span><b>4 aulas</b> por mês<small>1 por semana · R$ 97,50 por aula</small></span><strong>R$ 390</strong></div>
+        <div class="plano-linha"><span><b>8 aulas</b> por mês<small>2 por semana · R$ 80 por aula</small></span><strong>R$ 640</strong></div>
+      </article>
+      <article class="plano plano-avulsa">
+        <h3>Aula avulsa</h3>
+        <div class="plano-linha"><span><b>1 aula</b><small>Para experimentar ou para uma necessidade pontual</small></span><strong>R$ 135</strong></div>
+        <p class="plano-obs">Grupos de até 4 pessoas: consulte.</p>
+      </article>
+    </div>
+    <p class="planos-inclui"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#check"/></svg>Material digital e acesso à plataforma inclusos em todos os planos</p>
+    <div class="planos-cta"><a class="btn btn-primary" href="https://wa.me/5522999277072?text=Ol%C3%A1%2C%20Isabella!%20Quero%20saber%20mais%20sobre%20as%20aulas%20de%20ingl%C3%AAs." target="_blank" rel="noopener">Falar com a teacher no WhatsApp</a></div>
+  </section>
+
+  <!-- CONTATO -->
+  <section class="site-sec sec-contato" id="contato">
+    <div>
+      <span class="eyebrow">Contato</span>
+      <h2 class="sec-title">Vamos conversar?</h2>
+      <p class="sec-lead">Conte o que você precisa e a gente monta o plano ideal para você.</p>
+    </div>
+    <div class="contatos">
+      <a class="contato" href="https://wa.me/5522999277072?text=Ol%C3%A1%2C%20Isabella!%20Quero%20saber%20mais%20sobre%20as%20aulas%20de%20ingl%C3%AAs." target="_blank" rel="noopener"><span class="contato-ico wa"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s1 2.6 1.1 2.7c.1.2 1.9 2.9 4.6 4.1 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.3z"/></svg></span><span><small>WhatsApp</small><b>(22) 99927-7072</b></span></a>
+      <a class="contato" href="mailto:isabellamrlima@gmail.com"><span class="contato-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#mail"/></svg></span><span><small>E-mail</small><b>isabellamrlima@gmail.com</b></span></a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <span class="logo"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+  <p class="tagline">A new language opens new doors.</p>
+  <p class="hint">Agradeço seu tempo e espero que possamos estar juntos nessa parceria para levar seu inglês para além do básico.</p>
+  <a class="text-link" href="#entrar">Entrar na plataforma</a>
+</footer>
 <script type="module" src="assets/js/pages/login.js"></script>
 </body>
 </html>

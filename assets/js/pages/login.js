@@ -1,9 +1,9 @@
 import { convidarInstalacao } from "../lib/instalar.js";
-import { DEMO, HOME, getProfile, store, friendlyError, registerSW, setTitle } from "../lib/core.js";
+import { DEMO, HOME, getProfile, store, friendlyError, registerSW } from "../lib/core.js";
 import { fb } from "../lib/firebase.js";
 import { verificarConvite, criarConta } from "../lib/convites-api.js";
 
-setTitle("Entrar");
+// título vem do index.html (página inicial do curso)
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +13,9 @@ let checked = null; // { email, nascimento } após o passo 1
 function show(id) {
   views.forEach((v) => (v.hidden = v.id !== id));
   document.querySelectorAll(".alert").forEach((a) => a.classList.remove("show"));
-  scrollTo({ top: 0, behavior: "smooth" });
+  const caixa = $("entrar"); // página inicial: a caixa de login fica no meio da apresentação
+  if (caixa && caixa.getBoundingClientRect().top < 0) caixa.scrollIntoView({ behavior: "smooth", block: "start" });
+  else if (!caixa) scrollTo({ top: 0, behavior: "smooth" });
   const first = $(id).querySelector("input:not([readonly])");
   if (first && matchMedia("(min-width: 760px)").matches) first.focus();
 }
@@ -37,6 +39,14 @@ function busy(form, on, label) {
 }
 
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+
+// Botão "Entrar" do topo: leva até a caixa de login e já deixa pronto para digitar
+$("btn-entrar")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  show("v-login");
+  $("entrar").scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => $("l-email").focus({ preventScroll: true }), 450);
+});
 
 // Navegação entre telas
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));

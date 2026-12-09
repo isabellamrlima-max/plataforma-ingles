@@ -43,6 +43,12 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - O login do aluno continua existindo no Firebase Authentication, mas sem perfil ele não entra ("Sua conta não tem perfil"). Se ele for pré-cadastrado de novo, o primeiro acesso reaproveita esse login quando ele usa a mesma senha. Para apagar o login de vez: Firebase → Authentication → Usuários → excluir.
 
 
+## Página inicial (index.html)
+- Apresentação do curso com a caixa de **login sempre à vista**: no computador fica ao lado do título; no celular, logo abaixo. O botão **Entrar** do topo leva até ela e deixa o e-mail pronto para digitar.
+- Seções: A teacher, Diferenciais, Modalidades, Metodologia, Plataforma, Planos e Contato (WhatsApp com mensagem pronta e e-mail). Estilo em `assets/css/site.css`, fotos em `assets/img/`.
+- **Preços** ficam escritos em `index.html`, na seção `#planos`. Para mudar, é só trocar os valores ali.
+- No app instalado no celular, a página mostra só o login.
+
 ## Boards (PDF → atividade web)
 - A professora envia o PDF em **Boards**. A conversão acontece **no navegador dela** (`lib/materiais-api.js` + `vendor/pdfjs`, pdf.js, Apache-2.0):
   - cada página vira uma imagem JPEG de 1600 px, **sem as anotações do PDF**, ou seja, sem o que foi preenchido;
