@@ -42,6 +42,16 @@ Plataforma de inglês da professora Isabella: site responsivo (celular e computa
 - **Excluir aluno:** apaga tudo isso mais `perfis/<uid>` e o convite. Para confirmar, é preciso digitar o primeiro nome do aluno.
 - O login do aluno continua existindo no Firebase Authentication, mas sem perfil ele não entra ("Sua conta não tem perfil"). Se ele for pré-cadastrado de novo, o primeiro acesso reaproveita esse login quando ele usa a mesma senha. Para apagar o login de vez: Firebase → Authentication → Usuários → excluir.
 
+
+## Materiais (PDF → atividade web)
+- A professora envia o PDF em **Materiais**. A conversão acontece **no navegador dela** (`lib/materiais-api.js` + `vendor/pdfjs`, pdf.js, Apache-2.0):
+  - cada página vira uma imagem JPEG de 1600 px, **sem as anotações do PDF**, ou seja, sem o que foi preenchido;
+  - as lacunas `____` viram campos de resposta;
+  - os links (ex.: vídeo do YouTube) viram botões.
+- **O PDF não é guardado.** Ficam só `materiais/<id>` (título, nível, capa) e `materiais/<id>/paginas/pNNN` (imagem, campos, links). Uma página ocupa cerca de 100–400 KB, dentro do limite de 1 MB por documento.
+- `lib/lousa.js` mostra as páginas com os campos e as ferramentas: digitar, texto livre, caneta, marca-texto, borracha, desfazer e limpar página. No modo **Ajustar campos**, a professora cria, move, redimensiona e apaga campos, e tudo é salvo sozinho.
+- Próxima etapa: a **folha de cada aluno** (o gabarito dele) e o tempo real na aula, usando a mesma lousa.
+
 ## Endereço do site
 **https://ispeakbyisabella.com.br**: domínio no Registro.br apontando para o GitHub Pages.
 - Zona DNS (Registro.br, modo avançado): 4 entradas **A** para `185.199.108.153`, `185.199.109.153`, `185.199.110.153` e `185.199.111.153`, mais um **CNAME** de `www` para `isabellamrlima-max.github.io`.
@@ -68,6 +78,8 @@ plataforma-ingles/
 ├── prof-alunos.html            Meus Alunos (lista, nível, desempenho)
 ├── prof-aluno.html             Um aluno: tentativas, acertos e erros
 ├── prof-agenda.html            Agenda semanal: agendar, remarcar, cancelar, copiar semana
+├── prof-materiais.html         Materiais: enviar PDF → vira atividade web
+├── prof-material.html          Um material: testar (caneta, texto, marca-texto) e ajustar campos
 ├── prof-tips.html              Publicar Tips e Avisos (texto, imagem, link, rascunho)
 ├── prof-financeiro.html        Pacotes de aulas por aluno, pagamentos, a receber
 ├── prof-conteudos.html         Conteúdos: registrar aulas dadas e filtrar por aluno

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Materiais · ISpeak</title>
+  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <meta name="theme-color" content="#f5f1eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ISpeak">
+  <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="is-loading">
+<div class="loader" role="status" aria-live="polite">
+  <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+  <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  <p class="loader-msg">Don't freak out! It's just loading...</p>
+</div>
+<main class="shell">
+  <header class="topbar">
+    <a class="logo" href="professora.html" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
+    <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
+  </header>
+
+  <div class="page-head with-action">
+    <div>
+      <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
+      <h1 class="page-title">Materiais</h1>
+      <p class="hello-sub">Envie o PDF da aula: ele vira uma atividade na web para preencher e riscar.</p>
+    </div>
+  </div>
+
+  <section class="panel upload-box" id="upload" aria-labelledby="t-up">
+    <h2 id="t-up" class="sr-only">Enviar PDF</h2>
+    <label class="drop" id="drop" for="pdf">
+      <svg aria-hidden="true"><use href="assets/icons/sprite.svg#upload"/></svg>
+      <b>Enviar PDF do material</b>
+      <small>Arraste o arquivo aqui ou toque para escolher. O PDF só é usado para criar a atividade: ele não fica guardado.</small>
+      <input id="pdf" type="file" accept="application/pdf,.pdf" hidden>
+    </label>
+    <div class="conv" id="conv" hidden>
+      <b id="conv-txt">Convertendo…</b>
+      <div class="conv-bar"><i id="conv-bar"></i></div>
+      <small class="hint">Não feche esta página até terminar.</small>
+    </div>
+  </section>
+
+  <div class="list-head mat-head">
+    <h2>Materiais cadastrados</h2>
+    <span class="hint" id="count"></span>
+  </div>
+  <div class="mat-grid" id="list"></div>
+  <footer class="foot">
+    <p class="tagline">A new language opens new doors.</p>
+    <span class="eyebrow">ISpeak by Isabella</span>
+  </footer>
+</main>
+<script type="module" src="assets/js/pages/prof-materiais.js"></script>
+</body>
+</html>

@@ -278,6 +278,26 @@ service cloud.firestore {
       allow delete: if professora() || (logado() && resource.data.aluno == request.auth.uid);
     }
 
+    // Materiais: PDFs convertidos em atividades web (páginas como imagem + campos).
+    // Alunos logados leem (para abrir a própria folha); só a professora cadastra e altera.
+    match /materiais/{id} {
+      allow get, list: if logado();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['titulo', 'nivel', 'paginas', 'campos', 'capa', 'criado_em', 'atualizado_em'])
+        && texto(request.resource.data.titulo, 200)
+        && textoOuNulo(request.resource.data.nivel, 40)
+        && request.resource.data.paginas is int && request.resource.data.paginas <= 300;
+      allow delete: if professora();
+
+      match /paginas/{pagina} {
+        allow get, list: if logado();
+        allow create, update: if professora()
+          && request.resource.data.keys().hasOnly(['n', 'img', 'w', 'h', 'campos', 'links'])
+          && request.resource.data.campos is list && request.resource.data.campos.size() <= 300;
+        allow delete: if professora();
+      }
+    }
+
     // Cada tentativa enviada
     match /entregas/{id} {
       allow get: if professora() || (logado() && resource.data.aluno == request.auth.uid);
