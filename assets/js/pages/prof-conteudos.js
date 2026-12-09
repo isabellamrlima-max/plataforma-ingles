@@ -74,6 +74,7 @@ function renderAulas() {
       ${pessoas(a.alunos)}
       <div class="hw-actions">
         <a class="act primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("edit")}Registrar tema</a>
+        <button class="act danger" type="button" data-del-pend="${a.id}">${icon("trash")}Excluir</button>
       </div>
     </article>` : `
     <article class="lesson-card ${editando === a.id ? "is-editing" : ""}">
@@ -259,6 +260,14 @@ if (p) {
         toast("Aula descontada do pacote.");
         await carregar();
       } catch (err) { desc.disabled = false; toast(friendlyError(err)); }
+      return;
+    }
+    const delP = e.target.closest("[data-del-pend]");
+    if (delP) {
+      const g = pendentes.find((x) => x.id === delP.dataset.delPend);
+      if (!g || !confirm(`Excluir a aula de ${g.data.split("-").reverse().join("/")} às ${g.hora}? Ela sai da agenda e volta para o pacote do aluno.`)) return;
+      try { await excluirItem(g.id); toast("Aula excluída."); await carregar(); }
+      catch (err) { toast(friendlyError(err)); }
       return;
     }
     const del = e.target.closest("[data-del]");
