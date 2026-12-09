@@ -85,16 +85,17 @@ export async function salvarItem(item) {
 }
 
 /** Muda só o status (e, se for "dada", guarda qual registro de Conteúdos). */
-export async function definirStatus(id, status, conteudo_id = null) {
+export async function definirStatus(id, status, conteudo_id = null, obs = undefined) {
   if (DEMO) {
     const l = demoList();
     const a = l.find((x) => x.id === id);
-    if (a) Object.assign(a, { status, conteudo_id: conteudo_id ?? a.conteudo_id ?? null });
+    if (a) Object.assign(a, { status, conteudo_id: conteudo_id ?? a.conteudo_id ?? null }, obs !== undefined ? { obs } : {});
     return demoSave(l);
   }
   const { fs, F } = await fb();
   const ch = { status, atualizado_em: F.serverTimestamp() };
   if (conteudo_id) ch.conteudo_id = conteudo_id;
+  if (obs !== undefined) ch.obs = String(obs).slice(0, 500);
   await F.updateDoc(F.doc(fs, "agenda", id), ch);
 }
 

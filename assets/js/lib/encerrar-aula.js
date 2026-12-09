@@ -45,15 +45,19 @@ function montar() {
           <span class="lbl">Board</span>
           <div id="ea-boards" class="ea-boards"></div>
         </div>
-        <div class="field">
+        <div class="field" id="ea-falta-box" hidden>
+          <label for="ea-obs-falta">Observação <span class="opt-label">(opcional)</span></label>
+          <textarea class="input textarea" id="ea-obs-falta" rows="2" maxlength="500" placeholder="Ex.: avisou 10 min antes, estava doente…"></textarea>
+        </div>
+        <div class="field ea-so-dada">
           <label for="ea-tema">Tema da aula</label>
           <input class="input" id="ea-tema" type="text" maxlength="200" placeholder="Ex.: Simple Present – questions">
         </div>
-        <div class="field">
+        <div class="field ea-so-dada">
           <label for="ea-obs">Observações <span class="opt-label">(opcional)</span></label>
           <textarea class="input textarea" id="ea-obs" rows="2" maxlength="3000" placeholder="Ex.: páginas do livro, vocabulário, o que revisar…"></textarea>
         </div>
-        <div class="field">
+        <div class="field ea-so-dada">
           <label for="ea-q">Homework <span class="opt-label">(opcional)</span></label>
           <div class="hw-linked" id="ea-linked"></div>
           <div class="hw-search">
@@ -90,6 +94,18 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
   d.querySelector(`input[name="ea-pres"][value="${aula.status === "falta" ? "falta" : "realizada"}"]`).checked = true;
   $("ea-boards-box").hidden = true;
   $("ea-boards").innerHTML = "";
+  $("ea-obs-falta").value = aula.status === "falta" ? aula.obs || "" : "";
+  // Faltou: só a observação. Aula dada: Board, tema, observações e homework.
+  let temBoards = false;
+  const modo = () => {
+    const falta = d.querySelector('input[name="ea-pres"]:checked').value === "falta";
+    $("ea-falta-box").hidden = !falta;
+    d.querySelectorAll(".ea-so-dada").forEach((el) => { el.hidden = falta; });
+    $("ea-boards-box").hidden = falta || !temBoards;
+    $("ea-alert").className = "alert";
+  };
+  d.querySelectorAll('input[name="ea-pres"]').forEach((r) => { r.onchange = modo; });
+  modo();
   d.showModal();
 
   // dados da aula: registro já feito, Boards, banco de homework
@@ -109,7 +125,7 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
   if (folhas.length) {
     const total = Object.fromEntries(mats.map((m) => [m.id, m.paginas]));
     const usadas = await Promise.all(folhas.map((f) => ultimaPaginaUsada(f.id).catch(() => 0)));
-    $("ea-boards-box").hidden = false;
+    temBoards = true;
     $("ea-boards").innerHTML = folhas.map((f, i) => {
       const n = total[f.material] || 0;
       const sug = f.liberado_ate || usadas[i] || n;
@@ -123,6 +139,7 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
       </div>`;
     }).join("");
   }
+  modo();
 
   return new Promise((resolve) => {
     const form = $("ea-form");
@@ -141,6 +158,15 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
               + falta.map((u) => `<a class="text-link" href="prof-financeiro.html?novo=${encodeURIComponent(u)}">Criar pacote de ${esc(firstName(nome(u)))}</a>`).join(" · "));
             return;
           }
+        }
+        if (status === "falta") {
+          // falta: não mexe no registro da aula nem nos Boards (ficam para a próxima)
+          await definirStatus(aula.id, status, null, $("ea-obs-falta").value.trim());
+          d.close();
+          toast("Falta registrada (conta como aula dada).");
+          await aoSalvar?.();
+          resolve(true);
+          return;
         }
         let conteudoId = conteudo?.id || null;
         if (tema || conteudo) {
