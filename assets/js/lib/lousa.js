@@ -27,12 +27,18 @@ const rgbHex = (v) => { const m = String(v).match(/\d+/g); return m && m.length 
 export const rotuloLink = (l) => l.t || (/youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
 /** Altura (fração da página) a partir da qual o campo vira caixa de várias linhas. */
 const CAIXA_MIN = 0.1;
-/** Diminui a letra de um campo de uma linha até o texto caber (mínimo 45%). */
+/** Campo de uma linha: resposta maior que o espaço quebra a linha e o campo cresce para baixo. */
 export function caber(el) {
-  if (!el || el.tagName !== "INPUT") return;
-  let f = 1;
-  el.style.setProperty("--fit", 1);
-  while (el.value && el.scrollWidth > el.clientWidth + 1 && f > 0.45) { f -= 0.07; el.style.setProperty("--fit", f.toFixed(2)); }
+  if (!el || !el.classList?.contains("is-linha")) return;
+  el.style.height = "";                                   // volta ao tamanho do espaço
+  el.classList.remove("is-alta");
+  const base = el.clientHeight;
+  if (el.value && el.scrollHeight > base + 1) {
+    // quebrou: linhas mais juntas, fundo que cobre o que está embaixo
+    el.classList.add("is-alta");
+    el.style.height = "";
+    el.style.height = Math.max(base, el.scrollHeight) + "px";
+  }
 }
 const classeCor = (c) => (c === CORES_TEXTO.branco ? " is-branco" : "");
 export const CORES_MARCA = { amarelo: "#ffe14d", verde: "#9be7a1", rosa: "#ffb3c7" };
@@ -140,7 +146,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
         const cls = `campo${caixa ? " is-caixa" : ""}${classeCor(estado.cores?.[c.id])}`;
         return caixa
           ? `<textarea class="${cls}" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""} style="${est}" aria-label="Resposta">${esc(estado.campos[c.id] || "")}</textarea>`
-          : `<input class="${cls}" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""} style="${est}" value="${esc(estado.campos[c.id] || "")}" aria-label="Resposta">`;
+          : `<textarea class="${cls} is-linha" rows="1" data-c="${esc(c.id)}" autocomplete="off" spellcheck="false" ${travada ? "readonly" : ""} style="${est}" aria-label="Resposta">${esc(estado.campos[c.id] || "")}</textarea>`;
       }).join("")
       + (estado.selos || []).filter((t) => t.n === n).map((t) => `<span class="selo selo-${t.tipo === "errado" ? "errado" : "certo"}" data-sl="${esc(t.id)}"
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
@@ -165,7 +171,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       <path class="tr-hit" data-k="${esc(t.id)}" d="${esc(t.d)}" style="stroke-width:${Math.max(16, espessura(t.tipo, t.s) + 10)}"/>`).join("");
     marcarSelecao(n);
     // respostas compridas: a letra diminui até caber no campo
-    requestAnimationFrame(() => layer.querySelectorAll("input.campo").forEach((el) => { if (el.value) caber(el); }));
+    requestAnimationFrame(() => layer.querySelectorAll(".campo.is-linha").forEach((el) => { if (el.value) caber(el); }));
   }
   const pintarTudo = () => paginas.forEach((p) => pintarPagina(p.n));
 
@@ -474,6 +480,13 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   };
   raiz.addEventListener("pointerup", fimObj);
   raiz.addEventListener("pointercancel", fimObj);
+  // campo de uma linha: Enter não pula linha (a quebra é automática), vai para o próximo campo
+  raiz.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || !ev.target.classList?.contains("is-linha")) return;
+    ev.preventDefault();
+    const todos = [...raiz.querySelectorAll(".campo:not([readonly])")];
+    todos[todos.indexOf(ev.target) + 1]?.focus();
+  });
   // Delete / Backspace apaga o que está selecionado com a setinha
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Delete" && ev.key !== "Backspace") return;

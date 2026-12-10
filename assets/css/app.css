@@ -1596,3 +1596,8 @@ body.em-apresentacao { overflow: hidden; }
 .foto-acoes .foto-enviar svg { width: 20px; height: 20px; }
 .foto-depois { border: 0; background: none; color: var(--ink-3); font: 400 .88rem var(--sans); padding: 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .foto-depois:hover { color: var(--ink-2); }
+/* campo de uma linha: a resposta comprida quebra a linha e o campo cresce para baixo */
+.campo.is-linha { resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: calc(var(--fh) * 1cqh); padding-top: 0; padding-bottom: 0; display: block; }
+.campo.is-linha:focus { z-index: 2; }
+.campo.is-linha.is-alta { z-index: 2; line-height: 1.2; padding: .12em .3em .18em; background: rgba(255, 248, 246, .96); box-shadow: 0 4px 12px -6px rgba(30, 27, 27, .35); border-radius: 4px; }
+.campo.is-linha.is-alta[readonly] { background: rgba(255, 252, 251, .96); }
