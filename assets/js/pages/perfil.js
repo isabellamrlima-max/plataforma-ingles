@@ -1,6 +1,6 @@
 import { convidarInstalacao } from "../lib/instalar.js";
 import {
-  HOME, PAPEL_LABEL, requireRole, logout, renderAvatar, atualizarPerfil,
+  HOME, PAPEL_LABEL, requireRole, logout, renderAvatar, atualizarPerfil, instalarAvatarTopo,
   toast, friendlyError, registerSW, setTitle, forceUpdate,
 } from "../lib/core.js";
 import { imagemParaTexto } from "../lib/firebase.js";
@@ -31,6 +31,7 @@ function say(msg, kind = "err") {
 // ---------- Mostrar dados ----------
 function paint() {
   renderAvatar($("avatar"), p);
+  instalarAvatarTopo(p);
   $("btn-remove").hidden = !p.avatar_url;
   $("p-name").textContent = p.nome || "—";
   $("p-role").textContent = PAPEL_LABEL[p.papel] || "";

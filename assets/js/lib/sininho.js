@@ -35,7 +35,7 @@ export async function instalarSininho(perfil) {
       <div class="bell-list"><p class="hint bell-empty">Carregando…</p></div>
       <a class="bell-foot" href="aluno-tips.html">Ver todas as dicas e avisos<svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></a>
     </div>`;
-  const right = bar.querySelector("#logout");
+  const right = bar.querySelector(".topo-av") || bar.querySelector("#logout");
   right ? bar.insertBefore(wrap, right) : bar.append(wrap);
   bar.classList.add("has-bell");
 

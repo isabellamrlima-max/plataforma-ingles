@@ -71,6 +71,7 @@ export async function requireRole(papel) {
   }
   if (papel && p.papel !== papel) { location.replace(HOME[p.papel] || "index.html"); return null; }
   document.body.classList.remove("is-loading");
+  instalarAvatarTopo(p);
   // Abriu pelo app instalado: guarda na conta, para não convidar a instalar de novo em nenhum navegador
   const noApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   if (noApp) {
@@ -93,6 +94,23 @@ export async function logout() {
 }
 
 /** Mostra a foto do perfil (ou as iniciais) dentro de um elemento. */
+/** Foto do usuário no canto de cima, ao lado de "Sair": leva ao perfil. */
+export function instalarAvatarTopo(p) {
+  const sair = document.getElementById("logout");
+  if (!sair || !p) return;
+  let a = document.querySelector(".topo-av");
+  if (!a) {
+    a = document.createElement("a");
+    a.className = "avatar topo-av";
+    a.href = "perfil.html";
+    a.title = "Meu perfil";
+    a.setAttribute("aria-label", "Meu perfil");
+    sair.before(a);
+    sair.parentElement.classList.add("has-av");
+  }
+  renderAvatar(a, p);
+}
+
 export function renderAvatar(el, p) {
   el.textContent = "";
   if (p?.avatar_url) {

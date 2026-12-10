@@ -16,7 +16,6 @@ registerSW();
 
 const p = await requireRole("professora");
 if (p) {
-  renderAvatar(document.getElementById("avatar"), p);
 
   document.getElementById("logout").addEventListener("click", logout);
 

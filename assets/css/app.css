@@ -1577,3 +1577,22 @@ body.em-apresentacao { overflow: hidden; }
 .ag-tag.em-aula { background: #cfe8d3; color: #1f6b3a; display: inline-flex; align-items: center; gap: 6px; }
 .tam-sel { height: 34px; border: 1px solid var(--line); border-radius: 9px; background: var(--card, #fff); font: 500 .8rem var(--sans); color: var(--ink-2); padding: 0 4px; cursor: pointer; text-align: center; }
 .tam-sel:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+/* foto no topo, ao lado de Sair */
+.topbar.has-av .topo-av { margin-left: auto; }
+.topbar.has-bell .topo-av { margin-left: 0; }
+.topo-av { width: 44px; height: 44px; flex-shrink: 0; font-size: .9rem; border: 2px solid var(--card, #fff); box-shadow: 0 0 0 1px var(--line); text-decoration: none; transition: box-shadow .15s; }
+.topo-av:hover { box-shadow: 0 0 0 2px var(--ink); }
+.topbar.has-av #logout { margin-left: 0; }
+/* aviso para enviar foto */
+.foto-dlg { max-width: 420px; }
+.foto-box { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 28px 24px 24px; }
+.foto-box h2 { margin: 6px 0 0; font-size: 1.5rem; }
+.foto-box .hint { margin: 0; }
+.foto-prev { width: 84px; height: 84px; font-size: 1.6rem; }
+.foto-acoes { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+.foto-acoes { width: 100%; flex-wrap: nowrap; } .foto-acoes .btn { width: auto; flex: 1 1 0; min-width: 0; }
+.foto-acoes { flex-direction: column; align-items: stretch; gap: 6px; }
+.foto-acoes .foto-enviar { flex: none; width: 100%; min-height: 52px; font-size: 1rem; gap: 10px; display: inline-flex; align-items: center; justify-content: center; }
+.foto-acoes .foto-enviar svg { width: 20px; height: 20px; }
+.foto-depois { border: 0; background: none; color: var(--ink-3); font: 400 .88rem var(--sans); padding: 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.foto-depois:hover { color: var(--ink-2); }
