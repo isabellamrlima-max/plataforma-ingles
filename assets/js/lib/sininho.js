@@ -19,6 +19,20 @@ const quando = (s) => {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 };
 
+// "Vista" = o aluno clicou na notificação (ou abriu o Board). Guardado neste aparelho.
+const chaveVistos = (uid) => `ispeak-vistos-${uid}`;
+function lerVistos(uid) {
+  try { const v = JSON.parse(localStorage.getItem(chaveVistos(uid))); return v && typeof v === "object" ? v : null; } catch { return null; }
+}
+export function marcarVisto(uid, id) {
+  if (!uid || !id) return;
+  try {
+    const v = lerVistos(uid) || { desde: new Date().toISOString(), ids: [] };
+    if (!v.ids.includes(id)) v.ids = [id, ...v.ids].slice(0, 300);
+    localStorage.setItem(chaveVistos(uid), JSON.stringify(v));
+  } catch { /* sem armazenamento */ }
+}
+
 export async function instalarSininho(perfil) {
   const bar = document.querySelector(".topbar");
   if (!bar || bar.querySelector(".bell")) return;
@@ -57,33 +71,44 @@ export async function instalarSininho(perfil) {
   await lerDicas();
   juntar();
 
+  // Primeira vez neste aparelho: o que tem mais de 7 dias já conta como visto
+  let vistos = lerVistos(perfil.id);
+  if (!vistos) {
+    vistos = { desde: new Date(Date.now() - 7 * 864e5).toISOString(), ids: [] };
+    try { localStorage.setItem(chaveVistos(perfil.id), JSON.stringify(vistos)); } catch {}
+  }
+  const foiVista = (p) => vistos.ids.includes(p.id) || String(p.publicado_em || "") < vistos.desde;
+  const classe = (p, ids) => ids.has(p.id) || !foiVista(p) ? "is-new" : "is-vista";
+
   const pintar = () => {
+    vistos = lerVistos(perfil.id) || vistos;
     count.hidden = !novos.length;
     count.textContent = novos.length > 9 ? "9+" : String(novos.length);
     btn.setAttribute("aria-label", novos.length ? `Notificações: ${novos.length} nova(s)` : "Notificações");
     const ids = new Set(novos.map((p) => p.id));
     wrap.querySelector(".bell-sub").textContent = novos.length
       ? `${novos.length} ${novos.length === 1 ? "novidade" : "novidades"}`
-      : posts.length ? "Tudo em dia" : "";
+      : (() => { const n = posts.slice(0, 8).filter((x) => !foiVista(x)).length;
+          return n ? `${n} não ${n === 1 ? "vista" : "vistas"}` : posts.length ? "Tudo em dia" : ""; })();
     wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 8).map((p) => {
       const img = p.tipo === "tip" && p.imagem ? imgSrc(p.imagem) : "";
       const txt = previa(p.texto);
       if (p.tipo === "board") {
-        return `<a class="bell-item ${ids.has(p.id) ? "is-new" : ""}" href="folha.html?id=${encodeURIComponent(p.folha)}">
+        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="folha.html?id=${encodeURIComponent(p.folha)}">
           <span class="bell-ico board"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></span>
           <span class="bell-txt">
-            <span class="bell-meta"><span class="bell-tag board">${p.continua ? "Board aberto de novo" : "Board novo"}</span>${quando(p.publicado_em)}${ids.has(p.id) ? '<span class="bell-dot" aria-label="nova"></span>' : ""}</span>
+            <span class="bell-meta"><span class="bell-tag board">${p.continua ? "Board aberto de novo" : "Board novo"}</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
             <b>${esc(p.titulo)}</b>
             <span class="bell-prev">${esc(p.texto)}</span>
             <span class="bell-btn">${p.continua ? "Continuar meu Board" : "Abrir meu Board"}</span>
           </span>
         </a>`;
       }
-      return `<a class="bell-item ${ids.has(p.id) ? "is-new" : ""}" href="aluno-tips.html#post-${esc(p.id)}">
+      return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="aluno-tips.html#post-${esc(p.id)}">
         ${img ? `<img class="bell-thumb" src="${esc(img)}" alt="">`
               : `<span class="bell-ico ${p.tipo}"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#${p.tipo === "aviso" ? "megaphone" : "bulb"}"/></svg></span>`}
         <span class="bell-txt">
-          <span class="bell-meta"><span class="bell-tag ${p.tipo}">${TIPOS_POST[p.tipo]}</span>${quando(p.publicado_em)}${ids.has(p.id) ? '<span class="bell-dot" aria-label="nova"></span>' : ""}</span>
+          <span class="bell-meta"><span class="bell-tag ${p.tipo}">${TIPOS_POST[p.tipo]}</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
           <b>${esc(p.titulo)}</b>
           ${txt ? `<span class="bell-prev">${esc(txt)}</span>` : ""}
         </span>
@@ -119,6 +144,10 @@ export async function instalarSininho(perfil) {
       try { await marcarLidas(perfil); } catch {}
       novos = [];
     }
+  });
+  wrap.querySelector(".bell-list").addEventListener("click", (e) => {
+    const item = e.target.closest(".bell-item");
+    if (item) marcarVisto(perfil.id, item.dataset.id);
   });
   document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) fechar(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });

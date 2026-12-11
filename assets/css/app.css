@@ -891,6 +891,12 @@ a.btn { text-decoration: none; }
 .bell-item:last-child { border-bottom: 0; }
 .bell-item:hover { background: var(--ivory); }
 .bell-item.is-new { background: #fbf3f1; }
+.bell-item.is-new b { font-weight: 700; }
+.bell-item.is-vista { background: transparent; }
+.bell-item.is-vista .bell-ico, .bell-item.is-vista .bell-thumb, .bell-item.is-vista .bell-tag { filter: grayscale(1); opacity: .55; }
+.bell-item.is-vista b { font-weight: 500; color: var(--ink-2); }
+.bell-item.is-vista .bell-prev, .bell-item.is-vista .bell-meta { opacity: .7; }
+.bell-item.is-vista .bell-btn { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .bell-item.is-new::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--err); }
 .bell-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--blush); color: var(--ink); }
 .bell-ico.aviso { background: var(--ink); color: var(--ivory); }

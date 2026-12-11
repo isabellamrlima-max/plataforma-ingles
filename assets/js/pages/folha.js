@@ -37,6 +37,7 @@ function aplicarCor(g, c, noTexto = true) {
 if (p) {
   const prof = p.papel === "professora";
   document.body.classList.toggle("sou-prof", prof);
+  if (!prof && id) import("../lib/sininho.js").then((m) => m.marcarVisto(p.id, "board-" + id)).catch(() => {});
   $("home").href = HOME[p.papel];
   $("logout").addEventListener("click", logout);
   try {
