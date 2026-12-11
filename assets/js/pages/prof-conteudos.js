@@ -149,6 +149,7 @@ function abrirRegistro(g) {
   daAgendaItem = g;
   seletor.set(g.alunos);
   modoAgenda(g);
+  if (g.tema && !$("a-tema").value) $("a-tema").value = g.tema;
   $("t-form").textContent = "Registrar tema";
   $("form-lead").textContent = g.status === "agendada" ? "Ao salvar, a aula fica como dada" : "Aula dada";
   $("btn-save").textContent = "Salvar";

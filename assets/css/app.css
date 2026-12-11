@@ -1365,6 +1365,10 @@ body.em-apresentacao { overflow: hidden; }
 .hoje-lista { display: grid; gap: 12px; }
 .hoje-aula { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: grid; gap: 10px; box-shadow: var(--shadow); }
 .hoje-aula.is-feita { box-shadow: none; opacity: .85; }
+.hoje-aula[data-item] { cursor: pointer; transition: border-color .15s, transform .15s; }
+.hoje-aula[data-item]:hover { border-color: var(--ink-3); }
+.hoje-aula[data-item]:active { transform: scale(.995); }
+.hoje-tema { font-size: .9rem; color: var(--ink-2); }
 .hoje-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .hoje-top strong { font-family: var(--serif); font-weight: 500; font-size: 1.5rem; }
 .hoje-top strong small { font-family: var(--sans); font-size: .85rem; color: var(--ink-3); margin-left: 2px; }

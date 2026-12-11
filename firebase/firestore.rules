@@ -224,7 +224,7 @@ service cloud.firestore {
     match /agenda/{id} {
       allow get, list: if professora() || (logado() && request.auth.uid in resource.data.alunos);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['data', 'hora', 'duracao', 'alunos', 'local', 'obs', 'status', 'conteudo_id', 'origem', 'confirmacoes', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['data', 'hora', 'duracao', 'alunos', 'local', 'obs', 'tema', 'status', 'conteudo_id', 'origem', 'confirmacoes', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.data, 10)
         && texto(request.resource.data.hora, 5)
         && request.resource.data.duracao is int && request.resource.data.duracao > 0 && request.resource.data.duracao <= 600
@@ -232,6 +232,7 @@ service cloud.firestore {
         && request.resource.data.status in ['agendada', 'cancelada', 'realizada', 'falta']
         && textoOuNulo(request.resource.data.get('local', ''), 500)
         && textoOuNulo(request.resource.data.get('obs', ''), 1000)
+        && textoOuNulo(request.resource.data.get('tema', ''), 200)
         && textoOuNulo(request.resource.data.get('conteudo_id', null), 200);
       allow delete: if professora();
       // O aluno confirma a aula ou pede para remarcar: só a própria resposta, só em aula agendada

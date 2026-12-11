@@ -41,11 +41,12 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 
 const daBase = (d) => {
   const a = d.data();
-  return { id: d.id, data: a.data, hora: a.hora, duracao: a.duracao || 60, alunos: a.alunos || [], local: a.local || "", obs: a.obs || "", status: a.status || "agendada", conteudo_id: a.conteudo_id || null, origem: a.origem || "agenda",
+  return { id: d.id, data: a.data, hora: a.hora, duracao: a.duracao || 60, alunos: a.alunos || [], local: a.local || "", obs: a.obs || "", tema: a.tema || "", status: a.status || "agendada", conteudo_id: a.conteudo_id || null, origem: a.origem || "agenda",
     confirmacoes: a.confirmacoes || {} };
 };
-const limpar = ({ data, hora, duracao, alunos, local, obs, status }) => ({
-  data, hora, duracao: Number(duracao) || 60, alunos: [...new Set(alunos)], local: (local || "").trim(), obs: (obs || "").trim(), status: status || "agendada",
+const limpar = ({ data, hora, duracao, alunos, local, obs, tema, status }) => ({
+  data, hora, duracao: Number(duracao) || 60, alunos: [...new Set(alunos)], local: (local || "").trim(), obs: (obs || "").trim(),
+  ...((tema || "").trim() ? { tema: tema.trim().slice(0, 200) } : {}), status: status || "agendada",
 });
 
 /** Professora: aulas entre duas datas (inclusive). */
@@ -70,14 +71,16 @@ export async function salvarItem(item) {
     const l = demoList();
     const i = l.findIndex((x) => x.id === item.id);
     const id = i >= 0 ? item.id : uuid();
-    if (i >= 0) l[i] = { ...l[i], ...dados };
+    if (i >= 0) l[i] = { ...l[i], ...dados, ...(item.tema !== undefined ? { tema: dados.tema || "" } : {}) };
     else l.push({ id, ...dados, conteudo_id: null });
     demoSave(l);
     return id;
   }
   const { fs, F } = await fb();
   if (item.id) {
-    await F.updateDoc(F.doc(fs, "agenda", item.id), { ...dados, atualizado_em: F.serverTimestamp() });
+    // tema apagado no formulário: grava vazio (senão o antigo ficaria)
+    const tema = item.tema !== undefined ? { tema: dados.tema || "" } : {};
+    await F.updateDoc(F.doc(fs, "agenda", item.id), { ...dados, ...tema, atualizado_em: F.serverTimestamp() });
     return item.id;
   }
   const ref = await F.addDoc(F.collection(fs, "agenda"), { ...dados, conteudo_id: null, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });

@@ -211,6 +211,7 @@ function abrirForm(item = null, dia = null, hora = "") {
   $("g-dur").value = String(item?.duracao || 60);
   $("g-local").value = item?.local || "";
   $("g-obs").value = item?.obs || "";
+  $("g-tema").value = item?.tema || "";
   $("g-alert").className = "alert";
   avisosOk.clear();
   seletor.set(item?.alunos || []);
@@ -246,7 +247,7 @@ function conflito(dados) {
 
 $("f-ag").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const dados = { id: editando, data: $("g-data").value, hora: $("g-hora").value, duracao: Number($("g-dur").value), alunos: seletor.get(), local: $("g-local").value, obs: $("g-obs").value };
+  const dados = { id: editando, data: $("g-data").value, hora: $("g-hora").value, duracao: Number($("g-dur").value), alunos: seletor.get(), local: $("g-local").value, obs: $("g-obs").value, tema: $("g-tema").value };
   const say = (m) => { $("g-alert").className = "alert err show"; $("g-alert").textContent = m; };
   if (!dados.data) return say("Escolha a data.");
   if (!dados.hora) return say("Escolha o horário.");
@@ -326,6 +327,7 @@ function abrirItem(id) {
     <dl class="item-info">
       <dt>Duração</dt><dd>${a.duracao} min</dd>
       ${a.local ? `<dt>Local</dt><dd>${ehLink(a.local) ? `<a href="${esc(a.local)}" target="_blank" rel="noopener">${esc(a.local)}</a>` : esc(a.local)}</dd>` : ""}
+      ${a.tema ? `<dt>Tema</dt><dd>${esc(a.tema)}</dd>` : ""}
       ${a.obs ? `<dt>Observação</dt><dd>${esc(a.obs)}</dd>` : ""}
     </dl>
     <div class="item-boards" id="i-boards"></div>`;
@@ -421,7 +423,10 @@ if (p) {
   try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
   mapa = Object.fromEntries(alunos.map((a) => [a.id, a]));
   seletor = criarSeletor("gpick", alunos);
+  const pedidoItem = new URLSearchParams(location.search).get("item");
+  if (pedidoItem) segunda = segundaDe(new URLSearchParams(location.search).get("dia") || hojeTexto());
   await carregar();
+  if (pedidoItem) abrirItem(pedidoItem);
 
   $("wk-prev").addEventListener("click", () => { segunda = somarDias(segunda, -7); carregar(); });
   $("wk-next").addEventListener("click", () => { segunda = somarDias(segunda, 7); carregar(); });

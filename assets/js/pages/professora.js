@@ -72,8 +72,9 @@ if (p) {
         const bs = folhas.filter((f) => daAula(f, a.id));
         const link = linkDaAula(a, sala);
         const aberta = a.status === "agendada";
-        return `<article class="hoje-aula ${aberta ? "" : "is-feita"}">
+        return `<article class="hoje-aula ${aberta ? "" : "is-feita"}" data-item="${esc(a.id)}" data-dia="${esc(a.data)}" tabindex="0" role="link" aria-label="Ver detalhes da aula das ${esc(a.hora)}">
           <div class="hoje-top"><strong>${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></strong>${selo(a)}</div>
+          ${a.tema ? `<div class="hoje-tema">${esc(a.tema)}</div>` : ""}
           <ul class="hoje-alunos">${a.alunos.map((uid) => `<li>
             <span class="avatar xs" data-av="${esc(uid)}"></span><b>${esc(mapa[uid]?.nome || "Aluno")}</b>${conf(a, uid)}${alerta(uid, a)}</li>`).join("")}</ul>
           <div class="hoje-acoes">
@@ -91,7 +92,15 @@ if (p) {
         const w = e.target.closest("[data-whats]");
         if (w) return abrirWhats(ativas.find((x) => x.id === w.dataset.id), alunos, w.dataset.whats);
         const enc = e.target.closest("[data-encerrar]");
-        if (enc) { await abrirEncerrar(ativas.find((x) => x.id === enc.dataset.encerrar), { alunos, aoSalvar: async () => { await pintarHoje(); pintarPendencias(); } }); }
+        if (enc) { await abrirEncerrar(ativas.find((x) => x.id === enc.dataset.encerrar), { alunos, aoSalvar: async () => { await pintarHoje(); pintarPendencias(); } }); return; }
+        // clique no resto do cartão: detalhes da aula na Agenda (com editar)
+        if (e.target.closest("a, button")) return;
+        const card = e.target.closest("[data-item]");
+        if (card) location.href = `prof-agenda.html?item=${encodeURIComponent(card.dataset.item)}&dia=${encodeURIComponent(card.dataset.dia)}`;
+      };
+      box.onkeydown = (e) => {
+        const card = e.target.matches?.("[data-item]") && e.target;
+        if (card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); card.click(); }
       };
     } catch (err) {
       box.innerHTML = `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui.</div>`;

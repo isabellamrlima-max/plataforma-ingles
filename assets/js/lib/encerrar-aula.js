@@ -118,7 +118,7 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
     mats = ms;
   } catch (err) { toast(friendlyError(err)); }
   if (!busca) busca = criarBuscaHomework("ea", banco || []);
-  $("ea-tema").value = conteudo?.tema || "";
+  $("ea-tema").value = conteudo?.tema || aula.tema || "";
   $("ea-obs").value = conteudo?.observacoes || "";
   busca.set(conteudo?.homeworks || []);
 
