@@ -50,7 +50,7 @@ export async function instalarSininho(perfil) {
         <div><strong>Notificações</strong><small class="bell-sub"></small></div>
       </div>
       <div class="bell-list"><p class="hint bell-empty">Carregando…</p></div>
-      <a class="bell-foot" href="aluno-tips.html">Ver todas as dicas e avisos<svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></a>
+      <a class="bell-foot" href="${perfil.papel === "professora" ? "prof-tips.html" : "aluno-tips.html"}">${perfil.papel === "professora" ? "Ver Tips e comentários" : "Ver todas as dicas e avisos"}<svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></a>
     </div>`;
   const right = bar.querySelector(".topo-av") || bar.querySelector("#logout");
   right ? bar.insertBefore(wrap, right) : bar.append(wrap);
@@ -82,7 +82,7 @@ export async function instalarSininho(perfil) {
   };
   const lerDicas = async () => {
     await Promise.all([
-      postsPublicados().then((l) => { dicas = l; }).catch(() => {}),
+      perfil.papel === "aluno" ? postsPublicados().then((l) => { dicas = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
       avisosDeComentario(perfil.id).then((l) => { falas = l; }).catch(() => {}),
       // pagamento pendente: fica no sininho (em destaque) só enquanto não estiver pago
@@ -137,7 +137,7 @@ export async function instalarSininho(perfil) {
         </a>`;
       }
       if (p.tipo === "comentario") {
-        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="aluno-tips.html#c-${encodeURIComponent(p.cid)}">
+        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="${perfil.papel === "professora" ? "prof-tips" : "aluno-tips"}.html#c-${encodeURIComponent(p.cid)}">
           <span class="bell-ico cmt"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg></span>
           <span class="bell-txt">
             <span class="bell-meta"><span class="bell-tag cmt">Comentário</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
@@ -185,7 +185,7 @@ export async function instalarSininho(perfil) {
 
   // Board novo aparece na hora (a teacher iniciou a aula); dicas e avisos são conferidos a cada 2 min
   let primeira = true;
-  ouvirFolhasDoAluno(perfil.id, (l) => {
+  if (perfil.papel === "aluno") ouvirFolhasDoAluno(perfil.id, (l) => {
     const antes = new Set(novos.map((x) => x.id));
     boards = l; juntar(); pintar();
     if (!primeira && novos.some((x) => x.tipo === "board" && !antes.has(x.id))) {

@@ -79,13 +79,19 @@ export async function requireRole(papel) {
     if (!p.app_instalado) { p.app_instalado = true; atualizarPerfil(p, { app_instalado: true }).catch(() => {}); }
   }
   // cartão público para os comentários das Tips (nome e foto pequena)
-  import("./comunidade-api.js").then((m) => m.sincronizarEu(p)).catch(() => {});
+  import("./comunidade-api.js").then(async (m) => {
+    await m.sincronizarEu(p);
+    // professora: põe todos os alunos na lista do @ (uma vez por sessão, em qualquer tela)
+    if (p.papel === "professora" && !sessionStorage.getItem("ispeak-comunidade-alunos")) {
+      const { listarAlunosBasico } = await import("./alunos-api.js");
+      await m.sincronizarAlunos(await listarAlunosBasico());
+      sessionStorage.setItem("ispeak-comunidade-alunos", "1");
+    }
+  }).catch(() => {});
   // Aluno com pagamento pendente: faixa de aviso no topo de todas as páginas
-  if (p.papel === "aluno") {
-    import("./financeiro-api.js").then((m) => m.avisoPendencia(p)).catch(() => {});
-    // Sininho de notificações (Tips e Avisos)
-    import("./sininho.js").then((m) => m.instalarSininho(p)).catch(() => {});
-  }
+  if (p.papel === "aluno") import("./financeiro-api.js").then((m) => m.avisoPendencia(p)).catch(() => {});
+  // Sininho: aluno (Tips, Avisos, Boards, correções, comentários); professora (quando é marcada ou respondida)
+  if (["aluno", "professora"].includes(p.papel)) import("./sininho.js").then((m) => m.instalarSininho(p)).catch(() => {});
   return p;
 }
 

@@ -51,7 +51,7 @@ export async function sincronizarAlunos(alunos) {
   const { fs, F } = await fb();
   const snap = await F.getDocs(F.collection(fs, "comunidade"));
   const tem = new Map(snap.docs.map((d) => [d.id, d.data()]));
-  const faltam = alunos.filter((a) => !tem.has(a.id) || tem.get(a.id).nome !== a.nome);
+  const faltam = alunos.filter((a) => !tem.has(a.id) || tem.get(a.id).nome !== a.nome || (!tem.get(a.id).foto && a.avatar_url));
   for (const a of faltam) {
     await F.setDoc(F.doc(fs, "comunidade", a.id), {
       nome: a.nome || "Aluno", foto: tem.get(a.id)?.foto ?? await miniatura(a.avatar_url), papel: "aluno", atualizado_em: F.serverTimestamp(),
@@ -70,7 +70,7 @@ const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, ""
 const limpa = (t) => semAcento(t).replace(/[^A-Za-z0-9]/g, "");
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : "");
 
-/** @apelido de cada pessoa: primeiro nome; se repetir, primeiro + último; se ainda repetir, número. */
+/** @apelido de cada pessoa: professora = Teacher + primeiro nome; aluno: primeiro nome; se repetir, primeiro + último; se ainda repetir, número. */
 export function apelidos(pessoas) {
   const lista = [...pessoas].sort((a, b) => (a.papel === "professora" ? -1 : b.papel === "professora" ? 1 : a.id.localeCompare(b.id)));
   const partes = (n) => String(n || "").trim().split(/\s+/).filter(Boolean);
@@ -81,7 +81,8 @@ export function apelidos(pessoas) {
   for (const p of lista) {
     const ps = partes(p.nome);
     let h = cap(limpa(ps[0])) || "Aluno";
-    if (contagem[h.toLowerCase()] > 1 && ps.length > 1) h += cap(limpa(ps.at(-1)));
+    if (p.papel === "professora") h = "Teacher" + h; // @TeacherIsabella
+    else if (contagem[h.toLowerCase()] > 1 && ps.length > 1) h += cap(limpa(ps.at(-1)));
     let final = h, i = 2;
     while (usados.has(final.toLowerCase())) final = h + i++;
     usados.add(final.toLowerCase());
