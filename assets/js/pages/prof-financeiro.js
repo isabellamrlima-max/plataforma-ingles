@@ -19,6 +19,8 @@ let porAluno = {};
 let pacotes = [];
 let mensalidades = [];
 let filtro = "";
+let busca = "";
+const semAcento = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 let editando = null;
 const abertos = new Set();
 
@@ -59,6 +61,7 @@ function render() {
 
   const visiveis = lista
     .filter(({ r }) => !filtro || (filtro === "pendente" ? r.pendente : precisaRenovar(r)))
+    .filter(({ a }) => !busca || semAcento(a.nome).includes(busca))
     .sort((x, y) => peso(x.r) - peso(y.r) || x.a.nome.localeCompare(y.a.nome, "pt-BR"));
 
   $("list").innerHTML = visiveis.length ? visiveis.map(({ a, r }) => {
@@ -89,7 +92,7 @@ function render() {
       <div class="fin-hist" ${abertos.has(a.id) ? "" : "hidden"}>${historico(r, { acoes: true })}</div>
     </article>`;
   }).join("")
-    : `<div class="empty"><strong>${alunos.length ? "Nenhum aluno nesse filtro" : "Ainda não há alunos"}</strong>${alunos.length ? "Escolha “Todos” para ver a lista completa." : "Os alunos aparecem aqui depois do primeiro acesso."}</div>`;
+    : `<div class="empty"><strong>${alunos.length ? (busca ? "Nenhum aluno com esse nome" : "Nenhum aluno nesse filtro") : "Ainda não há alunos"}</strong>${alunos.length ? (busca ? "Confira o nome ou apague a busca." : "Escolha “Todos” para ver a lista completa.") : "Os alunos aparecem aqui depois do primeiro acesso."}</div>`;
   $("list").querySelectorAll("[data-av]").forEach((el) => { const s = alunos.find((a) => a.id === el.dataset.av); if (s) renderAvatar(el, s); });
 }
 
@@ -240,6 +243,7 @@ if (p) {
     history.replaceState(null, "", location.pathname);
     abrir({ uid: novoPara });
   }
+  $("busca").addEventListener("input", (e) => { busca = semAcento(e.target.value.trim()); render(); });
   $("btn-pix").addEventListener("click", abrirPix);
   $("pix-alert").addEventListener("click", (e) => { if (e.target.closest("#pix-now")) abrirPix(); });
   verPix();

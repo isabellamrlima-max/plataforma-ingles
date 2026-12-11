@@ -1609,3 +1609,4 @@ body.em-apresentacao { overflow: hidden; }
 .avisos-txt span { color: var(--ink-2); font-size: .92rem; }
 .avisos-acoes { grid-column: 2; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
 .avisos-depois { border: 0; background: none; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: 400 .88rem var(--sans); }
+.fin-busca { margin: 0 0 12px; max-width: 520px; }
