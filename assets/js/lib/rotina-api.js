@@ -88,5 +88,5 @@ export const urlConfirmar = (aulaId) => new URL(`confirmar.html?id=${encodeURICo
 export const mensagens = {
   agendada: (aluno, aula) => `Olá, ${primeiro(aluno.nome)}! Sua aula de inglês ficou marcada para ${diaLongo(aula.data)}, às ${aula.hora}. Até lá! — Teacher Isabella`,
   confirmar: (aluno, aula) => `Olá, ${primeiro(aluno.nome)}! Confirma nossa aula ${aula.data === hojeTexto() ? "de hoje" : `de ${diaLongo(aula.data)}`} às ${aula.hora}? Toque para confirmar: ${urlConfirmar(aula.id)}`,
-  link: (aluno, aula, link) => `Olá, ${primeiro(aluno.nome)}! Aqui está o link da nossa aula ${aula.data === hojeTexto() ? "de hoje" : `de ${diaLongo(aula.data)}`} às ${aula.hora}: ${link}`,
+  link: (aluno, aula, link) => `Hello! See you at ${aula.hora}: ${link}`,
 };
