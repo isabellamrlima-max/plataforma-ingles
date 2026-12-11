@@ -100,6 +100,13 @@ export async function definirStatus(id, status, conteudo_id = null, obs = undefi
   if (conteudo_id) ch.conteudo_id = conteudo_id;
   if (obs !== undefined) ch.obs = String(obs).slice(0, 500);
   await F.updateDoc(F.doc(fs, "agenda", id), ch);
+  // aula dada com tema adiantado: libera para o aluno
+  if (status === "realizada") {
+    try {
+      const cid = conteudo_id || (await F.getDoc(F.doc(fs, "agenda", id))).data()?.conteudo_id;
+      if (cid) await (await import("./aulas-api.js")).liberarPlanejamento(cid);
+    } catch { /* segue: a professora pode encerrar de novo */ }
+  }
 }
 
 /**

@@ -59,7 +59,7 @@ function renderFiltro() {
   lista.forEach((a) => renderAvatar($("filter").querySelector(`[data-av="${CSS.escape(a.id)}"]`), a));
 }
 
-const selo = (st) => (st === "falta" ? `<span class="done-pill miss">Falta · consumida</span>` : st === "agendada" ? `<span class="done-pill warn">Hoje · agendada</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
+const selo = (st, planejada = false) => (st === "falta" ? `<span class="done-pill miss">Falta · consumida</span>` : st === "agendada" ? `<span class="done-pill warn">${planejada ? "Agendada · tema adiantado" : "Hoje · agendada"}</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
 const seloNaoDescontada = `<span class="done-pill warn">Não descontada do pacote</span>`;
 
 function renderAulas() {
@@ -89,7 +89,7 @@ function renderAulas() {
       </div>
     </article>` : `
     <article class="lesson-card ${editando === a.id ? "is-editing" : ""}" data-busca="${buscaData(a.data)}">
-      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}${agendaDe[a.id] ? ` · ${agendaDe[a.id].hora}` : ""}</span>${agendaDe[a.id] ? selo(statusDoConteudo[a.id]) : seloNaoDescontada}</div>
+      <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}${agendaDe[a.id] ? ` · ${agendaDe[a.id].hora}` : ""}</span>${agendaDe[a.id] ? selo(statusDoConteudo[a.id], a.planejada) : seloNaoDescontada}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
       ${a.homeworks?.length ? `<div class="lesson-hws">${a.homeworks.map((h) => `<a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>`).join("")}</div>` : ""}
@@ -140,8 +140,10 @@ function modoAgenda(g) {
   if (g) $("a-boards").innerHTML = bs.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")
     + `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(g.id)}">${icon("plus")}${bs.length ? "Outro Board" : "Usar um Board nesta aula"}</a>`;
 }
-function abrirRegistro(g) {
+let planejar = false; // "Registrar tema" de uma aula ainda agendada (Minhas Aulas): só adianta o tema
+function abrirRegistro(g, adiantar = false) {
   limparCampos();
+  planejar = adiantar && g.status === "agendada";
   $("a-data").value = g.data;
   $("a-hora").value = g.hora;
   daAgenda = g.id;
@@ -151,7 +153,7 @@ function abrirRegistro(g) {
   modoAgenda(g);
   if (g.tema && !$("a-tema").value) $("a-tema").value = g.tema;
   $("t-form").textContent = "Registrar tema";
-  $("form-lead").textContent = g.status === "agendada" ? "Ao salvar, a aula fica como dada" : "Aula dada";
+  $("form-lead").textContent = planejar ? "Planejamento: a aula continua agendada. Ao encerrar, tudo já vem preenchido." : g.status === "agendada" ? "Ao salvar, a aula fica como dada" : "Aula dada";
   $("btn-save").textContent = "Salvar";
   if (!dlgAula().open) dlgAula().showModal();
   $("a-tema").focus();
@@ -209,10 +211,13 @@ async function carregar() {
   try { folhas = await todasAsFolhas(); } catch { folhas = []; }
   try {
     const [dadas, deHoje] = await Promise.all([aulasConsumidas(), listarPeriodo(hoje(), hoje())]);
-    pendentes = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id))
-      .concat(deHoje.filter((g) => g.status === "agendada")); // aula de hoje: registra o tema durante ou logo depois
-    statusDoConteudo = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
-    agendaDe = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g]));
+    const semTema = (g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id);
+    const hojeAgendadas = deHoje.filter((g) => g.status === "agendada");
+    pendentes = dadas.filter(semTema)
+      .concat(hojeAgendadas.filter(semTema)); // aula de hoje: dá para adiantar o tema (fica como planejamento)
+    const ligadas = [...dadas, ...hojeAgendadas].filter((g) => g.conteudo_id);
+    statusDoConteudo = Object.fromEntries(ligadas.map((g) => [g.conteudo_id, g.status]));
+    agendaDe = Object.fromEntries(ligadas.map((g) => [g.conteudo_id, g]));
   } catch { pendentes = []; agendaDe = {}; }
   renderFiltro();
   renderAulas();
@@ -262,14 +267,19 @@ if (p) {
       // Quem ainda não teve esta aula descontada precisa de pacote com aula disponível
       const jaDescontados = ligado && CONSOME.includes(ligado.status) ? ligado.alunos : [];
       const novos = sel.filter((uid) => !jaDescontados.includes(uid));
-      const precisaConferir = editando ? (ligado ? novos : []) : novos;
+      // aula ainda agendada: só planejamento (não desconta nem marca como dada)
+      const planejada = !!ligado && ligado.status === "agendada" && (editando ? !!aulas.find((x) => x.id === editando)?.planejada : planejar);
+      const precisaConferir = planejada ? [] : editando ? (ligado ? novos : []) : novos;
       if (precisaConferir.length && !(await exigirPacote(precisaConferir))) { btn.disabled = false; return; }
 
-      const dadosAula = { id: editando, tema, data, alunos: sel, observacoes: $("a-obs").value, homeworks: buscaHw?.get() || [] };
+      const dadosAula = { id: editando, tema, data, alunos: sel, observacoes: $("a-obs").value, homeworks: buscaHw?.get() || [], planejada };
       const conteudoId = await salvarAula(dadosAula);
       if (editando) {
         // mantém a aula da agenda igual ao registro (alunos, data, horário)
         if (ligado) await salvarItem({ ...ligado, alunos: sel, data, hora });
+      } else if (daAgendaItem && planejada) {
+        await salvarItem({ ...daAgendaItem, alunos: sel, data, hora, tema });
+        await definirStatus(daAgendaItem.id, "agendada", conteudoId);
       } else if (daAgendaItem) {
         const status = CONSOME.includes(daAgendaStatus) ? daAgendaStatus : "realizada";
         await salvarItem({ ...daAgendaItem, alunos: sel, data, hora, status });
@@ -277,7 +287,7 @@ if (p) {
       } else {
         await registrarDada({ data, hora, alunos: sel, conteudo_id: conteudoId });
       }
-      toast(editando ? "Aula atualizada." : daAgendaStatus === "agendada" ? "Tema registrado e aula marcada como dada." : "Tema registrado.");
+      toast(editando ? "Aula atualizada." : planejada ? "Planejamento salvo. A aula continua agendada; ao encerrar, tudo já vem preenchido." : daAgendaStatus === "agendada" ? "Tema registrado e aula marcada como dada." : "Tema registrado.");
       limparForm();
       await carregar();
     } catch (err) {
@@ -296,7 +306,7 @@ if (p) {
 
   $("list").addEventListener("click", async (e) => {
     const reg = e.target.closest("[data-reg]");
-    if (reg) { const g = pendentes.find((x) => x.id === reg.dataset.reg); if (g) abrirRegistro(g); return; }
+    if (reg) { const g = pendentes.find((x) => x.id === reg.dataset.reg); if (g) abrirRegistro(g, true); return; }
     const ed = e.target.closest("[data-edit]");
     if (ed) return editar(ed.dataset.edit);
     const desc = e.target.closest("[data-descontar]");

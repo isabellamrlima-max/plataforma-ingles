@@ -171,7 +171,8 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
         let conteudoId = conteudo?.id || null;
         if (tema || conteudo) {
           if (!tema) return alerta("Escreva o tema da aula (ou apague o registro em Minhas Aulas).");
-          conteudoId = await salvarAula({ id: conteudo?.id || null, tema, data: aula.data, alunos: aula.alunos, observacoes: $("ea-obs").value, homeworks: busca.get() });
+          // aula dada: o planejamento (se havia) passa a valer para o aluno, que é avisado dos homeworks
+          conteudoId = await salvarAula({ id: conteudo?.id || null, tema, data: aula.data, alunos: aula.alunos, observacoes: $("ea-obs").value, homeworks: busca.get(), planejada: false });
         }
         await definirStatus(aula.id, status, conteudoId);
         for (const sel of d.querySelectorAll("[data-folha]")) {

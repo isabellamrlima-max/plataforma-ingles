@@ -21,7 +21,7 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 
 const daBase = (d) => {
   const a = d.data();
-  return { id: d.id, tema: a.tema, data: a.data, alunos: a.alunos || [], observacoes: a.observacoes || "", homeworks: a.homeworks || [],
+  return { id: d.id, tema: a.tema, data: a.data, alunos: a.alunos || [], observacoes: a.observacoes || "", homeworks: a.homeworks || [], planejada: !!a.planejada,
     homeworks_em: Object.fromEntries(Object.entries(a.homeworks_em || {}).map(([k, v]) => [k, iso(v)])), criado_em: iso(a.criado_em) };
 };
 
@@ -35,9 +35,10 @@ export async function listarAulas() {
 
 /** Professora: cria ou atualiza uma aula. Devolve o id. */
 /** homeworks: exercícios do banco ligados à aula, [{ id, titulo }] (o aluno abre direto). */
-export async function salvarAula({ id, tema, data, alunos, observacoes, homeworks = [] }) {
+/** planejada: tema adiantado de uma aula que ainda vai acontecer — o aluno só vê (e é avisado) quando a aula for dada. */
+export async function salvarAula({ id, tema, data, alunos, observacoes, homeworks = [], planejada = false }) {
   const hws = homeworks.filter((h) => h?.id).slice(0, 10).map((h) => ({ id: String(h.id), titulo: String(h.titulo || "").slice(0, 200) }));
-  const dados = { tema: tema.trim(), data, alunos: [...new Set(alunos)], observacoes: (observacoes || "").trim(), homeworks: hws };
+  const dados = { tema: tema.trim(), data, alunos: [...new Set(alunos)], observacoes: (observacoes || "").trim(), homeworks: hws, planejada: !!planejada };
   if (DEMO) {
     const l = demoList();
     const i = l.findIndex((x) => x.id === id);
@@ -52,12 +53,16 @@ export async function salvarAula({ id, tema, data, alunos, observacoes, homework
   // (os que já estavam guardam a hora antiga; os novos ganham a hora de agora)
   if (id) {
     let antes = {}, antigos = [];
-    try { const d = await F.getDoc(F.doc(fs, "aulas", id)); antes = d.data()?.homeworks_em || {}; antigos = (d.data()?.homeworks || []).map((h) => h.id); } catch {}
-    const homeworks_em = Object.fromEntries(hws.map((h) => [h.id, antes[h.id] || (antigos.includes(h.id) ? null : F.serverTimestamp())]).filter(([, v]) => v));
+    try {
+      const d = await F.getDoc(F.doc(fs, "aulas", id));
+      // aula que era só planejamento: ao ser dada, todos os homeworks contam como novos
+      if (!d.data()?.planejada) { antes = d.data()?.homeworks_em || {}; antigos = (d.data()?.homeworks || []).map((h) => h.id); }
+    } catch {}
+    const homeworks_em = planejada ? {} : Object.fromEntries(hws.map((h) => [h.id, antes[h.id] || (antigos.includes(h.id) ? null : F.serverTimestamp())]).filter(([, v]) => v));
     await F.updateDoc(F.doc(fs, "aulas", id), { ...dados, homeworks_em, atualizado_em: F.serverTimestamp() });
     return id;
   }
-  const homeworks_em = Object.fromEntries(hws.map((h) => [h.id, F.serverTimestamp()]));
+  const homeworks_em = planejada ? {} : Object.fromEntries(hws.map((h) => [h.id, F.serverTimestamp()]));
   const ref = await F.addDoc(F.collection(fs, "aulas"), { ...dados, homeworks_em, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
   return ref.id;
 }
@@ -70,8 +75,19 @@ export async function excluirAula(id) {
 
 /** Aluno: só as aulas em que ele foi incluído. */
 export async function minhasAulas(uid) {
-  if (DEMO) return ordenar(demoList().filter((a) => a.alunos.includes(uid)));
+  if (DEMO) return ordenar(demoList().filter((a) => a.alunos.includes(uid) && !a.planejada));
   const { fs, F } = await fb();
   const snap = await F.getDocs(F.query(F.collection(fs, "aulas"), F.where("alunos", "array-contains", uid)));
-  return ordenar(snap.docs.map(daBase));
+  return ordenar(snap.docs.map(daBase).filter((a) => !a.planejada)); // planejamento da teacher: só depois da aula
+}
+
+/** A aula planejada foi dada: o aluno passa a ver o tema e os homeworks (e é avisado deles). */
+export async function liberarPlanejamento(id) {
+  if (!id) return;
+  if (DEMO) { const l = demoList(); const a = l.find((x) => x.id === id); if (a?.planejada) { a.planejada = false; demoSave(l); } return; }
+  const { fs, F } = await fb();
+  const d = await F.getDoc(F.doc(fs, "aulas", id));
+  if (!d.exists() || !d.data().planejada) return;
+  const homeworks_em = Object.fromEntries((d.data().homeworks || []).map((h) => [h.id, F.serverTimestamp()]));
+  await F.updateDoc(F.doc(fs, "aulas", id), { planejada: false, homeworks_em, atualizado_em: F.serverTimestamp() });
 }
