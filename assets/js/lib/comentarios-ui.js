@@ -6,7 +6,7 @@
 // ============================================================
 import { toast, friendlyError, initials } from "./core.js";
 import { esc } from "./questoes.js";
-import { ouvirPessoas, ouvirComentarios, apelidos, comentar, reagir, excluirComentario, REACOES } from "./comunidade-api.js";
+import { ouvirPessoas, ouvirComentarios, apelidos, comentar, reagir, excluirComentario, REACOES, ouvirReacoesPosts, reagirPost } from "./comunidade-api.js";
 
 const VISIVEIS = 2; // comentários principais à mostra antes de "Ver todos"
 
@@ -25,6 +25,7 @@ export async function instalarComentarios(perfil, raiz) {
   let cmts = [];          // null = sem acesso (regras ainda não publicadas)
   let carregou = false, alvoFeito = false;
   const abertos = new Set();
+  let reacoesPosts = {}; // post -> { uid: emoji }
   const rascunhos = new Map(); // post -> { texto, resp: { id, uid } }
   const souProf = perfil.papel === "professora";
 
@@ -68,7 +69,23 @@ export async function instalarComentarios(perfil, raiz) {
     </li>`;
   }
 
+  function pintarReacoesPost(sec) {
+    const post = sec.dataset.cmts;
+    const box = sec.querySelector(".post-reagir"); if (!box) return;
+    const r = reacoesPosts[post] || {};
+    const minha = r[perfil.id] || null;
+    const cont = {}; Object.values(r).forEach((e) => { cont[e] = (cont[e] || 0) + 1; });
+    const total = Object.values(r).length;
+    const top = Object.entries(cont).sort((a, b) => b[1] - a[1]);
+    const nomes = Object.keys(r).sort((a, b) => (b === perfil.id) - (a === perfil.id)).map((u) => (u === perfil.id ? "Você" : nomeCurto(u)));
+    const quem = total ? (total <= 2 ? nomes.join(" e ") : `${nomes.includes("Você") ? "Você" : nomes[0]} e mais ${total - 1}`) : "";
+    box.innerHTML = `
+      <button type="button" class="post-reagir-btn ${minha ? "on" : ""}" data-reagir-post="${esc(post)}" aria-haspopup="true">${minha ? `${minha} Reagiu` : `<span aria-hidden="true">☺︎</span> Reagir`}</button>
+      ${total ? `<span class="post-reacoes" title="${esc(top.map(([e, n]) => `${e} ${n}`).join("  "))}">${top.slice(0, 4).map(([e]) => e).join("")}<span>${esc(quem)}</span></span>` : ""}`;
+  }
+
   function pintarLista(sec) {
+    pintarReacoesPost(sec);
     const post = sec.dataset.cmts;
     const lista = sec.querySelector(".cmt-list");
     const head = sec.querySelector(".cmts-head");
@@ -98,9 +115,21 @@ export async function instalarComentarios(perfil, raiz) {
     const m = antes.match(/(?:^|\s)@([A-Za-z0-9À-ſ]*)$/);
     if (!m) { ul.hidden = true; ul.innerHTML = ""; return; }
     const q = semAcento(m[1]);
-    const op = pessoas.filter((p) => p.id !== perfil.id && (semAcento(handles[p.id]).startsWith(q) || semAcento(p.nome).split(/\s+/).some((w) => w.startsWith(q))))
-      .sort((a, b) => (a.papel === "professora" ? -1 : b.papel === "professora" ? 1 : a.nome.localeCompare(b.nome))).slice(0, 6);
-    if (!op.length) { ul.hidden = true; ul.innerHTML = ""; return; }
+    // ordem: com quem eu mais interajo; depois a teacher; depois colegas em ordem alfabética
+    const pontos = {};
+    for (const c of cmts || []) {
+      if (c.autor === perfil.id) [...c.mencoes, c.resposta_para].filter(Boolean).forEach((u) => { pontos[u] = (pontos[u] || 0) + 1; });
+      else if (c.mencoes.includes(perfil.id) || c.resposta_para === perfil.id) pontos[c.autor] = (pontos[c.autor] || 0) + 1;
+    }
+    const op = pessoas.filter((p) => p.id !== perfil.id && (!q || semAcento(handles[p.id]).startsWith(q) || semAcento(p.nome).split(/\s+/).some((w) => w.startsWith(q))))
+      .sort((a, b) => (pontos[b.id] || 0) - (pontos[a.id] || 0)
+        || (a.papel === "professora" ? -1 : b.papel === "professora" ? 1 : 0)
+        || a.nome.localeCompare(b.nome, "pt-BR"))
+      .slice(0, 8);
+    if (!op.length) {
+      ul.innerHTML = pessoas.length ? `<li class="sug-vazio" aria-disabled="true">Ninguém com esse nome</li>` : `<li class="sug-vazio" aria-disabled="true">Lista de colegas indisponível no momento</li>`;
+      ul.hidden = false; return;
+    }
     ul.innerHTML = op.map((p, i) => `<li role="option" class="${i === 0 ? "on" : ""}" data-h="${esc(handles[p.id])}">${avatar(p.id, p.nome)}<span><b>${esc(p.nome)}</b><small>@${esc(handles[p.id])}</small></span></li>`).join("");
     ul.hidden = false;
   }
@@ -125,7 +154,7 @@ export async function instalarComentarios(perfil, raiz) {
   function montarSecao(sec) {
     const post = sec.dataset.cmts;
     if (!sec.querySelector(".cmt-form")) {
-      sec.innerHTML = `<div class="cmts-head"></div><ul class="cmt-list"></ul>
+      sec.innerHTML = `<div class="post-reagir"></div><div class="cmts-head"></div><ul class="cmt-list"></ul>
         <form class="cmt-form" novalidate>
           <small class="cmt-dica">Dica: digite @ para marcar um colega ou a teacher.</small>
           <div class="cmt-resp" hidden>Respondendo a <b></b><button type="button" data-cancel aria-label="Cancelar resposta">×</button></div>
@@ -163,7 +192,7 @@ export async function instalarComentarios(perfil, raiz) {
         e.preventDefault(); lis[i]?.classList.remove("on");
         i = (i + (e.key === "ArrowDown" ? 1 : -1) + lis.length) % lis.length; lis[i].classList.add("on"); return;
       }
-      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); escolher(sec, ta, lis[Math.max(0, i)].dataset.h); return; }
+      if ((e.key === "Enter" || e.key === "Tab") && lis[Math.max(0, i)]?.dataset.h) { e.preventDefault(); escolher(sec, ta, lis[Math.max(0, i)].dataset.h); return; }
       if (e.key === "Escape") { ul.hidden = true; return; }
     }
     if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); ta.form.requestSubmit(); }
@@ -171,6 +200,7 @@ export async function instalarComentarios(perfil, raiz) {
   raiz.addEventListener("mousedown", (e) => {
     const li = e.target.closest(".cmt-sug li"); if (!li) return;
     e.preventDefault();
+    if (!li.dataset.h) return;
     const sec = li.closest("[data-cmts]");
     escolher(sec, sec.querySelector("textarea"), li.dataset.h);
   });
@@ -178,7 +208,7 @@ export async function instalarComentarios(perfil, raiz) {
     const sec = e.target.closest("[data-cmts]"); if (!sec) return;
     const post = sec.dataset.cmts;
     const li = e.target.closest(".cmt-sug li");
-    if (li && e.detail === 0) return escolher(sec, sec.querySelector("textarea"), li.dataset.h);
+    if (li && li.dataset.h && e.detail === 0) return escolher(sec, sec.querySelector("textarea"), li.dataset.h);
     if (e.target.closest("[data-ver]")) {
       abertos.has(post) ? abertos.delete(post) : abertos.add(post);
       return pintarLista(sec);
@@ -200,6 +230,30 @@ export async function instalarComentarios(perfil, raiz) {
       ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); crescer(ta);
       return;
     }
+    const rp = e.target.closest("[data-reagir-post]");
+    if (rp) {
+      const aberta = document.querySelector(".cmt-paleta");
+      const mesmo = aberta?.dataset.post === post;
+      aberta?.remove();
+      if (mesmo) return;
+      const minha = (reacoesPosts[post] || {})[perfil.id];
+      const pal = document.createElement("div");
+      pal.className = "cmt-paleta paleta-post"; pal.dataset.post = post; pal.setAttribute("role", "menu");
+      pal.innerHTML = REACOES.map((em) => `<button type="button" role="menuitem" data-em="${em}" class="${minha === em ? "on" : ""}" aria-label="Reagir com ${em}">${em}</button>`).join("");
+      rp.closest(".post-reagir").append(pal);
+      return;
+    }
+    const ep = e.target.closest(".paleta-post [data-em]");
+    if (ep) {
+      const r = { ...(reacoesPosts[post] || {}) };
+      const em = r[perfil.id] === ep.dataset.em ? null : ep.dataset.em;
+      if (em) r[perfil.id] = em; else delete r[perfil.id];
+      reacoesPosts = { ...reacoesPosts, [post]: r };
+      document.querySelector(".cmt-paleta")?.remove();
+      pintarReacoesPost(sec);
+      try { await reagirPost(post, perfil.id, em); } catch (err) { toast(friendlyError(err)); }
+      return;
+    }
     const rb2 = e.target.closest("[data-reagir]");
     if (rb2) {
       const aberta = document.querySelector(".cmt-paleta");
@@ -213,10 +267,11 @@ export async function instalarComentarios(perfil, raiz) {
       rb2.closest(".cmt-meta").append(pal);
       return;
     }
-    const eb = e.target.closest(".cmt-paleta [data-em]");
+    const eb = e.target.closest(".cmt-paleta:not(.paleta-post) [data-em]");
     if (eb) {
       const c = cmts.find((x) => x.id === eb.closest(".cmt-paleta").dataset.para); if (!c) return;
       const em = c.reacoes[perfil.id] === eb.dataset.em ? null : eb.dataset.em; // tocar na mesma tira
+      document.querySelector(".cmt-paleta")?.remove();
       c.reacoes = { ...c.reacoes }; if (em) c.reacoes[perfil.id] = em; else delete c.reacoes[perfil.id]; // resposta imediata
       pintarLista(sec);
       try { await reagir(c, perfil.id, em); } catch (err) { toast(friendlyError(err)); }
@@ -239,7 +294,7 @@ export async function instalarComentarios(perfil, raiz) {
     const ta = form.querySelector("textarea");
     const texto = ta.value.trim(); if (!texto) return;
     const r = rascunhos.get(post)?.resp || null;
-    const mencoes = [...texto.matchAll(/@([A-Za-z0-9]+)/g)].map((m) => porHandle[m[1].toLowerCase()]).filter(Boolean);
+    const mencoes = [...texto.matchAll(/@([A-Za-z0-9]+)/g)].map((m) => porHandle[m[1].toLowerCase()]).filter((u) => u && u !== "teacher");
     const btn = form.querySelector(".cmt-send");
     btn.disabled = true;
     try {
@@ -264,9 +319,12 @@ export async function instalarComentarios(perfil, raiz) {
     }
   };
 
-  document.addEventListener("click", (e) => { if (!e.target.closest(".cmt-paleta, [data-reagir]")) document.querySelector(".cmt-paleta")?.remove(); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".cmt-paleta, [data-reagir], [data-reagir-post]")) document.querySelector(".cmt-paleta")?.remove(); });
+  ouvirReacoesPosts((m) => { reacoesPosts = m; raiz.querySelectorAll("[data-cmts]").forEach(pintarReacoesPost); });
   addEventListener("hashchange", () => { alvoFeito = false; document.querySelector(".cmt.is-alvo")?.classList.remove("is-alvo"); pintarTudo(); });
   ouvirPessoas((l) => {
+    // a teacher sempre pode ser marcada, mesmo antes de ela entrar no app depois desta função existir
+    if (!l.some((x) => x.papel === "professora")) l = [...l, { id: "teacher", nome: "Isabella", papel: "professora", foto: null }];
     pessoas = l; porId = Object.fromEntries(l.map((p) => [p.id, p]));
     handles = apelidos(l); porHandle = Object.fromEntries(Object.entries(handles).map(([u, h]) => [h.toLowerCase(), u]));
     pintarTudo();

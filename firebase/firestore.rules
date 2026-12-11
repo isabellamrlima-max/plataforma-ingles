@@ -347,6 +347,24 @@ service cloud.firestore {
       allow delete: if logado() && (resource.data.autor == request.auth.uid || professora());
     }
 
+    // Reações na própria Tip: cada um mexe só na própria reação
+    match /reacoes/{post} {
+      allow get, list: if logado();
+      allow create: if logado()
+        && get(/databases/$(database)/documents/posts/$(post)).data.publicado == true
+        && request.resource.data.keys().hasOnly(['reacoes'])
+        && request.resource.data.reacoes is map
+        && request.resource.data.reacoes.keys().hasOnly([request.auth.uid])
+        && request.resource.data.reacoes[request.auth.uid] in ['❤️', '😂', '😮', '👏', '🔥', '👍'];
+      allow update: if logado()
+        && muda().hasOnly(['reacoes'])
+        && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500
+        && request.resource.data.reacoes.diff(resource.data.reacoes).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.reacoes)
+            || request.resource.data.reacoes[request.auth.uid] in ['❤️', '😂', '😮', '👏', '🔥', '👍']);
+      allow delete: if professora();
+    }
+
     match /posts/{id} {
       allow get, list: if professora() || (logado() && resource.data.publicado == true);
       allow create, update: if professora()

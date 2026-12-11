@@ -144,3 +144,24 @@ export async function avisosDeComentario(uid) {
   const s = await F.getDocs(F.query(F.collection(fs, "comentarios"), F.where("para", "array-contains", uid)));
   return s.docs.map(daBase).map((c) => ({ ...c, foiMencao: c.mencoes.includes(uid) }));
 }
+
+// ---------- Reações na própria Tip ----------
+// reacoes/<id do post>: { reacoes: { uid: emoji } }
+export async function ouvirReacoesPosts(cb) {
+  if (DEMO) { try { cb(JSON.parse(store.get("demo_reacoes_posts_v1")) || {}); } catch { cb({}); } return () => {}; }
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.collection(fs, "reacoes"), (s) => cb(Object.fromEntries(s.docs.map((d) => [d.id, d.data().reacoes || {}]))), () => cb({}));
+}
+
+export async function reagirPost(post, uid, emoji) {
+  if (emoji && !REACOES.includes(emoji)) return;
+  if (DEMO) {
+    let m = {}; try { m = JSON.parse(store.get("demo_reacoes_posts_v1")) || {}; } catch {}
+    m[post] = { ...(m[post] || {}) }; if (emoji) m[post][uid] = emoji; else delete m[post][uid];
+    return store.set("demo_reacoes_posts_v1", JSON.stringify(m));
+  }
+  const { fs, F } = await fb();
+  const ref = F.doc(fs, "reacoes", post);
+  if (emoji) await F.setDoc(ref, { reacoes: { [uid]: emoji } }, { merge: true });
+  else await F.updateDoc(ref, { [`reacoes.${uid}`]: F.deleteField() });
+}

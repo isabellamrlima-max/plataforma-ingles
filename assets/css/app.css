@@ -1678,7 +1678,7 @@ body.em-apresentacao { overflow: hidden; }
 .cmt-resp button { background: none; border: 0; font-size: 1.1rem; line-height: 1; cursor: pointer; color: var(--ink-3); padding: 0 4px; }
 .cmt-row { display: grid; grid-template-columns: 32px 1fr auto; gap: 8px; align-items: end; }
 .cmt-input { position: relative; }
-.cmt-input textarea { width: 100%; resize: none; min-height: 40px; max-height: 160px; border: 1px solid var(--line); border-radius: 20px; padding: 9px 14px; font: inherit; font-size: .93rem; background: var(--card); color: var(--ink); }
+.cmt-input textarea { width: 100%; resize: none; overflow: hidden; display: block; min-height: 40px; max-height: 160px; border: 1px solid var(--line); border-radius: 20px; padding: 9px 14px; font: inherit; font-size: .93rem; background: var(--card); color: var(--ink); }
 .cmt-input textarea:focus { outline: none; border-color: var(--ink-3); }
 .cmt-send { background: none; border: 0; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; min-height: 40px; padding: 0 4px; }
 .cmt-send:disabled { color: var(--ink-3); opacity: .6; cursor: default; }
@@ -1690,3 +1690,11 @@ body.em-apresentacao { overflow: hidden; }
 .bell-ico.cmt, .bell-tag.cmt { background: #e7eefb; color: #2f5fb3; }
 .cmt-dica { color: var(--ink-3); font-size: .76rem; padding-left: 40px; }
 .ver-mais { justify-self: start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: .9rem; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.post-reagir { position: relative; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.post-reagir-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--ivory); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .88rem; font-weight: 600; color: var(--ink-2); cursor: pointer; min-height: 36px; }
+.post-reagir-btn.on { color: #d0386b; border-color: #f2c5d4; background: #fdf1f5; }
+.post-reacoes { display: inline-flex; align-items: center; gap: 1px; font-size: 1rem; }
+.post-reacoes span { margin-left: 6px; font-size: .82rem; color: var(--ink-2); }
+.paleta-post { bottom: calc(100% + 6px); }
+.cmt-sug li.sug-vazio { color: var(--ink-3); cursor: default; font-size: .85rem; }
+.cmt-sug li.sug-vazio:hover { background: none; }
