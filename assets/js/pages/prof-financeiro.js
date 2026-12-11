@@ -63,6 +63,9 @@ function render() {
 
   $("list").innerHTML = visiveis.length ? visiveis.map(({ a, r }) => {
     const pendente = r.naoPagos[0];
+    // pacote para editar direto do cartão: o atual, o pendente ou o último
+    const alvo = !r.mensal ? (r.atual || pendente || r.pacotes?.[r.pacotes.length - 1] || null) : null;
+    const ultimoPago = r.mensal ? r.linhas.find((l) => l.pago) : null;
     return `<article class="fin-card ${r.pendente ? "is-pending" : ""}" data-aluno="${esc(a.id)}">
       <header class="fin-head">
         <a class="fin-who" href="prof-aluno.html?id=${encodeURIComponent(a.id)}">
@@ -73,8 +76,11 @@ function render() {
       ${cartaoAtual(r)}
       <div class="hw-actions">
         ${r.mensal
-          ? `${r.aberta ? `<button class="act" type="button" data-mes="${r.aberta.mes}" data-valor="${r.aberta.valor}" data-v="1">${icon("check")}Marcar ${nomeMesCurto(r.aberta.mes)} como pago · ${brl(r.aberta.valor)}</button>` : ""}`
+          ? `${r.aberta ? `<button class="act" type="button" data-mes="${r.aberta.mes}" data-valor="${r.aberta.valor}" data-v="1">${icon("check")}Marcar ${nomeMesCurto(r.aberta.mes)} como pago · ${brl(r.aberta.valor)}</button>` : ""}
+            ${ultimoPago ? `<button class="act" type="button" data-mes="${ultimoPago.mes}" data-valor="${ultimoPago.valor}" data-v="0" title="Desfaz o pagamento lançado por engano">Desfazer pago de ${nomeMesCurto(ultimoPago.mes)}</button>` : ""}`
           : `${pendente ? `<button class="act" type="button" data-pago="${pendente.id}" data-v="1">${icon("check")}Marcar como pago · ${brl(pendente.valor)}</button>` : ""}
+        ${alvo?.pago && alvo !== pendente ? `<button class="act" type="button" data-pago="${alvo.id}" data-v="0" title="Volta para pagamento pendente">Marcar como não pago</button>` : ""}
+        ${alvo ? `<button class="act" type="button" data-edit="${alvo.id}">${icon("edit")}Editar pacote</button>` : ""}
         <button class="act primary" type="button" data-novo="${esc(a.id)}">${icon("plus")}Novo pacote</button>`}
         <button class="act" type="button" data-plano="${esc(a.id)}">Plano</button>
         ${r.mensal ? (r.linhas.length ? `<button class="act" type="button" data-hist="${esc(a.id)}" aria-expanded="${abertos.has(a.id)}">Histórico</button>` : "")
@@ -258,12 +264,14 @@ if (p) {
       if (b.dataset.mes) {
         const uid = b.closest("[data-aluno]").dataset.aluno;
         const pago = b.dataset.v === "1";
+        if (!pago && !confirm(`Desfazer o pagamento de ${nomeMesCurto(b.dataset.mes)}? O mês volta a ficar em aberto.`)) return;
         await marcarMesPago(uid, b.dataset.mes, Number(b.dataset.valor), pago);
         toast(pago ? "Mensalidade registrada como paga." : "Mensalidade marcada como não paga.");
       } else if (b.dataset.pago) {
         const pago = b.dataset.v === "1";
+        if (!pago && !confirm("Marcar este pacote como NÃO pago? O aluno volta a ver o aviso de pagamento pendente.")) return;
         await marcarPago(b.dataset.pago, pago);
-        toast(pago ? "Pagamento registrado." : "Pacote marcado como pendente.");
+        toast(pago ? "Pagamento registrado." : "Pacote marcado como não pago.");
       } else if (b.dataset.del) {
         if (!confirm("Excluir este pacote? As aulas dadas dele passam para o próximo pacote (ou ficam como “sem pacote”).")) return;
         await excluirPacote(b.dataset.del);
