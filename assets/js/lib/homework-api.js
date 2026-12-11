@@ -371,7 +371,17 @@ export async function minhasCorrecoes() {
   const uid = auth.currentUser?.uid;
   if (!uid) return [];
   const snap = await F.getDocs(F.query(F.collection(fs, "entregas"), F.where("aluno", "==", uid)));
-  const feitas = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.correcao && Object.keys(e.correcao).length);
+  // só homework com resposta escrita que a teacher corrigiu (a correção automática não avisa)
+  const escritas = (e) => (e.detalhes || []).filter((x) => x.pontos === null || x.pontos === undefined).map((x) => x.id);
+  const todas = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .filter((e) => e.pendente_correcao === true && e.correcao && escritas(e).some((q) => e.correcao[q]?.r));
+  // um aviso por homework: o da correção mais recente
+  const porHw = {};
+  for (const e of todas) {
+    const t = iso(e.visto_em) || iso(e.enviado_em) || "";
+    if (!porHw[e.hw] || t > porHw[e.hw].t) porHw[e.hw] = { e, t };
+  }
+  const feitas = Object.values(porHw).map((x) => x.e);
   const titulos = {};
   await Promise.all([...new Set(feitas.map((e) => e.hw))].map(async (h) => {
     try { const d = await F.getDoc(F.doc(fs, "homeworks", h)); titulos[h] = d.exists() ? d.data().titulo : null; } catch { titulos[h] = null; }
