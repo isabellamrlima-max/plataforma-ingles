@@ -1,6 +1,7 @@
 import { convidarInstalacao } from "../lib/instalar.js";
 import { requireRole, logout, firstName, bindSoon, registerSW, setTitle } from "../lib/core.js";
 import { pedirFoto } from "../lib/foto-ui.js";
+import { oferecerAvisos } from "../lib/push-ui.js";
 
 import { meuResumo } from "../lib/financeiro-api.js";
 import { cartaoAtual } from "../lib/financeiro-ui.js";
@@ -13,6 +14,7 @@ const p = await requireRole("aluno");
 if (p) {
   document.getElementById("nome").textContent = firstName(p.nome) || "aluno";
   pedirFoto(p);
+  oferecerAvisos(p).catch(() => {});
 
   document.getElementById("logout").addEventListener("click", logout);
 

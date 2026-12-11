@@ -35,6 +35,7 @@ jobs:
             /*
             !/firebase/
             !/.github/
+            !/scripts/
       # Carimba a versão nos estilos e scripts de cada página: a página nova
       # sempre pede o estilo novo (o navegador guarda arquivos por até 10 min).
       - name: Carimbar versão

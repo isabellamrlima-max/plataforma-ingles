@@ -1,0 +1,38 @@
+# ============================================================
+# Lembretes de pagamento no celular dos alunos — todo dia às 9h (Brasília).
+# Precisa do segredo FIREBASE_SERVICE_ACCOUNT:
+#   Settings → Secrets and variables → Actions → New repository secret.
+# Dá para rodar na hora em Actions → Lembretes → Run workflow.
+# ============================================================
+name: Lembretes
+
+on:
+  schedule:
+    - cron: "7 12 * * *"      # 12:07 UTC = 9:07 em Brasília
+  workflow_dispatch:
+    inputs:
+      so_testar:
+        description: "Só listar quem receberia (sem enviar)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  lembretes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: scripts
+      - run: node lembretes.mjs
+        working-directory: scripts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SO_TESTAR: ${{ inputs.so_testar && '1' || '0' }}

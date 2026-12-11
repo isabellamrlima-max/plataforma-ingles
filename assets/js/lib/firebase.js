@@ -67,6 +67,15 @@ export function fb() {
   return ready;
 }
 
+/** Mensagens no celular (Firebase Cloud Messaging). null quando o navegador não aceita. */
+export async function mensageria() {
+  const base = await fb();
+  if (!base) return null;
+  const M = await import(`${SDK}/firebase-messaging.js`);
+  if (!(await M.isSupported().catch(() => false))) return null;
+  return { ...base, M, messaging: M.getMessaging(base.app) };
+}
+
 /** Converte datas do Firestore em texto ISO (o resto do site usa texto). */
 export function iso(v) {
   if (!v) return null;

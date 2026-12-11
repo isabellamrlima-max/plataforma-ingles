@@ -1601,3 +1601,11 @@ body.em-apresentacao { overflow: hidden; }
 .campo.is-linha:focus { z-index: 2; }
 .campo.is-linha.is-alta { z-index: 2; line-height: 1.2; padding: .12em .3em .18em; background: rgba(255, 248, 246, .96); box-shadow: 0 4px 12px -6px rgba(30, 27, 27, .35); border-radius: 4px; }
 .campo.is-linha.is-alta[readonly] { background: rgba(255, 252, 251, .96); }
+/* cartão "Receba os avisos no celular" */
+.avisos-card { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: start; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; margin: 0 0 18px; }
+.avisos-ico { font-size: 1.6rem; line-height: 1; padding-top: 2px; }
+.avisos-txt { display: grid; gap: 3px; }
+.avisos-txt b { font-weight: 600; }
+.avisos-txt span { color: var(--ink-2); font-size: .92rem; }
+.avisos-acoes { grid-column: 2; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.avisos-depois { border: 0; background: none; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: 400 .88rem var(--sans); }

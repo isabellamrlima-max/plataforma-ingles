@@ -338,6 +338,16 @@ service cloud.firestore {
 
     // Materiais: PDFs convertidos em atividades web (páginas como imagem + campos).
     // Alunos logados leem (para abrir a própria folha); só a professora cadastra e altera.
+    // Aparelhos do aluno para os avisos no celular (lidos pelo programa diário no GitHub)
+    match /push/{uid} {
+      allow get: if logado() && (request.auth.uid == uid || professora());
+      allow create, update: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 'aparelho', 'atualizado_em', 'ultimo_aviso'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 10
+        && (!('ultimo_aviso' in request.resource.data) || (resource != null && request.resource.data.ultimo_aviso == resource.data.get('ultimo_aviso', null)));
+      allow delete: if logado() && request.auth.uid == uid;
+    }
+
     match /materiais/{id} {
       allow get, list: if logado();
       allow create, update: if professora()

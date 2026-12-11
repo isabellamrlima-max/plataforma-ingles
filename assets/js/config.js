@@ -9,6 +9,11 @@
 
 export const APP_NAME = "ISpeak";
 
+// Notificações no celular (Firebase console → ⚙️ Configurações do projeto →
+// Cloud Messaging → Certificados push da Web → "Par de chaves"). Chave pública:
+// pode ficar aqui. Vazia = o site não oferece as notificações.
+export const VAPID_KEY = "";
+
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyALkuFM9xNiDW1cF3QeO6cY0XanvObAEnM",
   authDomain: "ispeak-29067.firebaseapp.com",

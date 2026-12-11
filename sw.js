@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v78";
+const CACHE = "ispeak-v79";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -53,6 +53,7 @@ const SHELL = [
   "assets/js/lib/pendencias-api.js",
   "assets/js/lib/pix.js",
   "assets/js/lib/plano-ui.js",
+  "assets/js/lib/push-ui.js",
   "assets/js/lib/questoes.js",
   "assets/js/lib/relatorio-api.js",
   "assets/js/lib/rotina-api.js",
@@ -160,4 +161,27 @@ self.addEventListener("fetch", (e) => {
       })
       .catch(() => caches.match(url.origin + url.pathname).then((r) => r || caches.match(e.request, { ignoreSearch: true }) || Response.error()))
   );
+});
+
+// ---------- Avisos no celular (enviados pelo programa diário no GitHub) ----------
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { const j = e.data ? e.data.json() : {}; d = { ...(j.notification || {}), ...(j.data || {}) }; } catch { d = { body: e.data?.text() }; }
+  const titulo = d.title || "ISpeak";
+  e.waitUntil(self.registration.showNotification(titulo, {
+    body: d.body || "",
+    icon: "assets/icons/icon-192.png",
+    badge: "assets/icons/icon-192.png",
+    tag: d.tag || "ispeak",
+    data: { url: d.url || "aluno.html" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "aluno.html", self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
+    const w = ws.find((x) => x.url.startsWith(self.registration.scope));
+    if (w) { w.navigate(url); return w.focus(); }
+    return clients.openWindow(url);
+  }));
 });
