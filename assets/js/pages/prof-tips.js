@@ -44,7 +44,7 @@ function render() {
   const lista = posts.filter((x) => !filtro || x.tipo === filtro);
   $("count").textContent = posts.length ? `${lista.length} de ${posts.length}` : "";
   $("list").innerHTML = lista.length ? lista.map((x) => `
-    <article class="post-card ${x.tipo} ${x.publicado ? "" : "is-draft"} ${editando?.id === x.id ? "is-editing" : ""}">
+    <article id="post-${esc(x.id)}" class="post-card ${x.tipo} ${x.publicado ? "" : "is-draft"} ${editando?.id === x.id ? "is-editing" : ""}">
       <div class="post-top">
         <span class="post-kind ${x.tipo}">${icon(x.tipo === "aviso" ? "megaphone" : "bulb")}${TIPOS_POST[x.tipo]}</span>
         <span class="hint">${x.publicado ? dataBr(x.publicado_em || x.criado_em) : "Rascunho · não visível"}</span>
@@ -107,6 +107,12 @@ if (p) {
   setTipo("tip");
   await carregar();
   comentariosUi = await instalarComentarios(p, $("list")).catch(() => null);
+  // veio do sininho (reação numa Tip): destaca a publicação
+  const irParaPost = () => {
+    const alvo = /^#post-/.test(location.hash) && document.querySelector(location.hash);
+    if (alvo) { alvo.classList.add("is-target"); alvo.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  };
+  irParaPost(); addEventListener("hashchange", irParaPost);
   // cartão público (nome e foto) dos alunos, para o @ funcionar com todos
   listarAlunosBasico().then(sincronizarAlunos).catch(() => {});
 

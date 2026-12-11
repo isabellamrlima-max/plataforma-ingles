@@ -47,6 +47,11 @@ service cloud.firestore {
               && request.resource.data.mensal_inicio is string && request.resource.data.mensal_inicio.size() == 7));
     }
     function textoOuNulo(v, max) { return v == null || texto(v, max); }
+    // Reação: { e: emoji, em: agora } (a hora serve para o sininho avisar)
+    function reacaoValida(v) {
+      return v is map && v.keys().hasOnly(['e', 'em'])
+        && v.e in ['❤️', '😂', '😮', '👏', '🔥', '👍'] && v.em == request.time;
+    }
 
     // ---------- Configuração inicial ----------
     // Marca que o convite da professora já foi criado (só uma vez).
@@ -357,8 +362,7 @@ service cloud.firestore {
         && muda().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500
         && request.resource.data.reacoes.diff(resource.data.reacoes).affectedKeys().hasOnly([request.auth.uid])
-        && (!(request.auth.uid in request.resource.data.reacoes)
-            || request.resource.data.reacoes[request.auth.uid] in ['❤️', '😂', '😮', '👏', '🔥', '👍']);
+        && (!(request.auth.uid in request.resource.data.reacoes) || reacaoValida(request.resource.data.reacoes[request.auth.uid]));
       allow delete: if logado() && (resource.data.autor == request.auth.uid || professora());
     }
 
@@ -370,13 +374,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map
         && request.resource.data.reacoes.keys().hasOnly([request.auth.uid])
-        && request.resource.data.reacoes[request.auth.uid] in ['❤️', '😂', '😮', '👏', '🔥', '👍'];
+        && reacaoValida(request.resource.data.reacoes[request.auth.uid]);
       allow update: if logado()
         && muda().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500
         && request.resource.data.reacoes.diff(resource.data.reacoes).affectedKeys().hasOnly([request.auth.uid])
-        && (!(request.auth.uid in request.resource.data.reacoes)
-            || request.resource.data.reacoes[request.auth.uid] in ['❤️', '😂', '😮', '👏', '🔥', '👍']);
+        && (!(request.auth.uid in request.resource.data.reacoes) || reacaoValida(request.resource.data.reacoes[request.auth.uid]));
       allow delete: if professora();
     }
 

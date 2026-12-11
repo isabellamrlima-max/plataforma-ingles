@@ -96,11 +96,22 @@ export function apelidos(pessoas) {
   return out;
 }
 
+/** Reações: { uid: { e: emoji, em: hora } } (as antigas eram só o emoji). Separa em emoji e hora. */
+function normReac(m) {
+  const r = {}, em = {};
+  for (const [u, v] of Object.entries(m || {})) {
+    if (typeof v === "string") { r[u] = v; em[u] = null; }
+    else if (v && v.e) { r[u] = v.e; em[u] = iso(v.em) || null; }
+  }
+  return { r, em };
+}
+
 const daBase = (d) => {
   const c = d.data();
+  const rx = normReac(c.reacoes);
   return { id: d.id, post: c.post, autor: c.autor, autor_nome: c.autor_nome || "Aluno", texto: c.texto || "",
     resposta_a: c.resposta_a || null, resposta_para: c.resposta_para || null, mencoes: c.mencoes || [],
-    reacoes: c.reacoes || {}, criado_em: iso(c.criado_em) || new Date().toISOString() };
+    reacoes: rx.r, reacoes_em: rx.em, criado_em: iso(c.criado_em) || new Date().toISOString() };
 };
 
 /** Todos os comentários, em tempo real. */
@@ -134,7 +145,7 @@ export async function reagir(c, uid, emoji) {
     return demoPut(KD.cmts, l);
   }
   const { fs, F } = await fb();
-  await F.updateDoc(F.doc(fs, "comentarios", c.id), { [`reacoes.${uid}`]: emoji || F.deleteField() });
+  await F.updateDoc(F.doc(fs, "comentarios", c.id), { [`reacoes.${uid}`]: emoji ? { e: emoji, em: F.serverTimestamp() } : F.deleteField() });
 }
 
 export async function excluirComentario(id) {
@@ -143,33 +154,83 @@ export async function excluirComentario(id) {
   await F.deleteDoc(F.doc(fs, "comentarios", id));
 }
 
-/** Comentários em que a pessoa foi marcada ou respondida (para o sininho). */
-export async function avisosDeComentario(uid, perfil = null) {
-  if (DEMO || !uid) return [];
+/**
+ * Sininho: toda interação nas Tips que envolve a pessoa, em tempo real.
+ * - alguém marcou você (@) · respondeu seu comentário · comentou numa conversa de que você participa
+ * - alguém reagiu ao seu comentário
+ * - professora: também comentários novos e reações nas Tips dela
+ * cb(lista de { id, cid?, post, autor_nome, titulo, texto, publicado_em, link })
+ */
+export async function ouvirAvisosComunidade(perfil, cb) {
+  if (DEMO || !perfil?.id) { cb([]); return () => {}; }
   const { fs, F } = await fb();
-  if (perfil?.papel === "professora") {
-    // professora lê todos: acha também o @ dela escrito antes de ela ter o cartão público,
-    // e as respostas aos comentários dela
-    const s = await F.getDocs(F.collection(fs, "comentarios"));
-    const todos = s.docs.map(daBase);
-    const meus = new Set(todos.filter((c) => c.autor === uid).map((c) => c.id));
-    const arroba = new RegExp(`@(${[perfil.usuario, apelidoDoNome(perfil.nome, "professora")].filter(Boolean).join("|")})\\b`, "i");
-    return todos.filter((c) => c.autor !== uid).map((c) => {
-      const mencao = c.mencoes.includes(uid) || arroba.test(c.texto);
-      const resposta = c.resposta_para === uid || (c.resposta_a && meus.has(c.resposta_a));
-      return mencao || resposta ? { ...c, foiMencao: mencao } : null;
-    }).filter(Boolean);
-  }
-  const s = await F.getDocs(F.query(F.collection(fs, "comentarios"), F.where("para", "array-contains", uid)));
-  return s.docs.map(daBase).map((c) => ({ ...c, foiMencao: c.mencoes.includes(uid) }));
+  let nomesTips = {};
+  try {
+    const ps = await F.getDocs(F.query(F.collection(fs, "posts"), F.where("publicado", "==", true)));
+    nomesTips = Object.fromEntries(ps.docs.map((d) => [d.id, d.data().titulo]));
+  } catch { /* sem títulos: "a Tip" */ }
+  const titulos = () => nomesTips;
+  const me = perfil.id;
+  const souProf = perfil.papel === "professora";
+  let cmts = [], reacPosts = {}, pessoas = [];
+  const nome = (u, alt) => { const n = String(pessoas.find((p) => p.id === u)?.nome || alt || "Alguém").trim().split(/\s+/); return n.length > 1 ? `${n[0]} ${n.at(-1)}` : n[0]; };
+  const tip = (post) => (titulos()[post] ? `“${titulos()[post]}”` : "a Tip");
+  const curto = (t) => (t.length > 90 ? t.slice(0, 88) + "…" : t);
+  const calcular = () => {
+    const h = apelidos(pessoas)[me] || perfil.usuario || apelidoDoNome(perfil.nome, perfil.papel);
+    const arroba = new RegExp(`@(${[h, perfil.usuario, souProf ? apelidoDoNome(perfil.nome, "professora") : null].filter(Boolean).join("|")})\\b`, "i");
+    const porId = Object.fromEntries(cmts.map((c) => [c.id, c]));
+    const meus = new Set(cmts.filter((c) => c.autor === me).map((c) => c.id));
+    // conversas de que participo: a que eu comecei ou em que respondi
+    const conversas = new Set(cmts.filter((c) => c.autor === me).map((c) => c.resposta_a || c.id));
+    const out = [];
+    for (const c of cmts) {
+      if (c.autor === me) continue;
+      const link = `#c-${c.id}`;
+      const quem = nome(c.autor, c.autor_nome);
+      let titulo = null;
+      if (c.mencoes.includes(me) || arroba.test(c.texto)) titulo = `${quem} marcou você num comentário`;
+      else if (c.resposta_a && (c.resposta_para === me || meus.has(c.resposta_a))) titulo = `${quem} respondeu seu comentário`;
+      else if (c.resposta_a && conversas.has(c.resposta_a)) titulo = `${quem} comentou numa conversa sua`;
+      else if (souProf && !c.resposta_a) titulo = `${quem} comentou em ${tip(c.post)}`;
+      else if (souProf && c.resposta_a) titulo = `${quem} respondeu um comentário em ${tip(c.post)}`;
+      if (titulo) out.push({ id: "cmt-" + c.id, cid: c.id, post: c.post, titulo, texto: `“${curto(c.texto)}”`, publicado_em: c.criado_em, link });
+    }
+    // reações aos meus comentários
+    for (const c of cmts) {
+      if (c.autor !== me) continue;
+      for (const [u, e] of Object.entries(c.reacoes)) {
+        if (u === me || !c.reacoes_em[u]) continue;
+        out.push({ id: `rx-${c.id}-${u}`, cid: c.id, post: c.post, titulo: `${nome(u)} reagiu ${e} ao seu comentário`,
+          texto: `“${curto(c.texto)}”`, publicado_em: c.reacoes_em[u], link: `#c-${c.id}` });
+      }
+    }
+    // professora: reações às Tips
+    if (souProf) {
+      for (const [post, m] of Object.entries(reacPosts)) {
+        for (const [u, v] of Object.entries(m.em)) {
+          if (u === me || !v) continue;
+          out.push({ id: `rxp-${post}-${u}`, post, titulo: `${nome(u)} reagiu ${m.r[u]} à sua Tip`, texto: tip(post), publicado_em: v, link: `#post-${post}` });
+        }
+      }
+    }
+    void porId;
+    cb(out);
+  };
+  const parar = [
+    F.onSnapshot(F.collection(fs, "comentarios"), (s) => { cmts = s.docs.map(daBase); calcular(); }, () => {}),
+    F.onSnapshot(F.collection(fs, "comunidade"), (s) => { pessoas = s.docs.map((d) => ({ id: d.id, ...d.data() })); calcular(); }, () => {}),
+    ...(souProf ? [F.onSnapshot(F.collection(fs, "reacoes"), (s) => { reacPosts = Object.fromEntries(s.docs.map((d) => [d.id, normReac(d.data().reacoes)])); calcular(); }, () => {})] : []),
+  ];
+  return () => parar.forEach((f) => f());
 }
 
 // ---------- Reações na própria Tip ----------
-// reacoes/<id do post>: { reacoes: { uid: emoji } }
+// reacoes/<id do post>: { reacoes: { uid: { e: emoji, em: hora } } }
 export async function ouvirReacoesPosts(cb) {
   if (DEMO) { try { cb(JSON.parse(store.get("demo_reacoes_posts_v1")) || {}); } catch { cb({}); } return () => {}; }
   const { fs, F } = await fb();
-  return F.onSnapshot(F.collection(fs, "reacoes"), (s) => cb(Object.fromEntries(s.docs.map((d) => [d.id, d.data().reacoes || {}]))), () => cb({}));
+  return F.onSnapshot(F.collection(fs, "reacoes"), (s) => cb(Object.fromEntries(s.docs.map((d) => [d.id, normReac(d.data().reacoes).r]))), () => cb({}));
 }
 
 export async function reagirPost(post, uid, emoji) {
@@ -181,7 +242,7 @@ export async function reagirPost(post, uid, emoji) {
   }
   const { fs, F } = await fb();
   const ref = F.doc(fs, "reacoes", post);
-  if (emoji) await F.setDoc(ref, { reacoes: { [uid]: emoji } }, { merge: true });
+  if (emoji) await F.setDoc(ref, { reacoes: { [uid]: { e: emoji, em: F.serverTimestamp() } } }, { merge: true });
   else await F.updateDoc(ref, { [`reacoes.${uid}`]: F.deleteField() });
 }
 

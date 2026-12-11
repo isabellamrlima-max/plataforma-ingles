@@ -38,6 +38,9 @@ if (p) {
   if (tips.length) instalarComentarios(p, $("list")).catch(() => {});
 
   // Veio do sininho: destaca a publicação
-  const alvo = /^#post-/.test(location.hash) && document.querySelector(location.hash);
-  if (alvo) { alvo.classList.add("is-target"); alvo.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  const irParaPost = () => {
+    const alvo = /^#post-/.test(location.hash) && document.querySelector(location.hash);
+    if (alvo) { alvo.classList.add("is-target"); alvo.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  };
+  irParaPost(); addEventListener("hashchange", irParaPost);
 }

@@ -5,7 +5,7 @@ import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mu
 import { ouvirFolhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
 import { minhasCorrecoes } from "./homework-api.js";
 import { meuResumo } from "./financeiro-api.js";
-import { avisosDeComentario } from "./comunidade-api.js";
+import { ouvirAvisosComunidade } from "./comunidade-api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Prévia curta do texto: sem **, sem links, uma linha só. */
@@ -71,12 +71,7 @@ export async function instalarSininho(perfil) {
       id: "corr-" + c.id, tipo: "correcao", hw: c.hw, titulo: c.titulo, publicado_em: c.publicado_em,
       texto: `A teacher corrigiu seu homework${c.nota != null ? ` · nota ${String(c.nota).replace(".", ",")}` : ""}. Veja o que acertou e o que ajustar.`,
     }));
-    const curto = (n) => { const w = String(n || "Alguém").trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${w.at(-1)}` : w[0]; };
-    const itensFala = falas.map((c) => ({
-      id: "cmt-" + c.id, tipo: "comentario", cid: c.id, publicado_em: c.criado_em,
-      titulo: `${curto(c.autor_nome)} ${c.foiMencao ? "marcou você num comentário" : "respondeu seu comentário"}`,
-      texto: c.texto.length > 90 ? c.texto.slice(0, 88) + "…" : c.texto,
-    }));
+    const itensFala = falas.map((c) => ({ ...c, tipo: "comentario" }));
     posts = [...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr, ...itensFala].sort((a, b) => (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
     novos = naoLidos(posts.filter((x) => x.tipo !== "pagamento"), perfil);
   };
@@ -84,7 +79,6 @@ export async function instalarSininho(perfil) {
     await Promise.all([
       perfil.papel === "aluno" ? postsPublicados().then((l) => { dicas = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
-      avisosDeComentario(perfil.id, perfil).then((l) => { falas = l; }).catch(() => {}),
       // pagamento pendente: fica no sininho (em destaque) só enquanto não estiver pago
       perfil.papel === "aluno" ? meuResumo(perfil.id).then((r) => {
         const analise = r?.pendente && (r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento));
@@ -137,13 +131,13 @@ export async function instalarSininho(perfil) {
         </a>`;
       }
       if (p.tipo === "comentario") {
-        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="${perfil.papel === "professora" ? "prof-tips" : "aluno-tips"}.html#c-${encodeURIComponent(p.cid)}">
+        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="${perfil.papel === "professora" ? "prof-tips" : "aluno-tips"}.html${esc(p.link)}">
           <span class="bell-ico cmt"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg></span>
           <span class="bell-txt">
-            <span class="bell-meta"><span class="bell-tag cmt">Comentário</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
+            <span class="bell-meta"><span class="bell-tag cmt">${p.id.startsWith("rx") ? "Reação" : "Comentário"}</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
             <b>${esc(p.titulo)}</b>
-            <span class="bell-prev">“${esc(p.texto)}”</span>
-            <span class="bell-btn">Ver e responder</span>
+            <span class="bell-prev">${esc(p.texto)}</span>
+            <span class="bell-btn">${p.cid ? "Ver e responder" : "Ver a Tip"}</span>
           </span>
         </a>`;
       }
@@ -185,6 +179,14 @@ export async function instalarSininho(perfil) {
 
   // Board novo aparece na hora (a teacher iniciou a aula); dicas e avisos são conferidos a cada 2 min
   let primeira = true;
+  // interações nas Tips (comentários, respostas, @, reações) chegam na hora
+  let primeiraFala = true;
+  ouvirAvisosComunidade(perfil, (l) => {
+    const antes = new Set(novos.map((x) => x.id));
+    falas = l; juntar(); pintar();
+    if (!primeiraFala && novos.some((x) => x.tipo === "comentario" && !antes.has(x.id))) { btn.classList.remove("is-ping"); void btn.offsetWidth; btn.classList.add("is-ping"); }
+    primeiraFala = false;
+  }).catch(() => {});
   if (perfil.papel === "aluno") ouvirFolhasDoAluno(perfil.id, (l) => {
     const antes = new Set(novos.map((x) => x.id));
     boards = l; juntar(); pintar();
