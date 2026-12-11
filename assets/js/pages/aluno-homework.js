@@ -21,7 +21,7 @@ function renderConteudos() {
 
 function status(e) {
   if (!e) return `<span class="tag new">Novo</span>`;
-  if (e.nota_professora != null) return `<span class="tag done">Nota ${nota(e.nota_professora)}</span>`;
+  if (e.nota_professora != null) return `<span class="tag done">✓ Corrigido · Nota ${nota(e.nota_professora)}</span>`;
   if (e.pendente_correcao && e.nota_professora == null) return `${e.nota != null ? `<span class="tag done">Nota ${nota(e.nota)}</span> ` : ""}<span class="tag">Aguardando correção</span>`;
   if (e.nota == null) return `<span class="tag done">Enviado ✓</span>`;
   return `<span class="tag done">Nota ${nota(e.nota)}</span>`;
@@ -30,7 +30,12 @@ function status(e) {
 function render() {
   const nivel = $("a-nivel").value;
   const cont = $("a-conteudo").value;
-  const rows = all.filter((h) => h.nivel === nivel && (!cont || h.conteudo === cont));
+  const sit = $("a-sit").value;
+  const passa = (e) => !sit
+    || (sit === "feitos" && e) || (sit === "nao" && !e)
+    || (sit === "aguardando" && e?.pendente_correcao && e.nota_professora == null)
+    || (sit === "corrigidos" && e?.nota_professora != null);
+  const rows = all.filter((h) => h.nivel === nivel && (!cont || h.conteudo === cont) && passa(h.entrega));
   $("list").innerHTML = rows.length ? rows.map((h) => `
     <a class="hw-card" href="aluno-homework-fazer.html?id=${h.id}">
       <div>
@@ -40,7 +45,7 @@ function render() {
       </div>
       ${icon("chev", "chev")}
     </a>`).join("")
-    : `<div class="empty"><strong>Nenhum homework aqui ainda</strong>Experimente outro nível ou conteúdo.</div>`;
+    : `<div class="empty"><strong>Nenhum homework aqui</strong>${sit ? "Nenhum homework com essa situação neste nível. Experimente “Todos”." : "Experimente outro nível ou conteúdo."}</div>`;
   listaComBusca($("list"), { item: ":scope > .hw-card", placeholder: "Buscar homework pelo nome" });
 }
 
@@ -67,4 +72,7 @@ if (p) {
     render();
   });
   $("a-conteudo").addEventListener("change", () => { store.set("hw_conteudo", $("a-conteudo").value); render(); });
+  $("a-sit").value = new URLSearchParams(location.search).get("sit") || "";
+  if ($("a-sit").value) render();
+  $("a-sit").addEventListener("change", render);
 }

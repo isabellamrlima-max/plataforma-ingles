@@ -2,7 +2,7 @@
 // CORREÇÃO — a professora avalia as respostas escritas de um homework:
 // certo / parcialmente certo / errado em cada uma, com correção opcional.
 // ============================================================
-import { carregarEntrega, salvarCorrecao, notaComCorrecao } from "./homework-api.js";
+import { carregarEntrega, salvarCorrecao, notaComCorrecao, AVALIACAO } from "./homework-api.js";
 import { esc } from "./questoes.js";
 import { toast, friendlyError } from "./core.js";
 
@@ -61,6 +61,9 @@ export async function abrirCorrecao(entregaId, nomeAluno = "") {
         <div class="cr-opts" role="radiogroup" aria-label="Avaliação">
           ${OPCOES.map(([v, t]) => `<label class="cr-opt cr-${v}"><input type="radio" name="cr-${esc(q.id)}" value="${v}" ${c.r === v || (!c.r && !r && v === "errado") ? "checked" : ""}><span>${t}</span></label>`).join("")}
         </div>
+        <label class="cr-pts-l">Nota desta questão <span class="opt-label">(0 a 10)</span>
+          <input class="input cr-pts" type="number" inputmode="decimal" min="0" max="10" step="0.5" data-pts
+            value="${c.p != null ? esc(String(c.p)) : c.r ? AVALIACAO[c.r] * 10 : !r ? 0 : ""}" placeholder="—"></label>
         <label class="cr-obs-l">Correção <span class="opt-label">(opcional)</span>
           <textarea class="input textarea" rows="2" maxlength="1000" data-obs placeholder="Ex.: “I sometimes go to work.” — sometimes, não “simetimes”.">${esc(c.obs || "")}</textarea></label>
       </fieldset>`;
@@ -72,14 +75,21 @@ export async function abrirCorrecao(entregaId, nomeAluno = "") {
     const fs = body.querySelector(`.cr-q[data-q="${CSS.escape(q.id)}"]`);
     const r = fs.querySelector("input:checked")?.value || null;
     const obs = fs.querySelector("[data-obs]").value.trim();
-    return [q.id, { r, ...(obs ? { obs } : {}) }];
+    const v = fs.querySelector("[data-pts]").value.replace(",", ".").trim();
+    const p = v === "" ? null : Math.min(10, Math.max(0, Math.round(Number(v) * 10) / 10));
+    return [q.id, { r, ...(p !== null && Number.isFinite(p) ? { p } : {}), ...(obs ? { obs } : {}) }];
   }));
   const previa = () => {
     const c = ler();
     const n = Object.values(c).every((x) => x.r) ? notaComCorrecao(entrega.detalhes, c) : null;
     d.querySelector("#cr-nota").textContent = n == null ? "" : `Nota: ${nota(n)}`;
   };
-  body.addEventListener("change", previa);
+  // escolher Certo / Parcial / Errado sugere a nota (10 / 5 / 0); ela pode mudar
+  body.addEventListener("change", (e) => {
+    if (e.target.matches(".cr-opts input")) e.target.closest(".cr-q").querySelector("[data-pts]").value = AVALIACAO[e.target.value] * 10;
+    previa();
+  });
+  body.addEventListener("input", (e) => { if (e.target.matches("[data-pts]")) previa(); });
   previa();
   return new Promise((resolve) => {
     d.onclose = () => resolve(false);

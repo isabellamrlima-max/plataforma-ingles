@@ -252,6 +252,15 @@ export async function carregarParaFazer(id) {
       if (e.exists()) ultima = { respostas: e.data().respostas || {}, detalhes: e.data().detalhes || [], correcao: e.data().correcao || null, enviado_em: iso(e.data().enviado_em) };
     } catch { /* sem o último envio, abre em branco */ }
   }
+  // o último envio ainda não foi corrigido: mostra a correção mais recente que a teacher fez neste homework
+  if (ultima && !ultima.correcao) {
+    try {
+      const q = await F.getDocs(F.query(F.collection(fs, "entregas"), F.where("aluno", "==", auth.currentUser.uid), F.where("hw", "==", id)));
+      const c = q.docs.map((d) => d.data()).filter((x) => x.correcao && Object.keys(x.correcao).length)
+        .sort((a, b) => String(iso(b.enviado_em)).localeCompare(String(iso(a.enviado_em))))[0];
+      if (c) ultima.anterior = { correcao: c.correcao, respostas: c.respostas || {}, comentario: c.comentario || "", nota_professora: c.nota_professora ?? null, enviado_em: iso(c.enviado_em) };
+    } catch { /* sem a correção anterior */ }
+  }
   return { ...meta(id, h.data()), questoes: resolverImagens(questoes), entrega: r?.exists() ? entregaResumo(r.data()) : null, ultima };
 }
 
@@ -336,16 +345,41 @@ export const demo = {
 /** Valor de cada avaliação da professora numa questão escrita. */
 export const AVALIACAO = { certo: 1, parcial: 0.5, errado: 0 };
 
+/** Valor (0 a 1) de uma questão escrita corrigida: a nota que a professora deu (0 a 10) ou a avaliação. */
+export function pontosDaCorrecao(c) {
+  const n = Number(c?.p);
+  if (c?.p !== undefined && c?.p !== null && c?.p !== "" && Number.isFinite(n)) return Math.min(10, Math.max(0, n)) / 10;
+  return AVALIACAO[c?.r] ?? 0;
+}
+
 /** Nota final: questões automáticas + escritas avaliadas pela professora (0 a 10, uma casa). */
 export function notaComCorrecao(detalhes, correcao) {
   let soma = 0, total = 0;
   for (const d of detalhes || []) {
     if (d.pontos === null || d.pontos === undefined) {
       const c = correcao?.[d.id];
-      if (c && c.r in AVALIACAO) { soma += AVALIACAO[c.r]; total++; }
+      if (c && c.r in AVALIACAO) { soma += pontosDaCorrecao(c); total++; }
     } else { soma += Number(d.pontos) || 0; total++; }
   }
   return total ? Math.round((soma / total) * 100) / 10 : null;
+}
+
+/** Aluno: homeworks corrigidos pela teacher (para o sininho). */
+export async function minhasCorrecoes() {
+  if (DEMO) return [];
+  const { auth, fs, F } = await fb();
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const snap = await F.getDocs(F.query(F.collection(fs, "entregas"), F.where("aluno", "==", uid)));
+  const feitas = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.correcao && Object.keys(e.correcao).length);
+  const titulos = {};
+  await Promise.all([...new Set(feitas.map((e) => e.hw))].map(async (h) => {
+    try { const d = await F.getDoc(F.doc(fs, "homeworks", h)); titulos[h] = d.exists() ? d.data().titulo : null; } catch { titulos[h] = null; }
+  }));
+  return feitas.filter((e) => titulos[e.hw]).map((e) => ({
+    id: e.id, hw: e.hw, titulo: titulos[e.hw], nota: e.nota_professora ?? e.nota ?? null,
+    publicado_em: iso(e.visto_em) || iso(e.enviado_em),
+  }));
 }
 
 /** Professora: um envio completo (respostas, detalhes, correção) + o homework com as questões. */

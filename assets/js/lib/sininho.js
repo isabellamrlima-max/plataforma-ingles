@@ -3,6 +3,8 @@
 // ============================================================
 import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mural-api.js";
 import { ouvirFolhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
+import { minhasCorrecoes } from "./homework-api.js";
+import { meuResumo } from "./financeiro-api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Prévia curta do texto: sem **, sem links, uma linha só. */
@@ -54,7 +56,7 @@ export async function instalarSininho(perfil) {
   bar.classList.add("has-bell");
 
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
-  let posts = [], novos = [], dicas = [], boards = [];
+  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null;
   // junta dicas/avisos e Boards; o número conta o que chegou depois da última leitura
   const juntar = () => {
     const itensBoard = visiveisAoAluno(boards).filter((f) => !f.importado).map((f) => ({
@@ -64,10 +66,28 @@ export async function instalarSininho(perfil) {
         ? `A teacher abriu de novo este Board para a aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}. Continue de onde parou.`
         : `Board da aula de ${f.data.split("-").reverse().join("/")}${f.hora ? ` às ${f.hora}` : ""}.`,
     }));
-    posts = [...dicas, ...itensBoard].sort((a, b) => String(b.publicado_em).localeCompare(String(a.publicado_em)));
-    novos = naoLidos(posts, perfil);
+    const itensCorr = correcoes.map((c) => ({
+      id: "corr-" + c.id, tipo: "correcao", hw: c.hw, titulo: c.titulo, publicado_em: c.publicado_em,
+      texto: `A teacher corrigiu seu homework${c.nota != null ? ` · nota ${String(c.nota).replace(".", ",")}` : ""}. Veja o que acertou e o que ajustar.`,
+    }));
+    posts = [...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr].sort((a, b) => (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
+    novos = naoLidos(posts.filter((x) => x.tipo !== "pagamento"), perfil);
   };
-  const lerDicas = async () => { try { dicas = await postsPublicados(); } catch { /* sem conexão */ } };
+  const lerDicas = async () => {
+    await Promise.all([
+      postsPublicados().then((l) => { dicas = l; }).catch(() => {}),
+      perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
+      // pagamento pendente: fica no sininho (em destaque) só enquanto não estiver pago
+      perfil.papel === "aluno" ? meuResumo(perfil.id).then((r) => {
+        const analise = r?.pendente && (r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento));
+        pagamento = r?.pendente && !analise ? {
+          id: "pagamento", tipo: "pagamento", publicado_em: new Date().toISOString(),
+          titulo: r.mensal ? "Mensalidade em atraso" : "Pagamento do pacote pendente",
+          texto: "Faça o pagamento com Pix ou fale com a profa Isabella.",
+        } : null;
+      }).catch(() => {}) : null,
+    ]);
+  };
   await lerDicas();
   juntar();
 
@@ -78,21 +98,47 @@ export async function instalarSininho(perfil) {
     try { localStorage.setItem(chaveVistos(perfil.id), JSON.stringify(vistos)); } catch {}
   }
   const foiVista = (p) => vistos.ids.includes(p.id) || String(p.publicado_em || "") < vistos.desde;
-  const classe = (p, ids) => ids.has(p.id) || !foiVista(p) ? "is-new" : "is-vista";
+  // Destaque: o que acabou de chegar; avisos e correções até o aluno abrir; pagamento enquanto não for pago.
+  // Boards e dicas antigos não ficam destacados.
+  const classe = (p, ids) =>
+    p.tipo === "pagamento" || ids.has(p.id) || (["aviso", "correcao"].includes(p.tipo) && !foiVista(p)) ? "is-new" : "is-vista";
 
   const pintar = () => {
     vistos = lerVistos(perfil.id) || vistos;
-    count.hidden = !novos.length;
-    count.textContent = novos.length > 9 ? "9+" : String(novos.length);
+    const nBadge = novos.length + (pagamento ? 1 : 0);
+    count.hidden = !nBadge;
+    count.textContent = nBadge > 9 ? "9+" : String(nBadge);
     btn.setAttribute("aria-label", novos.length ? `Notificações: ${novos.length} nova(s)` : "Notificações");
     const ids = new Set(novos.map((p) => p.id));
     wrap.querySelector(".bell-sub").textContent = novos.length
       ? `${novos.length} ${novos.length === 1 ? "novidade" : "novidades"}`
-      : (() => { const n = posts.slice(0, 8).filter((x) => !foiVista(x)).length;
+      : (() => { const n = posts.slice(0, 8).filter((x) => classe(x, ids) === "is-new").length;
           return n ? `${n} não ${n === 1 ? "vista" : "vistas"}` : posts.length ? "Tudo em dia" : ""; })();
     wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 8).map((p) => {
       const img = p.tipo === "tip" && p.imagem ? imgSrc(p.imagem) : "";
       const txt = previa(p.texto);
+      if (p.tipo === "pagamento") {
+        return `<a class="bell-item is-new" data-id="pagamento" href="aluno-financeiro.html">
+          <span class="bell-ico pag"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#megaphone"/></svg></span>
+          <span class="bell-txt">
+            <span class="bell-meta"><span class="bell-tag pag">Pagamento</span>pendente<span class="bell-dot" aria-label="pendente"></span></span>
+            <b>${esc(p.titulo)}</b>
+            <span class="bell-prev">${esc(p.texto)}</span>
+            <span class="bell-btn">Pagar com Pix</span>
+          </span>
+        </a>`;
+      }
+      if (p.tipo === "correcao") {
+        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="aluno-homework-fazer.html?id=${encodeURIComponent(p.hw)}">
+          <span class="bell-ico corr"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#check"/></svg></span>
+          <span class="bell-txt">
+            <span class="bell-meta"><span class="bell-tag corr">Homework corrigido</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
+            <b>${esc(p.titulo)}</b>
+            <span class="bell-prev">${esc(p.texto)}</span>
+            <span class="bell-btn">Ver correção</span>
+          </span>
+        </a>`;
+      }
       if (p.tipo === "board") {
         return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="folha.html?id=${encodeURIComponent(p.folha)}">
           <span class="bell-ico board"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></span>
@@ -139,8 +185,9 @@ export async function instalarSininho(perfil) {
     panel.hidden = !abrir;
     btn.setAttribute("aria-expanded", String(abrir));
     if (abrir && novos.length) {
-      // marca como lido, mas mantém o destaque nesta abertura
-      count.hidden = true;
+      // marca como lido, mas mantém o destaque nesta abertura (pagamento pendente continua contando)
+      count.hidden = !pagamento;
+      count.textContent = "1";
       try { await marcarLidas(perfil); } catch {}
       novos = [];
     }

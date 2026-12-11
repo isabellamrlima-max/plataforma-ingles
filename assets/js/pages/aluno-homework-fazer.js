@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, setUnsaved } from "../lib/core.js";
-import { carregarParaFazer, enviarRespostas, lerRascunho, salvarRascunho, apagarRascunho } from "../lib/homework-api.js";
+import { carregarParaFazer, enviarRespostas, lerRascunho, salvarRascunho, apagarRascunho, pontosDaCorrecao } from "../lib/homework-api.js";
 import { esc, icon, renderQuestao, wireQuestoes, lerTodas, mostrarCorrecao, preencherRespostas } from "../lib/questoes.js";
 
 setTitle("Homework");
@@ -19,6 +19,33 @@ let timerRascunho = null;
 /** O que o aluno já acertou no último envio (nota cheia na questão). */
 function calcularTravadas() {
   travadas = new Set((ultima?.detalhes || []).filter((d) => d.pontos !== null && d.pontos >= 1).map((d) => d.id));
+  // resposta escrita que a teacher corrigiu com nota cheia também fica pronta
+  for (const [qid, c] of Object.entries(ultima?.correcao || {})) if (pontosDaCorrecao(c) >= 1) travadas.add(qid);
+}
+
+const ROT = { certo: "✓ Certo", parcial: "≈ Parcialmente certo", errado: "✗ Errado" };
+const dataBr = (s) => (s ? new Date(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "");
+/** A correção que vale mostrar: a do último envio ou, se ele ainda não foi corrigido, a mais recente. */
+function fonteCorrecao() {
+  if (ultima?.correcao && Object.keys(ultima.correcao).length) return { c: ultima.correcao, atual: true };
+  if (ultima?.anterior) return { c: ultima.anterior.correcao, atual: false, em: ultima.anterior.enviado_em, respostas: ultima.anterior.respostas };
+  return null;
+}
+/** Mostra a correção da teacher dentro de cada questão escrita. */
+function pintarCorrecaoNasQuestoes() {
+  const f = fonteCorrecao();
+  if (!f || tudoDoZero) return;
+  $("questions").querySelectorAll(".q").forEach((el) => {
+    const c = f.c[el.dataset.q];
+    if (!c) return;
+    const pts = Math.round(pontosDaCorrecao(c) * 100) / 10;
+    const resp = f.atual ? "" : f.respostas?.[el.dataset.q];
+    el.insertAdjacentHTML("beforeend", `<div class="q-corr ${esc(c.r || "")}">
+      <div class="q-corr-head">Correção da teacher: ${ROT[c.r] || ""}<span class="tag done">Nota ${nota(pts)}/10</span></div>
+      ${c.obs ? `<div class="q-corr-obs">${esc(c.obs)}</div>` : ""}
+      ${!f.atual ? `<div class="q-corr-old">Correção do envio de ${dataBr(f.em)}${resp ? ` — você tinha respondido: “${esc(String(resp))}”` : ""}</div>` : ""}
+    </div>`);
+  });
 }
 
 function progress() {
@@ -65,13 +92,20 @@ function avisoTopo() {
     if (certas) txt += ` <button class="text-link" type="button" id="do-zero">Refazer tudo do zero</button>`;
   }
   // correção da teacher nas respostas escritas
-  const corr = ultima?.correcao;
-  if (corr) {
-    const rot = { certo: "✓ Certo", parcial: "◐ Parcialmente certo", errado: "✗ Errado" };
-    const ls = hw.questoes.filter((q) => corr[q.id]).map((q) => `<li><b>${esc(q.enunciado || "Resposta escrita")}</b> — ${rot[corr[q.id].r] || ""}${corr[q.id].obs ? `<br><span class="corr-obs">${esc(corr[q.id].obs)}</span>` : ""}</li>`);
-    if (ls.length) txt += `<ul class="corr-lista">${ls.join("")}</ul>`;
-  } else if (e.pendente_correcao && e.nota_professora == null) txt += `<br><small>Sua resposta escrita está aguardando a correção da teacher.</small>`;
-  if (e.comentario) txt += `<br><i>Teacher:</i> ${esc(e.comentario)}`;
+  const f = fonteCorrecao();
+  if (f) {
+    const ls = hw.questoes.map((q, i) => [q, i]).filter(([q]) => f.c[q.id]).map(([q, i]) =>
+      `<li><b>Questão ${i + 1}</b> — ${ROT[f.c[q.id].r] || ""} · nota ${nota(Math.round(pontosDaCorrecao(f.c[q.id]) * 100) / 10)}${f.c[q.id].obs ? `<br><span class="corr-obs">${esc(f.c[q.id].obs)}</span>` : ""}</li>`);
+    const notaT = f.atual ? e.nota_professora : ultima.anterior?.nota_professora;
+    const com = f.atual ? e.comentario : ultima.anterior?.comentario;
+    txt += `<div class="corr-box"><b class="corr-titulo">✓ Corrigido pela teacher${notaT != null ? ` · nota final ${nota(notaT)}` : ""}</b>
+      ${!f.atual ? `<small>Correção do seu envio de ${dataBr(f.em)}. O envio mais novo ainda aguarda correção.</small>` : ""}
+      ${ls.length ? `<ul class="corr-lista">${ls.join("")}</ul>` : ""}
+      ${com ? `<div><i>Teacher:</i> ${esc(com)}</div>` : ""}</div>`;
+  } else {
+    if (e.pendente_correcao && e.nota_professora == null) txt += `<br><small>Sua resposta escrita está aguardando a correção da teacher.</small>`;
+    if (e.comentario) txt += `<br><i>Teacher:</i> ${esc(e.comentario)}`;
+  }
   box.hidden = false;
   box.innerHTML = txt;
   $("do-zero")?.addEventListener("click", () => {
@@ -116,6 +150,7 @@ async function draw({ semRascunho = false } = {}) {
   }
 
   avisoTopo();
+  pintarCorrecaoNasQuestoes();
   progress();
   // começa pela primeira questão a refazer
   if (usarTravadas && travadas.size) {
