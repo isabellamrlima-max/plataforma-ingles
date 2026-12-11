@@ -196,12 +196,13 @@ export async function ouvirAvisosComunidade(perfil, cb) {
       else if (souProf && c.resposta_a) titulo = `${quem} respondeu um comentário em ${tip(c.post)}`;
       if (titulo) out.push({ id: "cmt-" + c.id, cid: c.id, post: c.post, titulo, texto: `“${curto(c.texto)}”`, publicado_em: c.criado_em, link });
     }
-    // reações aos meus comentários
+    // reações aos meus comentários (professora: a qualquer comentário)
     for (const c of cmts) {
-      if (c.autor !== me) continue;
+      if (c.autor !== me && !souProf) continue;
       for (const [u, e] of Object.entries(c.reacoes)) {
         if (u === me || !c.reacoes_em[u]) continue;
-        out.push({ id: `rx-${c.id}-${u}`, cid: c.id, post: c.post, titulo: `${nome(u)} reagiu ${e} ao seu comentário`,
+        const de = c.autor === me ? "ao seu comentário" : u === c.autor ? `ao próprio comentário em ${tip(c.post)}` : `ao comentário de ${nome(c.autor, c.autor_nome)}`;
+        out.push({ id: `rx-${c.id}-${u}`, cid: c.id, post: c.post, titulo: `${nome(u)} reagiu ${e} ${de}`,
           texto: `“${curto(c.texto)}”`, publicado_em: c.reacoes_em[u], link: `#c-${c.id}` });
       }
     }

@@ -44,7 +44,7 @@ if (p) {
       <h3 class="hw-title muted">${a.status === "falta" ? "Aula não assistida" : a.status === "agendada" ? "Aula de hoje" : "Tema em breve"}</h3>
       ${folhasDe(a.data, a.id)}
     </article>` : `
-    <article class="lesson-card" data-busca="${buscaData(a.data)}">
+    <article class="lesson-card" id="aula-${esc(a.id)}" data-busca="${buscaData(a.data)}">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDe[a.id])}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
@@ -56,6 +56,8 @@ if (p) {
     </article>`).join("")
     : `<div class="empty"><strong>Nenhuma aula registrada ainda</strong>Os temas das suas aulas aparecem aqui.</div>`;
   $("count").textContent = itens.length ? `${itens.length} aula(s)` : "";
+  // veio do sininho (homeworks novos): leva até a aula
+  if (/^#aula-/.test(location.hash)) document.querySelector(location.hash)?.scrollIntoView({ behavior: "smooth", block: "center" });
   // Boards guardados sem aula ligada (gabaritos antigos importados) ou de aulas que não aparecem acima
   const mostrados = new Set([...$("list").querySelectorAll("a[href^='folha.html']")].map((a) => a.getAttribute("href")));
   const avulsos = folhas.filter((f) => !mostrados.has(`folha.html?id=${encodeURIComponent(f.id)}`));

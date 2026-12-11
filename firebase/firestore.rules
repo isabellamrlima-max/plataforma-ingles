@@ -218,7 +218,8 @@ service cloud.firestore {
     match /aulas/{id} {
       allow get, list: if professora() || (logado() && request.auth.uid in resource.data.alunos);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['tema', 'data', 'alunos', 'observacoes', 'homeworks', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['tema', 'data', 'alunos', 'observacoes', 'homeworks', 'homeworks_em', 'criado_em', 'atualizado_em'])
+        && request.resource.data.get('homeworks_em', {}) is map && request.resource.data.get('homeworks_em', {}).size() <= 10
         && texto(request.resource.data.tema, 200)
         && texto(request.resource.data.data, 10)
         && request.resource.data.alunos is list && request.resource.data.alunos.size() <= 200

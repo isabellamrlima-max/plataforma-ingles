@@ -21,7 +21,8 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 
 const daBase = (d) => {
   const a = d.data();
-  return { id: d.id, tema: a.tema, data: a.data, alunos: a.alunos || [], observacoes: a.observacoes || "", homeworks: a.homeworks || [], criado_em: iso(a.criado_em) };
+  return { id: d.id, tema: a.tema, data: a.data, alunos: a.alunos || [], observacoes: a.observacoes || "", homeworks: a.homeworks || [],
+    homeworks_em: Object.fromEntries(Object.entries(a.homeworks_em || {}).map(([k, v]) => [k, iso(v)])), criado_em: iso(a.criado_em) };
 };
 
 /** Professora: todas as aulas, da mais recente para a mais antiga. */
@@ -47,11 +48,17 @@ export async function salvarAula({ id, tema, data, alunos, observacoes, homework
     return novo;
   }
   const { fs, F } = await fb();
+  // hora em que cada homework entrou na aula: o sininho do aluno avisa a cada inclusão
+  // (os que já estavam guardam a hora antiga; os novos ganham a hora de agora)
   if (id) {
-    await F.updateDoc(F.doc(fs, "aulas", id), { ...dados, atualizado_em: F.serverTimestamp() });
+    let antes = {}, antigos = [];
+    try { const d = await F.getDoc(F.doc(fs, "aulas", id)); antes = d.data()?.homeworks_em || {}; antigos = (d.data()?.homeworks || []).map((h) => h.id); } catch {}
+    const homeworks_em = Object.fromEntries(hws.map((h) => [h.id, antes[h.id] || (antigos.includes(h.id) ? null : F.serverTimestamp())]).filter(([, v]) => v));
+    await F.updateDoc(F.doc(fs, "aulas", id), { ...dados, homeworks_em, atualizado_em: F.serverTimestamp() });
     return id;
   }
-  const ref = await F.addDoc(F.collection(fs, "aulas"), { ...dados, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+  const homeworks_em = Object.fromEntries(hws.map((h) => [h.id, F.serverTimestamp()]));
+  const ref = await F.addDoc(F.collection(fs, "aulas"), { ...dados, homeworks_em, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
   return ref.id;
 }
 

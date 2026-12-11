@@ -4,6 +4,7 @@
 import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mural-api.js";
 import { ouvirFolhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
 import { minhasCorrecoes } from "./homework-api.js";
+import { minhasAulas } from "./aulas-api.js";
 import { meuResumo } from "./financeiro-api.js";
 import { ouvirAvisosComunidade } from "./comunidade-api.js";
 
@@ -57,7 +58,7 @@ export async function instalarSininho(perfil) {
   bar.classList.add("has-bell");
 
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
-  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null, falas = [];
+  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null, falas = [], aulasHw = [];
   // junta dicas/avisos e Boards; o número conta o que chegou depois da última leitura
   const juntar = () => {
     const itensBoard = visiveisAoAluno(boards).filter((f) => !f.importado).map((f) => ({
@@ -72,13 +73,27 @@ export async function instalarSininho(perfil) {
       texto: `A teacher corrigiu seu homework${c.nota != null ? ` · nota ${String(c.nota).replace(".", ",")}` : ""}. Veja o que acertou e o que ajustar.`,
     }));
     const itensFala = falas.map((c) => ({ ...c, tipo: "comentario" }));
-    posts = [...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr, ...itensFala].sort((a, b) => (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
+    // homework incluído na aula: um aviso por vez que a teacher incluiu (um ou vários juntos)
+    const itensHw = [];
+    for (const a of aulasHw) {
+      const grupos = {};
+      for (const h of a.homeworks) { const em = a.homeworks_em?.[h.id]; if (em) (grupos[em] ||= []).push(h); }
+      for (const [em, hs] of Object.entries(grupos)) {
+        itensHw.push({
+          id: `hwa-${a.id}-${em}`, tipo: "homework", publicado_em: em, aula: a.id, hws: hs,
+          titulo: hs.length === 1 ? hs[0].titulo : `${hs.length} homeworks novos`,
+          texto: `${hs.length === 1 ? "Homework novo" : hs.map((h) => h.titulo).join(" · ")} — aula de ${a.data.split("-").reverse().join("/")}${a.tema ? ` (${a.tema})` : ""}.`,
+        });
+      }
+    }
+    posts = [...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr, ...itensFala, ...itensHw].sort((a, b) => (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
     novos = naoLidos(posts.filter((x) => x.tipo !== "pagamento"), perfil);
   };
   const lerDicas = async () => {
     await Promise.all([
       perfil.papel === "aluno" ? postsPublicados().then((l) => { dicas = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
+      perfil.papel === "aluno" ? minhasAulas(perfil.id).then((l) => { aulasHw = l; }).catch(() => {}) : null,
       // pagamento pendente: fica no sininho (em destaque) só enquanto não estiver pago
       perfil.papel === "aluno" ? meuResumo(perfil.id).then((r) => {
         const analise = r?.pendente && (r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento));
@@ -103,7 +118,7 @@ export async function instalarSininho(perfil) {
   // Destaque: o que acabou de chegar; avisos e correções até o aluno abrir; pagamento enquanto não for pago.
   // Boards e dicas antigos não ficam destacados.
   const classe = (p, ids) =>
-    p.tipo === "pagamento" || ids.has(p.id) || (["aviso", "correcao", "comentario"].includes(p.tipo) && !foiVista(p)) ? "is-new" : "is-vista";
+    p.tipo === "pagamento" || ids.has(p.id) || (["aviso", "correcao", "comentario", "homework"].includes(p.tipo) && !foiVista(p)) ? "is-new" : "is-vista";
 
   const pintar = () => {
     vistos = lerVistos(perfil.id) || vistos;
@@ -114,9 +129,9 @@ export async function instalarSininho(perfil) {
     const ids = new Set(novos.map((p) => p.id));
     wrap.querySelector(".bell-sub").textContent = novos.length
       ? `${novos.length} ${novos.length === 1 ? "novidade" : "novidades"}`
-      : (() => { const n = posts.slice(0, 8).filter((x) => classe(x, ids) === "is-new").length;
+      : (() => { const n = posts.slice(0, 30).filter((x) => classe(x, ids) === "is-new").length;
           return n ? `${n} não ${n === 1 ? "vista" : "vistas"}` : posts.length ? "Tudo em dia" : ""; })();
-    wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 8).map((p) => {
+    wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 30).map((p) => {
       const img = p.tipo === "tip" && p.imagem ? imgSrc(p.imagem) : "";
       const txt = previa(p.texto);
       if (p.tipo === "pagamento") {
@@ -127,6 +142,18 @@ export async function instalarSininho(perfil) {
             <b>${esc(p.titulo)}</b>
             <span class="bell-prev">${esc(p.texto)}</span>
             <span class="bell-btn">Pagar com Pix</span>
+          </span>
+        </a>`;
+      }
+      if (p.tipo === "homework") {
+        const href = p.hws.length === 1 ? `aluno-homework-fazer.html?id=${encodeURIComponent(p.hws[0].id)}` : `aluno-conteudos.html#aula-${encodeURIComponent(p.aula)}`;
+        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="${href}">
+          <span class="bell-ico hwk"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#homework"/></svg></span>
+          <span class="bell-txt">
+            <span class="bell-meta"><span class="bell-tag hwk">${p.hws.length === 1 ? "Homework novo" : "Homeworks novos"}</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
+            <b>${esc(p.titulo)}</b>
+            <span class="bell-prev">${esc(p.texto)}</span>
+            <span class="bell-btn">${p.hws.length === 1 ? "Fazer agora" : "Ver homeworks"}</span>
           </span>
         </a>`;
       }

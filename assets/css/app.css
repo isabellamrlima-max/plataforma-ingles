@@ -1718,3 +1718,5 @@ body.em-apresentacao { overflow: hidden; }
 .rx-nome { flex: 1; display: grid; line-height: 1.25; font-weight: 600; }
 .rx-nome small { font-weight: 400; color: var(--ink-3); }
 .rx-em { font-size: 1.35rem; }
+.bell-ico.hwk, .bell-tag.hwk { background: #efe9fb; color: #6a4bb3; }
+.lesson-card:target { box-shadow: 0 0 0 3px var(--blush); }
