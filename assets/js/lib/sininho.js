@@ -5,6 +5,7 @@ import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mu
 import { ouvirFolhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
 import { minhasCorrecoes } from "./homework-api.js";
 import { meuResumo } from "./financeiro-api.js";
+import { avisosDeComentario } from "./comunidade-api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Prévia curta do texto: sem **, sem links, uma linha só. */
@@ -56,7 +57,7 @@ export async function instalarSininho(perfil) {
   bar.classList.add("has-bell");
 
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
-  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null;
+  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null, falas = [];
   // junta dicas/avisos e Boards; o número conta o que chegou depois da última leitura
   const juntar = () => {
     const itensBoard = visiveisAoAluno(boards).filter((f) => !f.importado).map((f) => ({
@@ -70,13 +71,20 @@ export async function instalarSininho(perfil) {
       id: "corr-" + c.id, tipo: "correcao", hw: c.hw, titulo: c.titulo, publicado_em: c.publicado_em,
       texto: `A teacher corrigiu seu homework${c.nota != null ? ` · nota ${String(c.nota).replace(".", ",")}` : ""}. Veja o que acertou e o que ajustar.`,
     }));
-    posts = [...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr].sort((a, b) => (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
+    const curto = (n) => { const w = String(n || "Alguém").trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${w.at(-1)}` : w[0]; };
+    const itensFala = falas.map((c) => ({
+      id: "cmt-" + c.id, tipo: "comentario", cid: c.id, publicado_em: c.criado_em,
+      titulo: `${curto(c.autor_nome)} ${c.foiMencao ? "marcou você num comentário" : "respondeu seu comentário"}`,
+      texto: c.texto.length > 90 ? c.texto.slice(0, 88) + "…" : c.texto,
+    }));
+    posts = [...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr, ...itensFala].sort((a, b) => (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
     novos = naoLidos(posts.filter((x) => x.tipo !== "pagamento"), perfil);
   };
   const lerDicas = async () => {
     await Promise.all([
       postsPublicados().then((l) => { dicas = l; }).catch(() => {}),
       perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
+      avisosDeComentario(perfil.id).then((l) => { falas = l; }).catch(() => {}),
       // pagamento pendente: fica no sininho (em destaque) só enquanto não estiver pago
       perfil.papel === "aluno" ? meuResumo(perfil.id).then((r) => {
         const analise = r?.pendente && (r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento));
@@ -101,7 +109,7 @@ export async function instalarSininho(perfil) {
   // Destaque: o que acabou de chegar; avisos e correções até o aluno abrir; pagamento enquanto não for pago.
   // Boards e dicas antigos não ficam destacados.
   const classe = (p, ids) =>
-    p.tipo === "pagamento" || ids.has(p.id) || (["aviso", "correcao"].includes(p.tipo) && !foiVista(p)) ? "is-new" : "is-vista";
+    p.tipo === "pagamento" || ids.has(p.id) || (["aviso", "correcao", "comentario"].includes(p.tipo) && !foiVista(p)) ? "is-new" : "is-vista";
 
   const pintar = () => {
     vistos = lerVistos(perfil.id) || vistos;
@@ -125,6 +133,17 @@ export async function instalarSininho(perfil) {
             <b>${esc(p.titulo)}</b>
             <span class="bell-prev">${esc(p.texto)}</span>
             <span class="bell-btn">Pagar com Pix</span>
+          </span>
+        </a>`;
+      }
+      if (p.tipo === "comentario") {
+        return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="aluno-tips.html#c-${encodeURIComponent(p.cid)}">
+          <span class="bell-ico cmt"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg></span>
+          <span class="bell-txt">
+            <span class="bell-meta"><span class="bell-tag cmt">Comentário</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
+            <b>${esc(p.titulo)}</b>
+            <span class="bell-prev">“${esc(p.texto)}”</span>
+            <span class="bell-btn">Ver e responder</span>
           </span>
         </a>`;
       }

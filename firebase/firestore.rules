@@ -310,6 +310,43 @@ service cloud.firestore {
     }
 
     // Mural: Tips (mini blog) e Avisos da professora; alunos leem só o que está publicado
+    // ---------- Comunidade: comentários nas Tips ----------
+    // Cartão público de cada pessoa (só nome e foto pequena), para os comentários e o @
+    match /comunidade/{uid} {
+      allow get, list: if logado();
+      allow create, update: if (professora() || (eu(uid) && request.resource.data.nome == meuPerfil().data.nome && request.resource.data.papel == meuPerfil().data.papel))
+        && request.resource.data.keys().hasOnly(['nome', 'foto', 'papel', 'atualizado_em'])
+        && texto(request.resource.data.nome, 120)
+        && textoOuNulo(request.resource.data.get('foto', null), 20000)
+        && request.resource.data.papel in ['aluno', 'professora'];
+      allow delete: if professora();
+    }
+    // Comentários: todos leem; cada um publica em nome próprio; reagir mexe só na própria reação;
+    // excluir: quem escreveu ou a professora
+    match /comentarios/{id} {
+      allow get, list: if logado();
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['post', 'autor', 'autor_nome', 'texto', 'resposta_a', 'resposta_para', 'mencoes', 'para', 'reacoes', 'criado_em'])
+        && request.resource.data.autor == request.auth.uid
+        && request.resource.data.autor_nome == meuPerfil().data.nome
+        && texto(request.resource.data.post, 100)
+        && get(/databases/$(database)/documents/posts/$(request.resource.data.post)).data.publicado == true
+        && texto(request.resource.data.texto, 1000) && request.resource.data.texto.size() > 0
+        && textoOuNulo(request.resource.data.get('resposta_a', null), 100)
+        && textoOuNulo(request.resource.data.get('resposta_para', null), 128)
+        && request.resource.data.mencoes is list && request.resource.data.mencoes.size() <= 15
+        && request.resource.data.para is list && request.resource.data.para.size() <= 16
+        && request.resource.data.reacoes == {}
+        && request.resource.data.criado_em == request.time;
+      allow update: if logado()
+        && muda().hasOnly(['reacoes'])
+        && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500
+        && request.resource.data.reacoes.diff(resource.data.reacoes).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in request.resource.data.reacoes)
+            || request.resource.data.reacoes[request.auth.uid] in ['❤️', '😂', '😮', '👏', '🔥', '👍']);
+      allow delete: if logado() && (resource.data.autor == request.auth.uid || professora());
+    }
+
     match /posts/{id} {
       allow get, list: if professora() || (logado() && resource.data.publicado == true);
       allow create, update: if professora()

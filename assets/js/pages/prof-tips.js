@@ -1,6 +1,12 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, setUnsaved } from "../lib/core.js";
 import { listarPosts, salvarPost, alternarPublicado, excluirPost, enviarImagem, imgSrc, formatarTexto, ehLinkValido, TIPOS_POST } from "../lib/mural-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { instalarComentarios } from "../lib/comentarios-ui.js";
+import { sincronizarAlunos } from "../lib/comunidade-api.js";
+import { listarAlunosBasico } from "../lib/alunos-api.js";
+
+let comentariosUi = null;
+const abertos = new Set(); // publicações com o texto todo à mostra
 
 setTitle("Tips e Avisos");
 registerSW();
@@ -45,15 +51,18 @@ function render() {
       </div>
       <h3 class="post-title">${esc(x.titulo)}</h3>
       ${x.imagem ? `<img class="post-img" src="${esc(imgSrc(x.imagem))}" alt="">` : ""}
-      ${x.texto ? `<div class="post-text clamp">${formatarTexto(x.texto)}</div>` : ""}
+      ${x.texto ? `<div class="post-text ${abertos.has(x.id) ? "" : "clamp"}">${formatarTexto(x.texto)}</div>
+        ${x.texto.length > 160 || x.texto.split("\n").length > 3 ? `<button type="button" class="ver-mais" data-mais="${x.id}">${abertos.has(x.id) ? "Ver menos" : "Ver texto completo"}</button>` : ""}` : ""}
       ${x.link ? `<a class="post-link" href="${esc(x.link)}" target="_blank" rel="noopener">${icon("link")}${esc(x.link_texto || x.link)}</a>` : ""}
       <div class="hw-actions">
         <button class="act primary" type="button" data-edit="${x.id}">${icon("edit")}Editar</button>
         <button class="act" type="button" data-pub="${x.id}">${x.publicado ? "Ocultar" : "Publicar"}</button>
         <button class="act danger" type="button" data-del="${x.id}">${icon("trash")}Excluir</button>
       </div>
+      ${x.tipo === "tip" && x.publicado ? `<section class="cmts" data-cmts="${esc(x.id)}" aria-label="Comentários dos alunos"></section>` : ""}
     </article>`).join("")
     : `<div class="empty"><strong>${posts.length ? "Nada neste filtro" : "Nenhuma publicação ainda"}</strong>${posts.length ? "Escolha “Todos”." : "Escreva a primeira dica ou aviso no formulário."}</div>`;
+  comentariosUi?.montar();
 }
 
 async function carregar() {
@@ -97,6 +106,9 @@ if (p) {
   $("logout").addEventListener("click", logout);
   setTipo("tip");
   await carregar();
+  comentariosUi = await instalarComentarios(p, $("list")).catch(() => null);
+  // cartão público (nome e foto) dos alunos, para o @ funcionar com todos
+  listarAlunosBasico().then(sincronizarAlunos).catch(() => {});
 
   document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => setTipo(b.dataset.tipo)));
   $("f-post").addEventListener("input", () => setUnsaved(true));
@@ -145,6 +157,15 @@ if (p) {
   });
 
   $("list").addEventListener("click", async (e) => {
+    const mais = e.target.closest("[data-mais]");
+    if (mais) {
+      const id = mais.dataset.mais;
+      abertos.has(id) ? abertos.delete(id) : abertos.add(id);
+      const txt = mais.previousElementSibling;
+      txt.classList.toggle("clamp", !abertos.has(id));
+      mais.textContent = abertos.has(id) ? "Ver menos" : "Ver texto completo";
+      return;
+    }
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.edit) return editar(b.dataset.edit);

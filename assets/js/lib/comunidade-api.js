@@ -1,0 +1,146 @@
+// ============================================================
+// COMUNIDADE — comentários públicos nas Tips (como num post de rede social)
+//
+// comunidade/<uid>:  { nome, foto (miniatura), papel, atualizado_em }
+//   "cartão público" de cada pessoa: só nome e foto pequena (para @ e para os comentários).
+//   Telefone, e-mail etc. continuam só no perfil, que outros alunos não leem.
+// comentarios/<id>:  { post, autor, autor_nome, texto, resposta_a (id do comentário principal ou null),
+//                      resposta_para (uid de quem foi respondido ou null), mencoes [uids],
+//                      para [uids que recebem aviso], reacoes { uid: emoji }, criado_em }
+// ============================================================
+import { DEMO, store } from "./core.js";
+import { fb, iso, imagemParaTexto } from "./firebase.js";
+
+const KD = { pessoas: "demo_comunidade_v1", cmts: "demo_comentarios_v1" };
+const demoGet = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { return []; } };
+const demoPut = (k, v) => store.set(k, JSON.stringify(v));
+const rid = () => Math.random().toString(36).slice(2, 12);
+
+/** Miniatura (96 px) da foto do perfil, para não pesar nos comentários. */
+async function miniatura(url) {
+  if (!url) return null;
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const t = await imagemParaTexto(img, { max: 96, quadrado: true, qualidade: 0.7 });
+    return t.length <= 20000 ? t : null;
+  } catch { return null; }
+}
+
+const assinatura = (p) => `${p.nome}|${(p.avatar_url || "").length}|${(p.avatar_url || "").slice(-40)}|${p.papel}`;
+
+/** Mantém o meu cartão público atualizado (nome e foto). Chamado ao entrar. */
+export async function sincronizarEu(p) {
+  if (!p?.id || !["aluno", "professora"].includes(p.papel)) return;
+  const chave = `ispeak-comunidade-${p.id}`;
+  const sig = assinatura(p);
+  try { if (localStorage.getItem(chave) === sig) return; } catch {}
+  const dados = { nome: p.nome || "Aluno", foto: await miniatura(p.avatar_url), papel: p.papel };
+  if (DEMO) {
+    const l = demoGet(KD.pessoas).filter((x) => x.id !== p.id);
+    demoPut(KD.pessoas, [...l, { id: p.id, ...dados }]);
+  } else {
+    const { fs, F } = await fb();
+    await F.setDoc(F.doc(fs, "comunidade", p.id), { ...dados, atualizado_em: F.serverTimestamp() });
+  }
+  try { localStorage.setItem(chave, sig); } catch {}
+}
+
+/** Professora: cria o cartão público dos alunos que ainda não entraram depois desta função existir. */
+export async function sincronizarAlunos(alunos) {
+  if (DEMO || !alunos?.length) return;
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.collection(fs, "comunidade"));
+  const tem = new Map(snap.docs.map((d) => [d.id, d.data()]));
+  const faltam = alunos.filter((a) => !tem.has(a.id) || tem.get(a.id).nome !== a.nome);
+  for (const a of faltam) {
+    await F.setDoc(F.doc(fs, "comunidade", a.id), {
+      nome: a.nome || "Aluno", foto: tem.get(a.id)?.foto ?? await miniatura(a.avatar_url), papel: "aluno", atualizado_em: F.serverTimestamp(),
+    }).catch(() => {});
+  }
+}
+
+/** Pessoas que podem ser marcadas com @, em tempo real. */
+export async function ouvirPessoas(cb) {
+  if (DEMO) { cb(demoGet(KD.pessoas)); return () => {}; }
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.collection(fs, "comunidade"), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
+}
+
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+const limpa = (t) => semAcento(t).replace(/[^A-Za-z0-9]/g, "");
+const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : "");
+
+/** @apelido de cada pessoa: primeiro nome; se repetir, primeiro + último; se ainda repetir, número. */
+export function apelidos(pessoas) {
+  const lista = [...pessoas].sort((a, b) => (a.papel === "professora" ? -1 : b.papel === "professora" ? 1 : a.id.localeCompare(b.id)));
+  const partes = (n) => String(n || "").trim().split(/\s+/).filter(Boolean);
+  const contagem = {};
+  lista.forEach((p) => { const k = limpa(partes(p.nome)[0]).toLowerCase(); contagem[k] = (contagem[k] || 0) + 1; });
+  const usados = new Set();
+  const out = {};
+  for (const p of lista) {
+    const ps = partes(p.nome);
+    let h = cap(limpa(ps[0])) || "Aluno";
+    if (contagem[h.toLowerCase()] > 1 && ps.length > 1) h += cap(limpa(ps.at(-1)));
+    let final = h, i = 2;
+    while (usados.has(final.toLowerCase())) final = h + i++;
+    usados.add(final.toLowerCase());
+    out[p.id] = final;
+  }
+  return out;
+}
+
+const daBase = (d) => {
+  const c = d.data();
+  return { id: d.id, post: c.post, autor: c.autor, autor_nome: c.autor_nome || "Aluno", texto: c.texto || "",
+    resposta_a: c.resposta_a || null, resposta_para: c.resposta_para || null, mencoes: c.mencoes || [],
+    reacoes: c.reacoes || {}, criado_em: iso(c.criado_em) || new Date().toISOString() };
+};
+
+/** Todos os comentários, em tempo real. */
+export async function ouvirComentarios(cb) {
+  if (DEMO) { cb(demoGet(KD.cmts)); return () => {}; }
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.collection(fs, "comentarios"), (s) => cb(s.docs.map(daBase)), () => cb(null));
+}
+
+export async function comentar(perfil, { post, texto, resposta_a = null, resposta_para = null, mencoes = [] }) {
+  const t = String(texto || "").trim().slice(0, 1000);
+  if (!t) throw new Error("Escreva o comentário.");
+  const men = [...new Set(mencoes)].filter((u) => u !== perfil.id).slice(0, 15);
+  const para = [...new Set([...men, ...(resposta_para && resposta_para !== perfil.id ? [resposta_para] : [])])];
+  const dados = { post, autor: perfil.id, autor_nome: perfil.nome, texto: t, resposta_a, resposta_para: resposta_para || null, mencoes: men, para, reacoes: {} };
+  if (DEMO) {
+    const l = demoGet(KD.cmts); l.push({ id: rid(), ...dados, criado_em: new Date().toISOString() }); demoPut(KD.cmts, l); return;
+  }
+  const { fs, F } = await fb();
+  await F.addDoc(F.collection(fs, "comentarios"), { ...dados, criado_em: F.serverTimestamp() });
+}
+
+export const REACOES = ["❤️", "😂", "😮", "👏", "🔥", "👍"];
+
+/** Minha reação no comentário (emoji) ou null para tirar. */
+export async function reagir(c, uid, emoji) {
+  if (emoji && !REACOES.includes(emoji)) return;
+  if (DEMO) {
+    const l = demoGet(KD.cmts); const x = l.find((y) => y.id === c.id);
+    if (x) { x.reacoes = { ...(x.reacoes || {}) }; if (emoji) x.reacoes[uid] = emoji; else delete x.reacoes[uid]; }
+    return demoPut(KD.cmts, l);
+  }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "comentarios", c.id), { [`reacoes.${uid}`]: emoji || F.deleteField() });
+}
+
+export async function excluirComentario(id) {
+  if (DEMO) return demoPut(KD.cmts, demoGet(KD.cmts).filter((x) => x.id !== id));
+  const { fs, F } = await fb();
+  await F.deleteDoc(F.doc(fs, "comentarios", id));
+}
+
+/** Aluno: comentários em que foi marcado ou respondido (para o sininho). */
+export async function avisosDeComentario(uid) {
+  if (DEMO || !uid) return [];
+  const { fs, F } = await fb();
+  const s = await F.getDocs(F.query(F.collection(fs, "comentarios"), F.where("para", "array-contains", uid)));
+  return s.docs.map(daBase).map((c) => ({ ...c, foiMencao: c.mencoes.includes(uid) }));
+}

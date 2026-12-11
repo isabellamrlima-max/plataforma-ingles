@@ -1,6 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { postsPublicados, imgSrc, formatarTexto } from "../lib/mural-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { instalarComentarios } from "../lib/comentarios-ui.js";
 
 setTitle("Tips");
 registerSW();
@@ -30,10 +31,13 @@ if (p) {
       ${x.imagem ? `<img class="post-img" src="${esc(imgSrc(x.imagem))}" alt="" loading="lazy">` : ""}
       ${x.texto ? `<div class="post-text">${formatarTexto(x.texto)}</div>` : ""}
       ${x.link ? `<a class="btn btn-soft post-link-btn" href="${esc(x.link)}" target="_blank" rel="noopener">${icon("link")}${esc(x.link_texto || "Abrir link")}</a>` : ""}
+      <section class="cmts" data-cmts="${esc(x.id)}" aria-label="Comentários"></section>
     </article>`).join("")
     : `<div class="empty"><strong>Nenhuma dica ainda</strong>Quando a profa publicar uma dica, ela aparece aqui e o sininho avisa você.</div>`;
 
+  if (tips.length) instalarComentarios(p, $("list")).catch(() => {});
+
   // Veio do sininho: destaca a publicação
-  const alvo = location.hash && document.querySelector(location.hash);
+  const alvo = /^#post-/.test(location.hash) && document.querySelector(location.hash);
   if (alvo) { alvo.classList.add("is-target"); alvo.scrollIntoView({ behavior: "smooth", block: "start" }); }
 }

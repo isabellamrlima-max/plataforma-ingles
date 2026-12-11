@@ -78,6 +78,8 @@ export async function requireRole(papel) {
     try { localStorage.setItem("ispeak_app_instalado", "1"); } catch {}
     if (!p.app_instalado) { p.app_instalado = true; atualizarPerfil(p, { app_instalado: true }).catch(() => {}); }
   }
+  // cartão público para os comentários das Tips (nome e foto pequena)
+  import("./comunidade-api.js").then((m) => m.sincronizarEu(p)).catch(() => {});
   // Aluno com pagamento pendente: faixa de aviso no topo de todas as páginas
   if (p.papel === "aluno") {
     import("./financeiro-api.js").then((m) => m.avisoPendencia(p)).catch(() => {});
