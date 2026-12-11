@@ -243,13 +243,34 @@ export async function carregarMaterial(id) {
     return { ...meta, paginasDados };
   }
   const { fs, F } = await fb();
-  const [d, ps] = await Promise.all([
-    F.getDoc(F.doc(fs, "materiais", id)),
-    F.getDocs(F.collection(fs, "materiais", id, "paginas")),
-  ]);
+  const d = await F.getDoc(F.doc(fs, "materiais", id));
   if (!d.exists()) throw new Error("Board não encontrado.");
+  const meta = daBase(d);
+  // As páginas são pesadas (imagens). Ficam guardadas no aparelho e só são baixadas
+  // de novo quando o Board original muda (campos, links ou título).
+  const chave = `${location.origin}/__boards/${encodeURIComponent(id)}?v=${encodeURIComponent(meta.atualizado_em || meta.criado_em || "1")}`;
+  const guardado = await lerGuardado(chave);
+  if (guardado && guardado.length === meta.paginas) return { ...meta, paginasDados: guardado };
+  const ps = await F.getDocs(F.collection(fs, "materiais", id, "paginas"));
   const paginasDados = ps.docs.map((x) => x.data()).sort((a, b) => a.n - b.n);
-  return { ...daBase(d), paginasDados };
+  guardar(chave, id, paginasDados);
+  return { ...meta, paginasDados };
+}
+
+const CACHE_BOARDS = "ispeak-boards";
+async function lerGuardado(chave) {
+  try { const r = await (await caches.open(CACHE_BOARDS)).match(chave); return r ? await r.json() : null; } catch { return null; }
+}
+/** Guarda as páginas do Board (apaga versões antigas dele; mantém os 15 Boards mais recentes). */
+async function guardar(chave, id, paginas) {
+  try {
+    const c = await caches.open(CACHE_BOARDS);
+    const prefixo = `${location.origin}/__boards/${encodeURIComponent(id)}?`;
+    for (const k of await c.keys()) if (k.url.startsWith(prefixo)) await c.delete(k);
+    await c.put(chave, new Response(JSON.stringify(paginas), { headers: { "content-type": "application/json" } }));
+    const ks = await c.keys();
+    for (const k of ks.slice(0, Math.max(0, ks.length - 15))) await c.delete(k);
+  } catch { /* sem espaço ou navegador sem cache: segue sem guardar */ }
 }
 
 export async function atualizarMaterial(id, { titulo, nivel }) {

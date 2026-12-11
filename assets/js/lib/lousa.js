@@ -17,7 +17,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const rid = () => Math.random().toString(36).slice(2, 9);
 /** Espessura do traço no viewBox (1000 de largura): caneta 3.2, marca-texto 22, vezes o tamanho escolhido. */
 const espessura = (tipo, s) => +((tipo === "marca" ? 22 : 3.2) * (Number(s) || 1)).toFixed(2);
-export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f", branco: "#ffffff" };
+export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f", rosa: "#e0569b", branco: "#ffffff" };
 /** Cores da parte escrita (campos de resposta e texto livre). Vermelho é o padrão. */
 export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", branco: "#ffffff" };
 const COR_TEXTO_PADRAO = CORES_TEXTO.vermelho;

@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v76";
+const CACHE = "ispeak-v77";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -122,7 +122,8 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // "ispeak-boards" guarda as páginas dos Boards: não apaga a cada atualização do site
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== "ispeak-boards").map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
