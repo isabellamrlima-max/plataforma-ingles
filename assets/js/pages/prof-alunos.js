@@ -2,6 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle, render
 import { NIVEIS } from "../lib/homework-api.js";
 import { listarAlunos } from "../lib/alunos-api.js";
 import { esc, icon } from "../lib/questoes.js";
+import { abrirEnviarHomework } from "../lib/enviar-hw-ui.js";
 
 setTitle("Meus Alunos");
 registerSW();
@@ -65,4 +66,5 @@ if (p) {
   $("f-q").addEventListener("input", render);
   try { all = await listarAlunos(); } catch (err) { toast(friendlyError(err)); }
   render();
+  $("btn-enviar-hw").addEventListener("click", () => abrirEnviarHomework({ alunos: all }));
 }

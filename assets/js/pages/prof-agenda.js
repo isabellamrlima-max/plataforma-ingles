@@ -11,6 +11,7 @@ import { abrirWhats, ICONE_WHATS } from "../lib/whats-ui.js";
 import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { lerSala, salvarSala, listarRotinas, salvarRotina, agendarPelaRotina, DIAS as DIAS_ROT } from "../lib/rotina-api.js";
 import { todasAsFolhas, daAula, tirarDaAula } from "../lib/folhas-api.js";
+import { abrirEnviarHomework } from "../lib/enviar-hw-ui.js";
 
 setTitle("Agenda");
 registerSW();
@@ -366,9 +367,11 @@ function abrirItem(id) {
       <button class="act" type="button" data-do="falta" title="Faltou ou avisou em cima da hora: consome aula do pacote">Faltou / avisou tarde</button>
       <button class="act" type="button" data-do="cancelar" title="Avisou com antecedência: não consome aula do pacote">Cancelar (avisou antes)</button>
       <button class="act" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
+      <button class="act" type="button" data-do="enviarhw">${icon("homework")}Enviar homework</button>
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
       <p class="hint item-rule">Faltou ou avisou em cima da hora: conta como aula dada. Avisou antes: cancele e reagende.</p>`,
     cancelada: `
+      <button class="btn btn-soft" type="button" data-do="enviarhw">${icon("homework")}Enviar homework mesmo assim</button>
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
       <button class="btn btn-primary" type="button" data-do="reativar">Reativar aula</button>`,
     realizada: `
@@ -396,6 +399,10 @@ $("i-actions").addEventListener("click", async (e) => {
   const acao = b.dataset.do;
   if (acao === "editar") { dlgItem.close(); return abrirForm(a); }
   if (acao === "encerrar") { dlgItem.close(); return abrirEncerrar(a, { alunos, aoSalvar: carregar }); }
+  if (acao === "enviarhw") {
+    dlgItem.close();
+    return abrirEnviarHomework({ alunos, para: a.alunos, agenda: a.id, titulo: `Aula de ${a.data.split("-").reverse().join("/")} · ${a.hora}` });
+  }
   try {
     if ((acao === "dada" || acao === "falta") && !(await exigirPacote(a.alunos))) return;
     if (acao === "dada") {

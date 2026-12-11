@@ -41,6 +41,7 @@ function montar() {
           </div>
           <small class="hint">Faltou ou avisou em cima da hora: conta como aula dada.</small>
         </div>
+        <div class="field ea-enviados" id="ea-enviados" hidden></div>
         <div class="field" id="ea-boards-box" hidden>
           <span class="lbl">Board</span>
           <div id="ea-boards" class="ea-boards"></div>
@@ -119,6 +120,22 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
   } catch (err) { toast(friendlyError(err)); }
   if (!busca) busca = criarBuscaHomework("ea", banco || []);
   $("ea-tema").value = conteudo?.tema || aula.tema || "";
+  // homework enviado fora da aula para estes alunos (últimos 45 dias): para retomar na aula
+  $("ea-enviados").hidden = true;
+  import("./envios-api.js").then(async ({ listarEnvios, entregasPorAlunoHw, situacao }) => {
+    const [envs, ent] = await Promise.all([listarEnvios(), entregasPorAlunoHw()]);
+    const desde = new Date(Date.now() - 45 * 864e5).toISOString();
+    const d0 = new Date(), hoje = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
+    const nomeDe = (u) => (alunos || []).find((a) => a.id === u)?.nome?.split(" ")[0] || "";
+    const linhas = [];
+    for (const e of envs.filter((x) => x.criado_em >= desde)) for (const u of e.alunos.filter((x) => aula.alunos.includes(x))) for (const h of e.homeworks) {
+      const s = situacao(e, u, h.id, ent, hoje);
+      if (s.st === "dispensado") continue;
+      linhas.push(`<li><span>${aula.alunos.length > 1 ? `<b>${esc(nomeDe(u))}</b> · ` : ""}${esc(h.titulo)} <small>enviado em ${new Date(e.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</small></span>
+        <span class="tag ${s.st === "feito" ? "done" : s.st === "atrasado" ? "bad" : "warn"}">${s.st === "feito" ? `Feito ✓${s.nota != null ? ` · nota ${String(s.nota).replace(".", ",")}` : ""}` : "Não fez"}</span></li>`);
+    }
+    if (linhas.length) { $("ea-enviados").innerHTML = `<span class="lbl">Homework enviado fora da aula</span><ul class="envio-hws">${linhas.join("")}</ul>`; $("ea-enviados").hidden = false; }
+  }).catch(() => {});
   $("ea-obs").value = conteudo?.observacoes || "";
   busca.set(conteudo?.homeworks || []);
 

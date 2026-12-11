@@ -5,6 +5,7 @@ import { postsPublicados, naoLidos, marcarLidas, imgSrc, TIPOS_POST } from "./mu
 import { ouvirFolhasDoAluno, visiveisAoAluno } from "./folhas-api.js";
 import { minhasCorrecoes } from "./homework-api.js";
 import { minhasAulas } from "./aulas-api.js";
+import { meusEnvios } from "./envios-api.js";
 import { meuResumo } from "./financeiro-api.js";
 import { ouvirAvisosComunidade } from "./comunidade-api.js";
 
@@ -58,7 +59,7 @@ export async function instalarSininho(perfil) {
   bar.classList.add("has-bell");
 
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
-  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null, falas = [], aulasHw = [];
+  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null, falas = [], aulasHw = [], envios = [];
   // junta dicas/avisos e Boards; o número conta o que chegou depois da última leitura
   const juntar = () => {
     const itensBoard = visiveisAoAluno(boards).filter((f) => !f.importado).map((f) => ({
@@ -74,7 +75,12 @@ export async function instalarSininho(perfil) {
     }));
     const itensFala = falas.map((c) => ({ ...c, tipo: "comentario" }));
     // homework incluído na aula: um aviso por vez que a teacher incluiu (um ou vários juntos)
-    const itensHw = [];
+    const itensHw = envios.map((e) => ({
+      id: `env-${e.id}`, tipo: "homework", publicado_em: e.criado_em, hws: e.homeworks,
+      href: e.homeworks.length === 1 ? `aluno-homework-fazer.html?id=${encodeURIComponent(e.homeworks[0].id)}` : "aluno-homework.html#enviados",
+      titulo: e.homeworks.length === 1 ? e.homeworks[0].titulo : `${e.homeworks.length} homeworks novos`,
+      texto: `A teacher te enviou${e.homeworks.length === 1 ? " este homework" : `: ${e.homeworks.map((h) => h.titulo).join(" · ")}`}${e.prazo ? ` · prazo ${e.prazo.split("-").reverse().slice(0, 2).join("/")}` : ""}.${e.mensagem ? ` “${e.mensagem}”` : ""}`,
+    }));
     for (const a of aulasHw) {
       const grupos = {};
       for (const h of a.homeworks) { const em = a.homeworks_em?.[h.id]; if (em) (grupos[em] ||= []).push(h); }
@@ -94,6 +100,7 @@ export async function instalarSininho(perfil) {
       perfil.papel === "aluno" ? postsPublicados().then((l) => { dicas = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasAulas(perfil.id).then((l) => { aulasHw = l; }).catch(() => {}) : null,
+      perfil.papel === "aluno" ? meusEnvios(perfil.id).then((l) => { envios = l; }).catch(() => {}) : null,
       // pagamento pendente: fica no sininho (em destaque) só enquanto não estiver pago
       perfil.papel === "aluno" ? meuResumo(perfil.id).then((r) => {
         const analise = r?.pendente && (r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento));
@@ -146,7 +153,7 @@ export async function instalarSininho(perfil) {
         </a>`;
       }
       if (p.tipo === "homework") {
-        const href = p.hws.length === 1 ? `aluno-homework-fazer.html?id=${encodeURIComponent(p.hws[0].id)}` : `aluno-conteudos.html#aula-${encodeURIComponent(p.aula)}`;
+        const href = p.href || (p.hws.length === 1 ? `aluno-homework-fazer.html?id=${encodeURIComponent(p.hws[0].id)}` : `aluno-conteudos.html#aula-${encodeURIComponent(p.aula)}`);
         return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="${href}">
           <span class="bell-ico hwk"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#homework"/></svg></span>
           <span class="bell-txt">

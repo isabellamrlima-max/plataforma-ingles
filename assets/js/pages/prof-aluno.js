@@ -7,6 +7,9 @@ import { minhaAgenda, STATUS } from "../lib/agenda-api.js";
 import { minhasAulas } from "../lib/aulas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 import { abrirCorrecao } from "../lib/correcao-ui.js";
+import { abrirEnviarHomework } from "../lib/enviar-hw-ui.js";
+import { listarEnvios, entregasPorAlunoHw, situacao, dispensar, excluirEnvio } from "../lib/envios-api.js";
+import { listarAlunosBasico } from "../lib/alunos-api.js";
 
 setTitle("Aluno");
 registerSW();
@@ -167,6 +170,31 @@ function abrir(det) {
   });
 }
 
+// ---------- Homeworks enviados (fora da aula) ----------
+let envios = [];
+const hojeTxt = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const ddmm = (s) => (s ? new Date(s.length === 10 ? s + "T12:00" : s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "");
+const SIT = { feito: ["done", "Feito"], pendente: ["warn", "Ainda não fez"], atrasado: ["bad", "Prazo vencido"], dispensado: ["", "Dispensado"] };
+async function renderEnvios() {
+  const box = $("envios");
+  try {
+    const [l, ent] = await Promise.all([listarEnvios(uid), entregasPorAlunoHw([uid])]);
+    envios = l;
+    const hoje = hojeTxt();
+    box.innerHTML = l.length ? l.map((e) => `<article class="envio-card">
+      <div class="envio-top"><span class="eyebrow">Enviado em ${ddmm(e.criado_em)}${e.prazo ? ` · prazo ${ddmm(e.prazo)}` : ""}</span>
+        <button class="act danger" type="button" data-envio-del="${esc(e.id)}" title="Excluir este envio">${icon("trash")}</button></div>
+      ${e.mensagem ? `<p class="envio-msg">“${esc(e.mensagem)}”</p>` : ""}
+      <ul class="envio-hws">${e.homeworks.map((h) => {
+        const s = situacao(e, uid, h.id, ent, hoje);
+        const [cls, txt] = SIT[s.st];
+        return `<li><span>${icon("homework")}${esc(h.titulo)}</span><span class="tag ${cls}">${txt}${s.st === "feito" ? ` · ${ddmm(s.em)}${s.nota != null ? ` · nota ${String(s.nota).replace(".", ",")}` : ""}` : ""}</span>
+          ${["pendente", "atrasado"].includes(s.st) ? `<button class="text-link" type="button" data-dispensar="${esc(e.id)}" data-hw="${esc(h.id)}">Dispensar</button>` : ""}</li>`;
+      }).join("")}</ul>
+    </article>`).join("") : `<p class="hint">Nada enviado fora das aulas. Use “Enviar homework” quando o aluno faltar ou a aula for remarcada.</p>`;
+  } catch (err) { box.innerHTML = `<p class="hint">Não foi possível carregar os envios.</p>`; }
+}
+
 if (p) {
   $("logout").addEventListener("click", logout);
   try {
@@ -184,10 +212,25 @@ if (p) {
     renderStats();
     renderTentativas();
     renderAulas();
+    renderEnvios();
   } catch (err) {
     $("nome").textContent = "Aluno não encontrado";
     toast(friendlyError(err));
   }
+
+  let todosAlunos = null;
+  $("btn-enviar-hw").addEventListener("click", async () => {
+    if (!todosAlunos) { try { todosAlunos = await listarAlunosBasico(); } catch { todosAlunos = [dados.aluno]; } }
+    if (await abrirEnviarHomework({ alunos: todosAlunos, para: [uid], titulo: dados?.aluno?.nome || "" })) renderEnvios();
+  });
+  $("envios").addEventListener("click", async (e) => {
+    const d = e.target.closest("[data-dispensar]");
+    if (d) { try { await dispensar(d.dataset.dispensar, uid, d.dataset.hw); toast("Dispensado."); renderEnvios(); } catch (err) { toast(friendlyError(err)); } return; }
+    const x = e.target.closest("[data-envio-del]");
+    if (x && confirm("Excluir este envio? O aluno deixa de ver na lista “Enviados pela teacher”.")) {
+      try { await excluirEnvio(x.dataset.envioDel); toast("Envio excluído."); renderEnvios(); } catch (err) { toast(friendlyError(err)); }
+    }
+  });
 
   $("nivel").addEventListener("change", async (e) => {
     const novo = e.target.value || null;

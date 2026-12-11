@@ -1720,3 +1720,30 @@ body.em-apresentacao { overflow: hidden; }
 .rx-em { font-size: 1.35rem; }
 .bell-ico.hwk, .bell-tag.hwk { background: #efe9fb; color: #6a4bb3; }
 .lesson-card:target { box-shadow: 0 0 0 3px var(--blush); }
+.evh-feito { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 12px 0 6px; }
+.evh-feito > svg { width: 44px; height: 44px; color: var(--ok); background: var(--ok-bg); border-radius: 50%; padding: 10px; }
+.evh-feito h3 { margin: 0; font-family: var(--serif); font-size: 1.5rem; font-weight: 500; }
+.evh-feito p { margin: 0; color: var(--ink-2); }
+.envios { display: grid; gap: 10px; }
+.envio-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: grid; gap: 6px; }
+.envio-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.envio-top .act { padding: 4px 8px; min-height: 0; }
+.envio-msg { margin: 0; color: var(--ink-2); font-style: italic; font-size: .9rem; }
+.envio-hws { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.envio-hws li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .92rem; }
+.envio-hws li > span:first-child { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 160px; font-weight: 500; }
+.envio-hws li svg { width: 16px; height: 16px; }
+.btn-sm { min-height: 38px; padding: 0 16px; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; }
+.btn-sm svg { width: 16px; height: 16px; }
+.tag.bad { background: var(--err-bg); color: var(--err); }
+.head-action { margin-top: 12px; }
+.enviados { margin: 0 0 22px; }
+.enviados .section-title { margin-bottom: 10px; }
+.envio-go { display: grid; gap: 8px; }
+.envio-go .hw-go { justify-content: flex-start; gap: 10px; }
+.envio-go .hw-go > span:not(.tag) { flex: 1; text-align: left; }
+.envio-card.is-feito { opacity: .8; }
+.enviados .envio-card:not(.is-feito) { border-color: #e9c9a8; box-shadow: var(--shadow); }
+.ea-enviados { background: var(--ivory); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.ea-enviados small { color: var(--ink-3); }
+.envio-go .hw-go .tag { flex: none !important; width: auto; }

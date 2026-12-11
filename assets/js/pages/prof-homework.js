@@ -3,6 +3,9 @@ import { NIVEIS, listarTodos, publicar, excluir, duplicar, salvar } from "../lib
 import { lerArquivo } from "../lib/importar.js";
 import { esc, icon } from "../lib/questoes.js";
 import { listaComBusca } from "../lib/lista-ui.js";
+import { abrirEnviarHomework } from "../lib/enviar-hw-ui.js";
+import { listarAlunosBasico } from "../lib/alunos-api.js";
+let alunosEnvio = null;
 
 setTitle("Homework");
 registerSW();
@@ -41,6 +44,7 @@ function render() {
       <div class="hw-actions">
         <a class="act primary" href="prof-homework-editor.html?id=${h.id}">${icon("edit")}Editar</a>
         <button class="act" type="button" data-act="pub" data-id="${h.id}">${icon("globe")}${h.publicado ? "Despublicar" : "Publicar"}</button>
+        ${h.publicado ? `<button class="act" type="button" data-act="enviar" data-id="${h.id}">${icon("homework")}Enviar a alunos</button>` : ""}
         <button class="act" type="button" data-act="dup" data-id="${h.id}">${icon("copy")}Duplicar</button>
         <button class="act danger" type="button" data-act="del" data-id="${h.id}">${icon("trash")}Excluir</button>
       </div>
@@ -76,6 +80,10 @@ if (p) {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const h = all.find((x) => x.id === b.dataset.id);
+    if (b.dataset.act === "enviar") {
+      if (!alunosEnvio) { try { alunosEnvio = await listarAlunosBasico(); } catch { alunosEnvio = []; } }
+      return abrirEnviarHomework({ alunos: alunosEnvio, hws: [{ id: h.id, titulo: h.titulo }], titulo: h.titulo });
+    }
     b.disabled = true;
     try {
       if (b.dataset.act === "pub") {

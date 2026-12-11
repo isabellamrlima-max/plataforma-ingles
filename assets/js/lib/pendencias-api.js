@@ -10,6 +10,21 @@ import { listarAulas } from "./aulas-api.js";
 import { todasAsFolhas } from "./folhas-api.js";
 import { resumoGeral } from "./financeiro-api.js";
 import { listarTodos } from "./homework-api.js";
+import { listarEnvios, entregasPorAlunoHw, situacao } from "./envios-api.js";
+
+/** Homework enviado (fora da aula) com prazo vencido e ainda não feito. */
+async function enviosAtrasados(hoje) {
+  if (DEMO) return [];
+  const [envios, ent] = await Promise.all([listarEnvios(), entregasPorAlunoHw()]);
+  const out = [];
+  for (const e of envios) {
+    if (!e.prazo || e.prazo >= hoje) continue;
+    for (const uid of e.alunos) for (const h of e.homeworks) {
+      if (situacao(e, uid, h.id, ent, hoje).st === "atrasado") out.push({ envio: e.id, uid, hw: h.id, titulo: h.titulo, prazo: e.prazo, criado_em: e.criado_em });
+    }
+  }
+  return out.sort((a, b) => a.prazo.localeCompare(b.prazo));
+}
 
 const minutosAgora = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 /** A aula de hoje já terminou? (conta em minutos: aula que passa da meia-noite termina amanhã) */
@@ -58,7 +73,7 @@ export async function marcarVisto(ids) {
 
 export async function calcularPendencias() {
   const hoje = hojeTexto();
-  const [agenda, consumidas, aulas, folhas, fin, feitos, corrigir] = await Promise.all([
+  const [agenda, consumidas, aulas, folhas, fin, feitos, corrigir, atrasados] = await Promise.all([
     listarPeriodo(somarDias(hoje, -60), somarDias(hoje, 30)),
     aulasConsumidas(),
     listarAulas(),
@@ -66,6 +81,7 @@ export async function calcularPendencias() {
     resumoGeral(),
     homeworksFeitos().catch(() => []),
     aCorrigir().catch(() => []),
+    enviosAtrasados(hoje).catch(() => []),
   ]);
   const temTema = new Set(aulas.map((a) => a.id));
   const porAluno = fin.porAluno;
@@ -82,6 +98,7 @@ export async function calcularPendencias() {
     renovar: Object.entries(porAluno).filter(([, r]) => !r.mensal && !r.pendente
       && (r.situacao === "acabou" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas))).map(([uid, r]) => ({ uid, r })),
     corrigir,
+    atrasados,
     feitos,
   };
   const total = Object.values(grupos).reduce((s, l) => s + l.length, 0);

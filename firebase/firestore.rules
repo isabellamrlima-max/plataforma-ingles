@@ -33,9 +33,14 @@ service cloud.firestore {
     function nivelLiberado(n) {
       return meuNivel() == null || !(meuNivel() in niveisAte()) || n in niveisAte()[meuNivel()];
     }
+    // Homework que a professora enviou direto para o aluno (mesmo sendo de outro nível)
+    function enviadoAMim(hw) {
+      return exists(/databases/$(database)/documents/liberados/$(request.auth.uid))
+        && hw in get(/databases/$(database)/documents/liberados/$(request.auth.uid)).data.hws;
+    }
     function homeworkLiberado(hw) {
       return get(/databases/$(database)/documents/homeworks/$(hw)).data.publicado == true
-        && nivelLiberado(get(/databases/$(database)/documents/homeworks/$(hw)).data.nivel);
+        && (nivelLiberado(get(/databases/$(database)/documents/homeworks/$(hw)).data.nivel) || enviadoAMim(hw));
     }
     function texto(v, max) { return v is string && v.size() <= max; }
     function planoValido() {
@@ -170,6 +175,7 @@ service cloud.firestore {
     match /homeworks/{id} {
       allow get, list: if professora()
         || (logado() && resource.data.publicado == true && nivelLiberado(resource.data.nivel));
+      allow get: if logado() && resource.data.publicado == true && enviadoAMim(id);
       allow create, update: if professora()
         && request.resource.data.keys().hasOnly(['titulo', 'nivel', 'conteudo', 'instrucoes', 'publicado', 'total', 'atualizado_em', 'questoes'])
         && texto(request.resource.data.titulo, 200)
@@ -321,6 +327,27 @@ service cloud.firestore {
     }
 
     // Mural: Tips (mini blog) e Avisos da professora; alunos leem só o que está publicado
+    // ---------- Enviar homework (sem depender de aula) ----------
+    match /envios/{id} {
+      allow get, list: if professora() || (logado() && request.auth.uid in resource.data.alunos);
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['alunos', 'homeworks', 'mensagem', 'prazo', 'agenda', 'dispensados', 'criado_em'])
+        && request.resource.data.alunos is list && request.resource.data.alunos.size() > 0 && request.resource.data.alunos.size() <= 200
+        && request.resource.data.homeworks is list && request.resource.data.homeworks.size() > 0 && request.resource.data.homeworks.size() <= 10
+        && textoOuNulo(request.resource.data.get('mensagem', ''), 500)
+        && textoOuNulo(request.resource.data.get('prazo', null), 10)
+        && textoOuNulo(request.resource.data.get('agenda', null), 200)
+        && request.resource.data.get('dispensados', []) is list;
+      allow delete: if professora();
+    }
+    match /liberados/{uid} {
+      allow get: if eu(uid) || professora();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['hws'])
+        && request.resource.data.hws is list && request.resource.data.hws.size() <= 300;
+      allow delete: if professora();
+    }
+
     // ---------- Comunidade: comentários nas Tips ----------
     // Cartão público de cada pessoa (só nome e foto pequena), para os comentários e o @
     match /comunidade/{uid} {

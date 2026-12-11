@@ -7,6 +7,7 @@ import { brl } from "../lib/financeiro-api.js";
 import { nomeMesCurto } from "../lib/mensal-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { abrirCorrecao } from "../lib/correcao-ui.js";
+import { dispensar } from "../lib/envios-api.js";
 
 setTitle("Pendências");
 registerSW();
@@ -48,6 +49,10 @@ async function carregar() {
     bloco("Homework para corrigir", "Tem resposta escrita: marque certo, parcialmente certo ou errado (a correção escrita é opcional).", g.corrigir.map((e) =>
       linha(`<b>${esc(nome(e.aluno))}</b>${esc(e.titulo)} · enviado em ${e.enviado_em?.toDate ? e.enviado_em.toDate().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : ""}`,
         `<button class="act act-forte" type="button" data-corrigir="${esc(e.id)}" data-nome="${esc(firstName(nome(e.aluno)))}">${icon("edit")}Corrigir</button>`))),
+    bloco("Homework enviado com prazo vencido", "Você enviou fora da aula e o aluno ainda não fez.", g.atrasados.map((x) =>
+      linha(`<b>${esc(nome(x.uid))}</b>${esc(x.titulo)} · prazo ${x.prazo.split("-").reverse().slice(0, 2).join("/")}`,
+        `<span class="pend-acoes"><a class="act btn-whats" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Hello, ${firstName(nome(x.uid))}! 📚 Lembrete do homework “${x.titulo}” que te enviei no app. Consegue fazer hoje? ${new URL("aluno-homework.html", location.href).href}`)}">Lembrar</a>
+        <button class="act" type="button" data-dispensar="${esc(x.envio)}" data-uid="${esc(x.uid)}" data-hw="${esc(x.hw)}">Dispensar</button></span>`))),
     bloco("Homework feito", `O aluno fez e a nota saiu sozinha. Toque em “Visto” para tirar da lista.${g.feitos.length > 1 ? ` <button class="text-link" type="button" data-visto-todos>Marcar todos como vistos</button>` : ""}`, g.feitos.map((e) =>
       linha(`<b>${esc(nome(e.aluno))}</b>${esc(e.titulo)}${e.nota_final != null ? ` · nota ${String(e.nota_final).replace(".", ",")}` : ""} · ${e.enviado_em?.toDate ? e.enviado_em.toDate().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : ""}`,
         `<span class="pend-acoes"><a class="act" href="prof-aluno.html?id=${encodeURIComponent(e.aluno)}">Ver</a><button class="act act-forte" type="button" data-visto="${esc(e.id)}">${icon("check")}Visto</button></span>`))),
@@ -60,6 +65,8 @@ if (p) {
   try { alunos = await listarAlunosBasico(); } catch {}
   await carregar();
   $("grupos").addEventListener("click", async (e) => {
+    const ds = e.target.closest("[data-dispensar]");
+    if (ds) { ds.disabled = true; try { await dispensar(ds.dataset.dispensar, ds.dataset.uid, ds.dataset.hw); toast("Dispensado."); await carregar(); } catch (err) { toast(friendlyError(err)); ds.disabled = false; } return; }
     const c = e.target.closest("[data-corrigir]");
     if (c) { if (await abrirCorrecao(c.dataset.corrigir, c.dataset.nome)) await carregar(); return; }
     const v = e.target.closest("[data-visto], [data-visto-todos]");
