@@ -125,7 +125,7 @@ $("f-check").addEventListener("submit", async (e) => {
     } else if (status === "ja_cadastrado") {
       alertMsg("a-check", "Este convite já foi usado. Volte e entre com seu e-mail e senha.");
     } else {
-      checked = { email, nascimento };
+      checked = { email, nascimento, professora: status === "ok_professora" };
       $("s-email").value = email;
       show("v-signup");
     }
@@ -143,13 +143,29 @@ $("s-phone").addEventListener("input", (e) => {
 });
 
 // ---------- 3. Primeiro acesso: criar conta ----------
+// @ sugerido pelo nome (Nome + Sobrenome), até a pessoa mexer nele
+let userMexido = false;
+const sugerirUsuario = (nome) => {
+  const ps = nome.trim().split(/\s+/).filter(Boolean).map((w) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, ""));
+  const cap = (w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : "");
+  if (checked?.professora) return ("Teacher" + cap(ps[0])).slice(0, 20);
+  return (cap(ps[0]) + (ps.length > 1 ? cap(ps.at(-1)) : "")).slice(0, 20);
+};
+$("s-name").addEventListener("input", () => { if (!userMexido) $("s-user").value = sugerirUsuario($("s-name").value); });
+$("s-user").addEventListener("input", (e) => {
+  userMexido = true;
+  const limpo = e.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+  if (limpo !== e.target.value) e.target.value = limpo;
+});
 $("f-signup").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!checked) return show("v-check");
   const nome = $("s-name").value.trim();
+  const usuario = $("s-user").value.trim().replace(/^@/, "");
   const telefone = $("s-phone").value.trim();
   const pass = $("s-pass").value;
   if (nome.length < 3) return alertMsg("a-signup", "Digite seu nome completo.");
+  if (!/^[A-Za-z0-9]{3,20}$/.test(usuario)) return alertMsg("a-signup", "Escolha seu @: só letras e números, sem espaço nem acento (3 a 20).");
   if (pass.length < 8) return alertMsg("a-signup", "A senha precisa ter pelo menos 8 caracteres.");
   if (pass !== $("s-pass2").value) return alertMsg("a-signup", "As senhas não são iguais.");
 
@@ -161,7 +177,7 @@ $("f-signup").addEventListener("submit", async (e) => {
   busy(e.target, true, "Criando conta...");
   try {
     // O banco confere o convite de novo antes de criar o perfil (regras do Firestore)
-    const papel = await criarConta({ email: checked.email, nascimento: checked.nascimento, nome, telefone, senha: pass });
+    const papel = await criarConta({ email: checked.email, nascimento: checked.nascimento, nome, usuario, telefone, senha: pass });
     return location.replace(HOME[papel] || "index.html");
   } catch (err) {
     alertMsg("a-signup", friendlyError(err));

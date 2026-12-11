@@ -47,9 +47,6 @@ export async function instalarComentarios(perfil, raiz) {
   function itemHtml(c, respostas = null) {
     const minha = c.reacoes[perfil.id] || null;
     const vals = Object.values(c.reacoes);
-    const cont = {}; vals.forEach((e) => { cont[e] = (cont[e] || 0) + 1; });
-    const top = Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([e]) => e).slice(0, 3);
-    const quem = (e) => Object.entries(c.reacoes).filter(([, x]) => x === e).map(([u]) => nomeCurto(u)).join(", ");
     const prof = porId[c.autor]?.papel === "professora";
     const podeExcluir = c.autor === perfil.id || souProf;
     return `<li class="cmt ${prof ? "is-prof" : ""}" id="c-${esc(c.id)}">
@@ -57,7 +54,7 @@ export async function instalarComentarios(perfil, raiz) {
       <div class="cmt-main">
         <div class="cmt-bubble"><b class="cmt-nome">${esc(nomeCurto(c.autor, c.autor_nome))}</b>${prof ? `<span class="cmt-badge">Teacher</span>` : ""}
           <span class="cmt-txt">${textoComMencoes(c.texto)}</span>
-          ${vals.length ? `<span class="cmt-reacoes" title="${esc(top.map((e) => `${e} ${quem(e)}`).join(" · "))}">${top.join("")}<span>${vals.length}</span></span>` : ""}</div>
+          ${vals.length ? `<button type="button" class="cmt-reacoes" data-ver-reac="${esc(c.id)}" aria-label="Ver quem reagiu">${contagemHtml(c.reacoes)}</button>` : ""}</div>
         <div class="cmt-meta">
           <span>${quando(c.criado_em)}</span>
           <button type="button" data-resp="${esc(c.id)}">Responder</button>
@@ -69,19 +66,48 @@ export async function instalarComentarios(perfil, raiz) {
     </li>`;
   }
 
+  /** "👏 2 ❤️ 1" — cada emoji com o número, do mais usado ao menos. */
+  const contagem = (r) => {
+    const cont = {}; Object.values(r).forEach((e) => { cont[e] = (cont[e] || 0) + 1; });
+    return Object.entries(cont).sort((a, b) => b[1] - a[1] || REACOES.indexOf(a[0]) - REACOES.indexOf(b[0]));
+  };
+  const contagemHtml = (r) => contagem(r).map(([e, n]) => `<span class="rc">${e}<b>${n}</b></span>`).join("");
+
+  /** Janelinha "quem reagiu": total, abas por emoji e a lista com foto e nome. */
+  function verReacoes(r, titulo) {
+    let d = document.getElementById("dlg-reacoes");
+    if (!d) {
+      d = document.createElement("dialog");
+      d.id = "dlg-reacoes"; d.className = "sheet reac-dlg";
+      d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-rx-close]")) d.close(); });
+      document.body.append(d);
+    }
+    const lista = Object.entries(r).sort(([a], [b]) => (a === perfil.id ? -1 : b === perfil.id ? 1 : nomeCurto(a).localeCompare(nomeCurto(b), "pt-BR")));
+    const abas = [["", lista.length], ...contagem(r)];
+    const pintar = (filtro) => {
+      d.innerHTML = `<div class="sheet-form">
+        <div class="sheet-head"><div><span class="eyebrow">${esc(titulo)}</span><h2>${lista.length} ${lista.length === 1 ? "reação" : "reações"}</h2></div>
+          <button class="icon-x" type="button" data-rx-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button></div>
+        <div class="rx-abas" role="tablist">${abas.map(([e, n]) => `<button type="button" role="tab" aria-selected="${filtro === e}" class="${filtro === e ? "on" : ""}" data-rx="${e}">${e || "Todas"} <b>${n}</b></button>`).join("")}</div>
+        <ul class="rx-lista">${lista.filter(([, e]) => !filtro || e === filtro).map(([u, e]) => `<li>${avatar(u)}<span class="rx-nome">${u === perfil.id ? "Você" : esc(porId[u]?.nome || "Aluno")}${handles[u] ? `<small>@${esc(handles[u])}</small>` : ""}</span><span class="rx-em">${e}</span></li>`).join("")}</ul>
+      </div>`;
+      d.querySelectorAll("[data-rx]").forEach((b) => b.addEventListener("click", () => pintar(b.dataset.rx)));
+    };
+    pintar("");
+    if (!d.open) d.showModal();
+  }
+
   function pintarReacoesPost(sec) {
     const post = sec.dataset.cmts;
     const box = sec.querySelector(".post-reagir"); if (!box) return;
     const r = reacoesPosts[post] || {};
     const minha = r[perfil.id] || null;
-    const cont = {}; Object.values(r).forEach((e) => { cont[e] = (cont[e] || 0) + 1; });
     const total = Object.values(r).length;
-    const top = Object.entries(cont).sort((a, b) => b[1] - a[1]);
     const nomes = Object.keys(r).sort((a, b) => (b === perfil.id) - (a === perfil.id)).map((u) => (u === perfil.id ? "Você" : nomeCurto(u)));
     const quem = total ? (total <= 2 ? nomes.join(" e ") : `${nomes.includes("Você") ? "Você" : nomes[0]} e mais ${total - 1}`) : "";
     box.innerHTML = `
       <button type="button" class="post-reagir-btn ${minha ? "on" : ""}" data-reagir-post="${esc(post)}" aria-haspopup="true">${minha ? `${minha} Reagiu` : `<span aria-hidden="true">☺︎</span> Reagir`}</button>
-      ${total ? `<span class="post-reacoes" title="${esc(top.map(([e, n]) => `${e} ${n}`).join("  "))}">${top.slice(0, 4).map(([e]) => e).join("")}<span>${esc(quem)}</span></span>` : ""}`;
+      ${total ? `<button type="button" class="post-reacoes" data-ver-reac-post="${esc(post)}" aria-label="Ver quem reagiu">${contagemHtml(r)}<span class="rc-quem">· ${esc(quem)}</span></button>` : ""}`;
   }
 
   function pintarLista(sec) {
@@ -230,6 +256,10 @@ export async function instalarComentarios(perfil, raiz) {
       ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); crescer(ta);
       return;
     }
+    const vr = e.target.closest("[data-ver-reac-post]");
+    if (vr) return verReacoes(reacoesPosts[post] || {}, "Reações na Tip");
+    const vc = e.target.closest("[data-ver-reac]");
+    if (vc) { const c = cmts.find((x) => x.id === vc.dataset.verReac); if (c) verReacoes(c.reacoes, `Comentário de ${nomeCurto(c.autor, c.autor_nome)}`); return; }
     const rp = e.target.closest("[data-reagir-post]");
     if (rp) {
       const aberta = document.querySelector(".cmt-paleta");

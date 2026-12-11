@@ -84,7 +84,7 @@ export async function instalarSininho(perfil) {
     await Promise.all([
       perfil.papel === "aluno" ? postsPublicados().then((l) => { dicas = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
-      avisosDeComentario(perfil.id).then((l) => { falas = l; }).catch(() => {}),
+      avisosDeComentario(perfil.id, perfil).then((l) => { falas = l; }).catch(() => {}),
       // pagamento pendente: fica no sininho (em destaque) só enquanto não estiver pago
       perfil.papel === "aluno" ? meuResumo(perfil.id).then((r) => {
         const analise = r?.pendente && (r.mensal ? r.atrasadas.every((x) => x.aviso_pagamento) : !r.semPacote.length && r.naoPagos.every((x) => x.aviso_pagamento));

@@ -120,7 +120,7 @@ export async function listarAlunosBasico() {
   if (DEMO) return DEMO_ALUNOS.map(demoAluno);
   const { fs, F } = await fb();
   const snap = await F.getDocs(F.query(F.collection(fs, "perfis"), F.where("papel", "==", "aluno")));
-  return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome, email: d.data().email, nivel: d.data().nivel ?? null, avatar_url: d.data().avatar_url || null, telefone: d.data().telefone || null }))
+  return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome, email: d.data().email, nivel: d.data().nivel ?? null, avatar_url: d.data().avatar_url || null, telefone: d.data().telefone || null, usuario: d.data().usuario || null }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 

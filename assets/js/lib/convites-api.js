@@ -24,11 +24,11 @@ export async function verificarConvite(email, nascimento) {
   const { fs, F } = await fb();
   const snap = await F.getDoc(F.doc(fs, "convites", await chaveConvite(email, nascimento)));
   if (!snap.exists()) return "nao_encontrado";
-  return snap.data().usado_em ? "ja_cadastrado" : "ok";
+  return snap.data().usado_em ? "ja_cadastrado" : snap.data().papel === "professora" ? "ok_professora" : "ok";
 }
 
 /** Cria a conta (login + perfil) a partir de um convite válido. Retorna o papel. */
-export async function criarConta({ email, nascimento, nome, telefone, senha }) {
+export async function criarConta({ email, nascimento, nome, usuario, telefone, senha }) {
   const { auth, fs, A, F } = await fb();
   const chave = await chaveConvite(email, nascimento);
   const convRef = F.doc(fs, "convites", chave);
@@ -50,9 +50,16 @@ export async function criarConta({ email, nascimento, nome, telefone, senha }) {
     cred.reaproveitado = true;
   }
   try {
+    // o @ não pode repetir: confere e reserva junto com o perfil
+    const { usuarioLivre } = await import("./comunidade-api.js");
+    if (!(await usuarioLivre(usuario, cred.user.uid))) {
+      const e = new Error(`O @${usuario} já está em uso. Escolha outro (por exemplo, com um número no fim).`);
+      e.code = "usuario-em-uso"; throw e;
+    }
     const batch = F.writeBatch(fs);
+    batch.set(F.doc(fs, "usuarios", usuario.toLowerCase()), { uid: cred.user.uid });
     batch.set(F.doc(fs, "perfis", cred.user.uid), {
-      email, nome, telefone: telefone || null, data_nascimento: nascimento,
+      email, nome, usuario, telefone: telefone || null, data_nascimento: nascimento,
       papel: c.papel, nivel: c.nivel ?? null, avatar_url: null,
       convite: chave, criado_em: F.serverTimestamp(),
     });

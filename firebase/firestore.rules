@@ -118,8 +118,12 @@ service cloud.firestore {
 
       // Criado só no primeiro acesso, conferindo o convite
       allow create: if eu(uid)
-        && request.resource.data.keys().hasOnly(['email', 'nome', 'telefone', 'data_nascimento', 'papel', 'nivel', 'avatar_url', 'convite', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['email', 'nome', 'usuario', 'telefone', 'data_nascimento', 'papel', 'nivel', 'avatar_url', 'convite', 'criado_em'])
         && request.resource.data.email == request.auth.token.email
+        // o @ escolhido precisa estar reservado para esta pessoa no mesmo envio
+        && (!('usuario' in request.resource.data)
+            || (request.resource.data.usuario is string && request.resource.data.usuario.matches('^[A-Za-z0-9]{3,20}$')
+                && getAfter(/databases/$(database)/documents/usuarios/$(request.resource.data.usuario.lower())).data.uid == request.auth.uid))
         && texto(request.resource.data.nome, 120)
         && textoOuNulo(request.resource.data.telefone, 30)
         && request.resource.data.avatar_url == null
@@ -314,11 +318,22 @@ service cloud.firestore {
     // Cartão público de cada pessoa (só nome e foto pequena), para os comentários e o @
     match /comunidade/{uid} {
       allow get, list: if logado();
-      allow create, update: if (professora() || (eu(uid) && request.resource.data.nome == meuPerfil().data.nome && request.resource.data.papel == meuPerfil().data.papel))
-        && request.resource.data.keys().hasOnly(['nome', 'foto', 'papel', 'atualizado_em'])
+      allow create, update: if (professora() || (eu(uid) && request.resource.data.nome == meuPerfil().data.nome && request.resource.data.papel == meuPerfil().data.papel
+                                                 && request.resource.data.get('usuario', null) == meuPerfil().data.get('usuario', null)))
+        && request.resource.data.keys().hasOnly(['nome', 'usuario', 'foto', 'papel', 'atualizado_em'])
+        && textoOuNulo(request.resource.data.get('usuario', null), 20)
         && texto(request.resource.data.nome, 120)
         && textoOuNulo(request.resource.data.get('foto', null), 20000)
         && request.resource.data.papel in ['aluno', 'professora'];
+      allow delete: if professora();
+    }
+    // Reserva do @ (não repete). Quem está se cadastrando reserva o próprio; ninguém muda depois.
+    match /usuarios/{nome} {
+      allow get: if logado();
+      allow create: if logado()
+        && nome.matches('^[a-z0-9]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
       allow delete: if professora();
     }
     // Comentários: todos leem; cada um publica em nome próprio; reagir mexe só na própria reação;
