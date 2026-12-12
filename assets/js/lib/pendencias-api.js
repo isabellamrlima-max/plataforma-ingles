@@ -92,7 +92,12 @@ export async function calcularPendencias() {
     remarcar: agenda.filter((g) => g.status === "agendada" && g.data >= hoje && Object.values(g.confirmacoes || {}).includes("remarcar")),
     // falta não tem tema: não entra aqui
     semTema: consumidas.filter((g) => g.status !== "falta" && (!g.conteudo_id || !temTema.has(g.conteudo_id))),
-    boards: folhas.filter((f) => !f.concluida && !f.importado && f.data < hoje),
+    // Board aberto de aula que já passou (vale a data atual da aula na Agenda: remarcada não conta)
+    boards: folhas.filter((f) => {
+      if (f.concluida || f.importado) return false;
+      const g = f.aula && agenda.find((x) => x.id === f.aula);
+      return (g ? g.data : f.data) < hoje && !(g && g.status === "cancelada");
+    }),
     pix: Object.entries(porAluno).filter(([, r]) => r.emAnalise?.length).map(([uid, r]) => ({ uid, r })),
     pagamentos: Object.entries(porAluno).filter(([, r]) => r.pendente && !r.emAnalise?.length).map(([uid, r]) => ({ uid, r })),
     renovar: Object.entries(porAluno).filter(([, r]) => !r.mensal && !r.pendente

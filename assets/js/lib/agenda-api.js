@@ -81,6 +81,12 @@ export async function salvarItem(item) {
     // tema apagado no formulário: grava vazio (senão o antigo ficaria)
     const tema = item.tema !== undefined ? { tema: dados.tema || "" } : {};
     await F.updateDoc(F.doc(fs, "agenda", item.id), { ...dados, ...tema, atualizado_em: F.serverTimestamp() });
+    // aula remarcada: os Boards desta aula acompanham a nova data e hora
+    try {
+      const fl = await F.getDocs(F.query(F.collection(fs, "folhas"), F.where("aula", "==", item.id)));
+      await Promise.all(fl.docs.filter((d) => d.data().data !== dados.data || d.data().hora !== dados.hora)
+        .map((d) => F.updateDoc(d.ref, { data: dados.data, hora: dados.hora })));
+    } catch { /* as Pendências também conferem pela Agenda */ }
     return item.id;
   }
   const ref = await F.addDoc(F.collection(fs, "agenda"), { ...dados, conteudo_id: null, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
