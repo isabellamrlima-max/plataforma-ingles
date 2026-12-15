@@ -1771,3 +1771,11 @@ body.seguindo #pg-ant, body.seguindo #pg-prox { opacity: .35; pointer-events: no
 .gc-status { font-weight: 600; margin: 0 0 8px; }
 .gcal-aviso { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; width: min(560px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; justify-content: space-between; background: #fdf7ec; border: 1px solid #e9c9a8; border-radius: 16px; padding: 10px 12px 10px 16px; box-shadow: var(--shadow); font-size: .9rem; }
 .gcal-aviso[hidden] { display: none; }
+.cmt-edit { display: grid; gap: 6px; margin-top: 4px; }
+.cmt-edit-ta { width: 100%; resize: none; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font: inherit; background: #fff; color: inherit; line-height: 1.45; }
+.cmt-edit-ta:focus { outline: none; border-color: var(--ink-3); }
+.cmt-edit-acoes { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.cmt-edit-acoes small { margin-right: auto; color: var(--ink-3); font-size: .74rem; white-space: nowrap; }
+.cmt-edit-acoes .btn { flex: 0 0 auto; width: auto; min-height: 34px; padding: 6px 16px; }
+.cmt-editado { font-style: italic; }
+@media (pointer: coarse) { .cmt-edit-acoes small { display: none; } }

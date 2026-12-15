@@ -111,7 +111,8 @@ const daBase = (d) => {
   const rx = normReac(c.reacoes);
   return { id: d.id, post: c.post, autor: c.autor, autor_nome: c.autor_nome || "Aluno", texto: c.texto || "",
     resposta_a: c.resposta_a || null, resposta_para: c.resposta_para || null, mencoes: c.mencoes || [],
-    reacoes: rx.r, reacoes_em: rx.em, criado_em: iso(c.criado_em) || new Date().toISOString() };
+    reacoes: rx.r, reacoes_em: rx.em, criado_em: iso(c.criado_em) || new Date().toISOString(),
+    editado_em: c.editado_em ? (iso(c.editado_em) || new Date().toISOString()) : null };
 };
 
 /** Todos os comentários, em tempo real. */
@@ -146,6 +147,22 @@ export async function reagir(c, uid, emoji) {
   }
   const { fs, F } = await fb();
   await F.updateDoc(F.doc(fs, "comentarios", c.id), { [`reacoes.${uid}`]: emoji ? { e: emoji, em: F.serverTimestamp() } : F.deleteField() });
+}
+
+/** O autor corrige o próprio comentário (texto e marcações). Quem passou a ser marcado é avisado. */
+export async function editarComentario(perfil, c, { texto, mencoes = [] }) {
+  const t = String(texto || "").trim().slice(0, 1000);
+  if (!t) throw new Error("O comentário não pode ficar vazio.");
+  if (c.autor !== perfil.id) throw new Error("Só quem escreveu pode editar.");
+  const men = [...new Set(mencoes)].filter((u) => u !== perfil.id).slice(0, 15);
+  const para = [...new Set([...men, ...(c.resposta_para && c.resposta_para !== perfil.id ? [c.resposta_para] : [])])];
+  if (DEMO) {
+    const l = demoGet(KD.cmts); const x = l.find((y) => y.id === c.id);
+    if (x) Object.assign(x, { texto: t, mencoes: men, para, editado_em: new Date().toISOString() });
+    return demoPut(KD.cmts, l);
+  }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "comentarios", c.id), { texto: t, mencoes: men, para, editado_em: F.serverTimestamp() });
 }
 
 export async function excluirComentario(id) {

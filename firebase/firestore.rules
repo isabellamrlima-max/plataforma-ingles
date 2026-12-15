@@ -415,6 +415,14 @@ service cloud.firestore {
         && request.resource.data.para is list && request.resource.data.para.size() <= 16
         && request.resource.data.reacoes == {}
         && request.resource.data.criado_em == request.time;
+      // Editar: só o autor, só texto/marcações
+      allow update: if logado()
+        && resource.data.autor == request.auth.uid
+        && muda().hasOnly(['texto', 'mencoes', 'para', 'editado_em'])
+        && texto(request.resource.data.texto, 1000) && request.resource.data.texto.size() > 0
+        && request.resource.data.mencoes is list && request.resource.data.mencoes.size() <= 15
+        && request.resource.data.para is list && request.resource.data.para.size() <= 16
+        && request.resource.data.editado_em == request.time;
       allow update: if logado()
         && muda().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500
@@ -432,6 +440,14 @@ service cloud.firestore {
         && request.resource.data.reacoes is map
         && request.resource.data.reacoes.keys().hasOnly([request.auth.uid])
         && reacaoValida(request.resource.data.reacoes[request.auth.uid]);
+      // Editar: só o autor, só texto/marcações
+      allow update: if logado()
+        && resource.data.autor == request.auth.uid
+        && muda().hasOnly(['texto', 'mencoes', 'para', 'editado_em'])
+        && texto(request.resource.data.texto, 1000) && request.resource.data.texto.size() > 0
+        && request.resource.data.mencoes is list && request.resource.data.mencoes.size() <= 15
+        && request.resource.data.para is list && request.resource.data.para.size() <= 16
+        && request.resource.data.editado_em == request.time;
       allow update: if logado()
         && muda().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500

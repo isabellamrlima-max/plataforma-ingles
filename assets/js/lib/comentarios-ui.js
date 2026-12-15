@@ -1,12 +1,12 @@
 // ============================================================
 // COMENTÁRIOS NAS TIPS — como num post do Instagram:
-// comentar, responder (fica embaixo do comentário), marcar com @, curtir e excluir.
+// comentar, responder (fica embaixo do comentário), marcar com @, reagir, editar e excluir.
 // A página põe <section class="cmts" data-cmts="<id do post>"></section> em cada Tip
 // e chama ui.montar() depois de desenhar a lista.
 // ============================================================
 import { toast, friendlyError, initials } from "./core.js";
 import { esc } from "./questoes.js";
-import { ouvirPessoas, ouvirComentarios, apelidos, comentar, reagir, excluirComentario, REACOES, ouvirReacoesPosts, reagirPost } from "./comunidade-api.js";
+import { ouvirPessoas, ouvirComentarios, apelidos, comentar, reagir, editarComentario, excluirComentario, REACOES, ouvirReacoesPosts, reagirPost } from "./comunidade-api.js";
 
 const VISIVEIS = 2; // comentários principais à mostra antes de "Ver todos"
 
@@ -27,6 +27,7 @@ export async function instalarComentarios(perfil, raiz) {
   const abertos = new Set();
   let reacoesPosts = {}; // post -> { uid: emoji }
   const rascunhos = new Map(); // post -> { texto, resp: { id, uid } }
+  let editando = null;         // { id, texto } — comentário aberto para edição
   const souProf = perfil.papel === "professora";
 
   const avatar = (uid, nome) => {
@@ -49,16 +50,25 @@ export async function instalarComentarios(perfil, raiz) {
     const vals = Object.values(c.reacoes);
     const prof = porId[c.autor]?.papel === "professora";
     const podeExcluir = c.autor === perfil.id || souProf;
+    const podeEditar = c.autor === perfil.id;
+    const ed = editando?.id === c.id;
     return `<li class="cmt ${prof ? "is-prof" : ""}" id="c-${esc(c.id)}">
       ${avatar(c.autor, c.autor_nome)}
       <div class="cmt-main">
         <div class="cmt-bubble"><b class="cmt-nome">${esc(nomeCurto(c.autor, c.autor_nome))}</b>${prof ? `<span class="cmt-badge">Teacher</span>` : ""}
-          <span class="cmt-txt">${textoComMencoes(c.texto)}</span>
+          ${ed ? `<form class="cmt-edit" data-edit="${esc(c.id)}">
+              <textarea class="cmt-edit-ta" rows="2" maxlength="1000" aria-label="Editar comentário">${esc(editando.texto)}</textarea>
+              <div class="cmt-edit-acoes"><small>Esc para cancelar</small>
+                <button type="button" class="btn btn-ghost btn-sm" data-edit-cancel>Cancelar</button>
+                <button type="submit" class="btn btn-primary btn-sm">Salvar</button></div>
+            </form>`
+          : `<span class="cmt-txt">${textoComMencoes(c.texto)}</span>`}
           ${vals.length ? `<button type="button" class="cmt-reacoes" data-ver-reac="${esc(c.id)}" aria-label="Ver quem reagiu">${contagemHtml(c.reacoes)}</button>` : ""}</div>
         <div class="cmt-meta">
-          <span>${quando(c.criado_em)}</span>
+          <span>${quando(c.criado_em)}${c.editado_em ? ` · <span class="cmt-editado" title="Editado ${esc(new Date(c.editado_em).toLocaleString("pt-BR"))}">editado</span>` : ""}</span>
           <button type="button" data-resp="${esc(c.id)}">Responder</button>
           <button type="button" class="cmt-reagir ${minha ? "on" : ""}" data-reagir="${esc(c.id)}" aria-haspopup="true" aria-label="${minha ? `Sua reação: ${minha}. Mudar` : "Reagir"}">${minha ? `${minha} Reagiu` : "Reagir"}</button>
+          ${podeEditar && !ed ? `<button type="button" class="cmt-del" data-editc="${esc(c.id)}">Editar</button>` : ""}
           ${podeExcluir ? `<button type="button" class="cmt-del" data-delc="${esc(c.id)}">Excluir</button>` : ""}
         </div>
         ${respostas ? `<ul class="cmt-replies">${respostas}</ul>` : ""}
@@ -131,7 +141,11 @@ export async function instalarComentarios(perfil, raiz) {
     head.innerHTML = total
       ? `<span class="cmts-total">💬 ${total} ${total === 1 ? "comentário" : "comentários"}</span>${threads.length > VISIVEIS ? `<button type="button" class="cmts-ver" data-ver>${aberto ? "Mostrar menos" : `Ver todos os ${total} comentários`}</button>` : ""}`
       : `<span class="cmts-total">Seja o primeiro a comentar ✨</span>`;
+    const foco = document.activeElement?.classList.contains("cmt-edit-ta") && lista.contains(document.activeElement)
+      ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     lista.innerHTML = mostrar.map((x) => x.html).join("");
+    const eta = lista.querySelector(".cmt-edit-ta");
+    if (eta) { crescer(eta); if (foco) { eta.focus(); eta.setSelectionRange(...foco); } }
   }
 
   // ---------- formulário de cada post ----------
@@ -190,7 +204,7 @@ export async function instalarComentarios(perfil, raiz) {
             <button class="cmt-send" type="submit" disabled>Publicar</button>
           </div>
         </form>`;
-      const ta = sec.querySelector("textarea");
+      const ta = sec.querySelector(".cmt-form textarea");
       const r = rascunhos.get(post);
       if (r?.texto) { ta.value = r.texto; sec.querySelector(".cmt-send").disabled = false; }
       pintarResp(sec);
@@ -200,6 +214,8 @@ export async function instalarComentarios(perfil, raiz) {
 
   // eventos (um só ouvinte para a página toda)
   raiz.addEventListener("input", (e) => {
+    const eta = e.target.closest(".cmt-edit-ta");
+    if (eta && editando) { editando.texto = eta.value; crescer(eta); return; }
     const ta = e.target.closest(".cmt-form textarea"); if (!ta) return;
     const sec = ta.closest("[data-cmts]");
     const r = rascunhos.get(sec.dataset.cmts) || {};
@@ -209,6 +225,12 @@ export async function instalarComentarios(perfil, raiz) {
     sugestoes(sec, ta);
   });
   raiz.addEventListener("keydown", (e) => {
+    const eta = e.target.closest(".cmt-edit-ta");
+    if (eta) {
+      if (e.key === "Escape") { e.preventDefault(); editando = null; pintarLista(eta.closest("[data-cmts]")); }
+      else if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); eta.form.requestSubmit(); }
+      return;
+    }
     const ta = e.target.closest(".cmt-form textarea"); if (!ta) return;
     const sec = ta.closest("[data-cmts]");
     const ul = sec.querySelector(".cmt-sug");
@@ -228,13 +250,13 @@ export async function instalarComentarios(perfil, raiz) {
     e.preventDefault();
     if (!li.dataset.h) return;
     const sec = li.closest("[data-cmts]");
-    escolher(sec, sec.querySelector("textarea"), li.dataset.h);
+    escolher(sec, sec.querySelector(".cmt-form textarea"), li.dataset.h);
   });
   raiz.addEventListener("click", async (e) => {
     const sec = e.target.closest("[data-cmts]"); if (!sec) return;
     const post = sec.dataset.cmts;
     const li = e.target.closest(".cmt-sug li");
-    if (li && li.dataset.h && e.detail === 0) return escolher(sec, sec.querySelector("textarea"), li.dataset.h);
+    if (li && li.dataset.h && e.detail === 0) return escolher(sec, sec.querySelector(".cmt-form textarea"), li.dataset.h);
     if (e.target.closest("[data-ver]")) {
       abertos.has(post) ? abertos.delete(post) : abertos.add(post);
       return pintarLista(sec);
@@ -245,7 +267,7 @@ export async function instalarComentarios(perfil, raiz) {
     const rb = e.target.closest("[data-resp]");
     if (rb) {
       const c = cmts.find((x) => x.id === rb.dataset.resp); if (!c) return;
-      const ta = sec.querySelector("textarea");
+      const ta = sec.querySelector(".cmt-form textarea");
       const h = handles[c.autor];
       const r = rascunhos.get(post) || {};
       rascunhos.set(post, { texto: ta.value, resp: { id: c.resposta_a || c.id, uid: c.autor, nome: c.autor_nome } });
@@ -307,6 +329,17 @@ export async function instalarComentarios(perfil, raiz) {
       try { await reagir(c, perfil.id, em); } catch (err) { toast(friendlyError(err)); }
       return;
     }
+    const edb = e.target.closest("[data-editc]");
+    if (edb) {
+      const c = cmts.find((x) => x.id === edb.dataset.editc); if (!c) return;
+      if (editando) { const antes = raiz.querySelector(`.cmt-edit`)?.closest("[data-cmts]"); editando = null; if (antes && antes !== sec) pintarLista(antes); }
+      editando = { id: c.id, texto: c.texto };
+      pintarLista(sec);
+      const eta = sec.querySelector(".cmt-edit-ta");
+      if (eta) { eta.focus(); eta.setSelectionRange(eta.value.length, eta.value.length); }
+      return;
+    }
+    if (e.target.closest("[data-edit-cancel]")) { editando = null; return pintarLista(sec); }
     const db = e.target.closest("[data-delc]");
     if (db) {
       const c = cmts.find((x) => x.id === db.dataset.delc); if (!c) return;
@@ -317,6 +350,23 @@ export async function instalarComentarios(perfil, raiz) {
     }
   });
   raiz.addEventListener("submit", async (e) => {
+    const fe = e.target.closest(".cmt-edit");
+    if (fe) {
+      e.preventDefault();
+      const sec = fe.closest("[data-cmts]");
+      const c = cmts.find((x) => x.id === fe.dataset.edit); if (!c || !editando) return;
+      const texto = fe.querySelector("textarea").value.trim();
+      if (!texto) { toast("O comentário não pode ficar vazio. Para apagar, use Excluir."); return; }
+      if (texto === c.texto) { editando = null; return pintarLista(sec); }
+      const mencoes = [...texto.matchAll(/@([A-Za-z0-9]+)/g)].map((m) => porHandle[m[1].toLowerCase()]).filter((u) => u && u !== "teacher");
+      fe.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try {
+        await editarComentario(perfil, c, { texto, mencoes });
+        Object.assign(c, { texto, editado_em: new Date().toISOString() }); // resposta imediata
+        editando = null; pintarLista(sec); toast("Comentário editado.");
+      } catch (err) { fe.querySelectorAll("button").forEach((b) => { b.disabled = false; }); toast(friendlyError(err)); }
+      return;
+    }
     const form = e.target.closest(".cmt-form"); if (!form) return;
     e.preventDefault();
     const sec = form.closest("[data-cmts]");
