@@ -1,12 +1,14 @@
 // ============================================================
 // LEMBRETES DE PAGAMENTO — roda todo dia no GitHub (workflow "Lembretes").
 // Confere quem está com pagamento em aberto e manda um aviso no celular
-// (para quem ativou os avisos no app). No máximo um aviso a cada 3 dias por aluno.
+// (para quem ativou os avisos no app) e um e-mail (se houver RESEND_API_KEY).
+// No máximo um de cada a cada 3 dias por aluno.
 // Precisa do segredo FIREBASE_SERVICE_ACCOUNT no GitHub (chave da conta de serviço).
 // ============================================================
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
+import { emailPagamento, enviarEmail } from "../functions/emails.js";
 
 const SITE = "https://ispeakbyisabella.com.br/";
 const INTERVALO_DIAS = 3;
@@ -83,4 +85,31 @@ for (const doc of aparelhos.docs) {
   });
   enviados += r.successCount;
 }
-console.log(`Pronto: ${enviados} aviso(s) enviado(s) em ${hoje}.`);
+// ---------- e-mail (todos os alunos com pendência, mesmo sem avisos no celular) ----------
+let emails = 0;
+if (!process.env.RESEND_API_KEY) console.log("Sem RESEND_API_KEY: e-mails não enviados.");
+else {
+  const [perfis, marcas, prof] = await Promise.all([
+    db.collection("perfis").where("papel", "==", "aluno").get(),
+    db.collection("lembretes").get(),
+    db.collection("perfis").where("papel", "==", "professora").limit(1).get(),
+  ]);
+  const ultimoEmail = new Map(marcas.docs.map((d) => [d.id, d.data().ultimo_email?.toDate?.()]));
+  const responder = prof.docs[0]?.data().email || null;
+  for (const d of perfis.docs) {
+    const uid = d.id, a = d.data();
+    const msg = pendencia(uid);
+    if (!msg || !a.email) continue;
+    const ult = ultimoEmail.get(uid);
+    if (ult && Date.now() - ult.getTime() < INTERVALO_DIAS * 86400000 - 3600000) continue;
+    console.log(`${TESTE ? "[teste] " : ""}e-mail ${uid}: ${msg.title}`);
+    if (TESTE) continue;
+    try {
+      const m = emailPagamento(a, msg);
+      await enviarEmail({ para: a.email, assunto: m.assunto, html: m.html, texto: m.texto, responderPara: responder, idem: `pag_${uid}_${hoje}` });
+      await db.collection("lembretes").doc(uid).set({ ultimo_email: FieldValue.serverTimestamp() }, { merge: true });
+      emails++;
+    } catch (err) { console.error(`e-mail ${uid} falhou: ${err.message}`); }
+  }
+}
+console.log(`Pronto: ${enviados} aviso(s) no celular e ${emails} e-mail(s) em ${hoje}.`);

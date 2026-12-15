@@ -44,6 +44,8 @@ jobs:
             fcm.googleapis.com --project "$PROJETO"
 
       - name: Região (a mesma do banco)
+        env:
+          RESEND: ${{ secrets.RESEND_API_KEY }}
         run: |
           LOC=$(gcloud firestore databases describe --database="(default)" --project "$PROJETO" --format="value(locationId)" 2>/dev/null || true)
           case "$LOC" in
@@ -55,6 +57,8 @@ jobs:
           echo "Banco em: ${LOC:-?} → funções em $REG"
           echo "REGIAO=$REG" > functions/.env
           echo "CONTA_SERVICO=$(jq -r .client_email "$RUNNER_TEMP/conta.json")" >> functions/.env
+          # chave do Resend (e-mails); sem ela as funções só registram que não enviaram
+          if [ -n "$RESEND" ]; then echo "RESEND_API_KEY=$RESEND" >> functions/.env; fi
           echo "REGIAO=$REG" >> "$GITHUB_ENV"
 
       - name: Instalar e testar

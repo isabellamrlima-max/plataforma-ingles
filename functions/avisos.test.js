@@ -67,3 +67,30 @@ test("Corte só a partir de 100%", () => {
   assert.equal(R.deveCortar({ costAmount: 50, budgetAmount: 50 }), true);
   assert.equal(R.deveCortar({}), false);
 });
+
+import * as E from "./emails.js";
+test("E-mail de aula: quando mandar", () => {
+  const a = { data: "2026-12-20", hora: "10:00", status: "agendada", alunos: ["a"] };
+  assert.equal(E.tipoEmailAula(null, a, "2026-12-15"), "agendada");
+  assert.equal(E.tipoEmailAula(null, a, "2026-12-21"), null); // passado
+  assert.equal(E.tipoEmailAula(a, { ...a, hora: "11:00" }, "2026-12-15"), "remarcada");
+  assert.equal(E.tipoEmailAula(a, { ...a, tema: "x" }, "2026-12-15"), null);
+  assert.equal(E.tipoEmailAula(a, { ...a, status: "cancelada" }, "2026-12-15"), "cancelada");
+  assert.equal(E.tipoEmailAula(a, { ...a, status: "realizada" }, "2026-12-15"), null);
+  assert.equal(E.tipoEmailAula({ ...a, status: "cancelada" }, a, "2026-12-15"), "agendada");
+  assert.deepEqual(E.alunosNovos(a, { ...a, alunos: ["a", "b"] }), ["b"]);
+});
+test("E-mail de aula: conteúdo e calendário", () => {
+  const m = E.emailAula("agendada", { nome: "Saulo Jardim" }, { id: "x1", data: "2026-12-17", hora: "19:00", duracao: 60, tema: "Past simple" }, "https://teams.live.com/meet/1");
+  assert.match(m.assunto, /quinta-feira, 17 de dezembro às 19:00/);
+  assert.match(m.html, /Olá, Saulo!/); assert.match(m.html, /confirmar\.html\?id=x1/); assert.match(m.html, /Past simple/);
+  const cal = Buffer.from(m.anexos[0].content, "base64").toString();
+  assert.match(cal, /DTSTART:20261217T220000Z/); assert.match(cal, /DTEND:20261217T230000Z/); assert.match(cal, /UID:x1@/);
+  const c = E.emailAula("cancelada", { nome: "Ana" }, { id: "x1", data: "2026-12-17", hora: "19:00" }, "");
+  assert.match(Buffer.from(c.anexos[0].content, "base64").toString(), /METHOD:CANCEL/);
+  assert.doesNotMatch(c.html, /Confirmar presença/);
+});
+test("E-mail de pagamento", () => {
+  const m = E.emailPagamento({ nome: "Ana Souza" }, { title: "Mensalidade em aberto", body: "Sua mensalidade de dezembro está em aberto. Toque para pagar com Pix." });
+  assert.match(m.html, /Olá, Ana!/); assert.match(m.html, /aluno-financeiro\.html/); assert.doesNotMatch(m.texto, /Toque para/);
+});

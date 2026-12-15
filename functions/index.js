@@ -9,6 +9,8 @@ import { onDocumentWritten, onDocumentCreated, onDocumentUpdated } from "firebas
 import { onMessagePublished } from "firebase-functions/pubsub";
 import { onCall, HttpsError } from "firebase-functions/https";
 import { getAuth } from "firebase-admin/auth";
+import { onSchedule } from "firebase-functions/scheduler";
+import * as E from "./emails.js";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
@@ -138,4 +140,68 @@ export const linkNovaSenha = onCall(comConta({ maxInstances: 2 }), async (req) =
     ultimoLogin: user.metadata.lastSignInTime || null,
     desativado: !!user.disabled,
   };
+});
+
+// ---------- E-mail de aula agendada / remarcada / cancelada ----------
+// Só para aulas dos próximos 7 dias (a rotina cria 4 semanas de uma vez: as mais
+// distantes recebem o e-mail quando entram na janela, pelo envio diário das 7h).
+const JANELA_DIAS = 7;
+const hojeSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const somarDias = (d, n) => { const [y, m, dd] = d.split("-").map(Number); return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10); };
+
+async function emailDeAula(tipo, aula, uids) {
+  if (!process.env.RESEND_API_KEY) { logger.info(`(sem RESEND_API_KEY) e-mail "${tipo}" da aula ${aula.id} não enviado`); return; }
+  const { teacher } = await pessoas();
+  const [cfg, prof] = await Promise.all([
+    db.collection("config").doc("aulas").get().catch(() => null),
+    teacher ? db.collection("perfis").doc(teacher).get().catch(() => null) : null,
+  ]);
+  const salaGeral = cfg?.exists ? cfg.data().link_sala || "" : "";
+  const responder = prof?.exists ? prof.data().email || null : null;
+  for (const uid of uids.filter((u) => u && !String(u).startsWith("ext_"))) {
+    const chave = `aula_${aula.id}_${uid}_${tipo === "cancelada" ? "c" : "a"}_${aula.data}_${aula.hora.replace(":", "")}`;
+    const marca = db.collection("emails").doc(chave);
+    try { await marca.create({ tipo, aula: aula.id, aluno: uid, em: FieldValue.serverTimestamp() }); }
+    catch { continue; } // já enviado
+    try {
+      const [perfil, sala] = await Promise.all([
+        db.collection("perfis").doc(uid).get(),
+        db.collection("salas").doc(uid).get().catch(() => null),
+      ]);
+      const a = perfil.data();
+      if (!a?.email) { await marca.delete(); continue; }
+      const link = E.linkDaAula(aula, (sala?.exists && sala.data().link) || salaGeral);
+      const m = E.emailAula(tipo, a, aula, link);
+      const id = await E.enviarEmail({ para: a.email, assunto: m.assunto, html: m.html, texto: m.texto, anexos: m.anexos, responderPara: responder, idem: chave });
+      await marca.update({ resend: id });
+      logger.info(`e-mail "${tipo}" → ${uid} (${id})`);
+    } catch (err) {
+      await marca.delete().catch(() => {});
+      logger.error(`e-mail "${tipo}" → ${uid} falhou`, err.message);
+    }
+  }
+}
+
+export const emailAula = onDocumentWritten(comConta({ document: "agenda/{id}" }), async (ev) => {
+  const antes = dados(ev.data.before), depois = dados(ev.data.after);
+  if (!depois) return;
+  const aula = { id: ev.params.id, duracao: 60, ...depois };
+  const hoje = hojeSP();
+  if (aula.data > somarDias(hoje, JANELA_DIAS)) return; // longe demais: o envio diário cuida
+  const tipo = E.tipoEmailAula(antes, depois, hoje);
+  if (tipo) return emailDeAula(tipo, aula, depois.alunos || []);
+  // mesmo horário, mas entrou aluno novo na aula
+  if (depois.status === "agendada" && depois.data >= hoje && antes) {
+    const novos = E.alunosNovos(antes, depois);
+    if (novos.length) await emailDeAula("agendada", aula, novos);
+  }
+});
+
+export const emailAulasDaSemana = onSchedule(comConta({ schedule: "every day 07:00", timeZone: "America/Sao_Paulo", maxInstances: 1 }), async () => {
+  const hoje = hojeSP();
+  const s = await db.collection("agenda").where("data", ">=", hoje).where("data", "<=", somarDias(hoje, JANELA_DIAS)).get();
+  for (const d of s.docs) {
+    const a = { id: d.id, duracao: 60, ...d.data() };
+    if (a.status === "agendada") await emailDeAula("agendada", a, a.alunos || []); // os já avisados são pulados
+  }
 });
