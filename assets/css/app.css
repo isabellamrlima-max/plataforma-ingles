@@ -1791,3 +1791,10 @@ body.seguindo #pg-ant, body.seguindo #pg-prox { opacity: .35; pointer-events: no
 .sd-info b { overflow-wrap: anywhere; }
 .senha-dlg .whats-previa { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .sd-info { grid-template-columns: 1fr; } }
+.tw-img { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 14px; background: var(--card); }
+.tw-img[hidden] { display: none; }
+.tw-img img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; flex: none; }
+.tw-img > div { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.tw-img small { color: var(--ink-3); font-size: .8rem; line-height: 1.35; }
+.tw-img button[hidden], .tw-img a[hidden] { display: none; }
+button.btn-whats { border: 0; cursor: pointer; }

@@ -180,7 +180,7 @@ if (p) {
     if (b.dataset.whats) {
       const x = posts.find((y) => y.id === b.dataset.whats); if (!x) return;
       const [{ abrirTipWhats }, alunos] = await Promise.all([import("../lib/tip-whats.js"), listarAlunosBasico().catch(() => [])]);
-      return abrirTipWhats(x, alunos, (p.nome || "Isabella").split(" ")[0]);
+      return abrirTipWhats(x, alunos, (p.nome || "Isabella").split(" ")[0], x.imagem ? imgSrc(x.imagem) : "");
     }
     const x = posts.find((y) => y.id === (b.dataset.pub || b.dataset.del));
     if (!x) return;

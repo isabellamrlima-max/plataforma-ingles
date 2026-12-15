@@ -19,13 +19,33 @@ export function numeroWhats(tel) {
   return d.length >= 12 && d.length <= 15 ? d : "";
 }
 
-/** Texto da mensagem (sem saudação): só o convite e o link — o conteúdo fica no app. */
+// "Assistir à cena de Friends" → "assista à cena de Friends" (convite no imperativo)
+const IMPERATIVO = { assistir: "assista", ver: "veja", ouvir: "ouça", escutar: "escute", ler: "leia", jogar: "jogue", fazer: "faça", praticar: "pratique", acessar: "acesse", baixar: "baixe", conferir: "confira" };
+function conviteDoLink(t) {
+  const txt = String(t || "").trim();
+  if (!txt) return "";
+  const [v, ...resto] = txt.split(/\s+/);
+  const imp = IMPERATIVO[v.toLowerCase()];
+  return imp ? [imp, ...resto].join(" ") : `confira: ${txt}`;
+}
+
+/** Texto da mensagem (sem saudação): convite curto e o link — o conteúdo fica no app. */
 export function mensagemTip(post, teacher = "Isabella") {
   const link = `${SITE}aluno-tips.html#post-${post.id}`;
   const titulo = String(post.titulo || "").trim();
-  return post.tipo === "aviso"
-    ? `📣 Tem aviso novo da Teacher ${teacher} no app${titulo ? `: *${titulo}*` : ""}.\n\nVeja aqui 👉 ${link}`
-    : `💡 Veja a *Tip da semana*${titulo ? `: ${titulo}` : ""}!\n\nToque para ver, reagir e comentar 👉 ${link}`;
+  if (post.tipo === "aviso") return `📣 Tem aviso novo da Teacher ${teacher} no app${titulo ? `: *${titulo}*` : ""}.\n\nVeja aqui 👉 ${link}`;
+  const extra = post.link ? conviteDoLink(post.link_texto) || "veja o conteúdo da Tip" : "";
+  return `Check out this week’s tip: *${titulo}*\n${link}\nTire suas dúvidas${extra ? `, ${extra}` : ""} e participe do desafio da semana.\nHope you enjoy it!`;
+}
+
+/** Imagem da Tip como arquivo (para compartilhar junto com o texto). */
+async function arquivoDaImagem(src) {
+  if (!src) return null;
+  try {
+    const b = await (await fetch(src)).blob();
+    const ext = (b.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    return new File([b], `tip-da-semana.${ext}`, { type: b.type || "image/jpeg" });
+  } catch { return null; }
 }
 
 let dlg = null;
@@ -40,10 +60,19 @@ function montar() {
     </div>
     <div class="pv-body">
       <p class="alert warn show tw-oculta" hidden>Esta publicação está <b>oculta</b>: os alunos não conseguem abrir o link até você publicá-la.</p>
+      <div class="tw-img" hidden>
+        <img alt="Imagem da Tip">
+        <div>
+          <b>Com a imagem da Tip</b>
+          <small class="tw-img-dica">Abre o compartilhar do celular: escolha o WhatsApp e a conversa ou grupo. A imagem vai com o texto como legenda.</small>
+          <button class="btn-whats tw-share" type="button">${ICONE_WHATS}Enviar com a imagem</button>
+          <a class="act tw-baixar" download="tip-da-semana.jpg" href="#" hidden>${icon("download")}Baixar imagem</a>
+        </div>
+      </div>
       <label class="lbl" for="tw-texto">Mensagem <small class="hint">(pode editar antes de enviar)</small></label>
       <textarea id="tw-texto" class="tw-texto" rows="9"></textarea>
       <div class="tw-grupo">
-        <a class="btn-whats tw-ir" href="#" target="_blank" rel="noopener">${ICONE_WHATS}Enviar para um grupo ou conversa</a>
+        <a class="btn-whats tw-ir" href="#" target="_blank" rel="noopener">${ICONE_WHATS}<span class="tw-ir-txt">Enviar para um grupo ou conversa</span></a>
         <button class="act" type="button" data-copiar>${icon("copy")}Copiar</button>
       </div>
       <span class="lbl" style="margin-top:18px;display:block">Ou para cada aluno, com o nome</span>
@@ -57,8 +86,8 @@ function montar() {
   return dlg;
 }
 
-/** Abre a janela para a publicação `post`. alunos = [{id, nome, telefone, avatar_url}] */
-export function abrirTipWhats(post, alunos, teacher = "Isabella") {
+/** Abre a janela para a publicação `post`. alunos = [{id, nome, telefone, avatar_url}]; imagem = endereço da imagem da Tip */
+export async function abrirTipWhats(post, alunos, teacher = "Isabella", imagem = "") {
   const d = montar();
   const ta = d.querySelector(".tw-texto");
   const lista = (alunos || []).filter((a) => !String(a.id).startsWith("ext_")).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -101,6 +130,26 @@ export function abrirTipWhats(post, alunos, teacher = "Isabella") {
     try { await navigator.clipboard.writeText(corpo()); toast("Mensagem copiada. Cole no grupo ou na conversa."); }
     catch { toast("Não deu para copiar. Use “Enviar para um grupo ou conversa”."); }
   };
+  // com imagem: compartilhar do celular (WhatsApp recebe imagem + legenda)
+  const bloco = d.querySelector(".tw-img");
+  bloco.hidden = !imagem;
+  d.querySelector(".tw-ir-txt").textContent = imagem ? "Enviar só o texto" : "Enviar para um grupo ou conversa";
+  if (imagem) {
+    bloco.querySelector("img").src = imagem;
+    const arq = await arquivoDaImagem(imagem);
+    const pode = !!(arq && navigator.canShare && navigator.canShare({ files: [arq] }));
+    const share = d.querySelector(".tw-share"), baixar = d.querySelector(".tw-baixar");
+    share.hidden = !pode;
+    baixar.hidden = pode;
+    baixar.href = imagem;
+    d.querySelector(".tw-img-dica").textContent = pode
+      ? "Abre o compartilhar do celular: escolha o WhatsApp e a conversa ou grupo. A imagem vai com o texto como legenda."
+      : "Neste aparelho não dá para mandar a imagem direto. Baixe a imagem, anexe no WhatsApp e cole o texto (use “Copiar”).";
+    share.onclick = async () => {
+      try { await navigator.share({ files: [arq], text: corpo() }); }
+      catch (err) { if (err?.name !== "AbortError") toast("Não deu para compartilhar. Baixe a imagem e cole o texto."); }
+    };
+  }
   atualizar();
   d.showModal();
 }
