@@ -69,6 +69,23 @@ export function daPagina(n, pg) {
   };
 }
 export const vazia = () => ({ campos: {}, cores: {}, tams: {}, textos: {}, tracos: {}, selos: {} });
+const PARTES = ["campos", "cores", "tams", "textos", "tracos", "selos"];
+/**
+ * Junta duas versões de uma página: o que chegou do outro lado (remoto) + o que eu mudei
+ * desde a última versão conhecida (base). Assim nenhuma das duas mudanças se perde.
+ */
+export function mesclar(base, local, remoto) {
+  const r = {};
+  for (const k of PARTES) {
+    const b = base?.[k] || {}, l = local?.[k] || {}, out = { ...(remoto?.[k] || {}) };
+    for (const chave of new Set([...Object.keys(b), ...Object.keys(l)])) {
+      if (canon(l[chave]) === canon(b[chave])) continue;      // eu não mexi: vale o remoto
+      if (chave in l) out[chave] = l[chave]; else delete out[chave];
+    }
+    r[k] = out;
+  }
+  return r;
+}
 /** Compara duas páginas sem depender da ordem das chaves. */
 const canon = (v) => (v && typeof v === "object" && !Array.isArray(v)
   ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}"
@@ -164,7 +181,7 @@ export async function ouvirEstado(id, aoMudar) {
   const { fs, F } = await fb();
   return F.onSnapshot(F.collection(fs, "folhas", id, "estado"), (snap) => {
     snap.docs.forEach((d) => {
-      if (d.metadata?.hasPendingWrites) return; // é a nossa própria escrita a caminho
+      // (inclui as versões com escrita nossa a caminho: elas já trazem o que o outro mudou)
       const pg = d.data();
       aoMudar(pg.n, { campos: pg.campos || {}, cores: pg.cores || {}, tams: pg.tams || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
     });

@@ -3,7 +3,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -126,10 +126,12 @@ if (p) {
     await ouvirImagens(folha.id, (lista) => lousa.setImagens(lista.filter((x) => visivel.has(x.n))));
     await ouvirEstado(folha.id, (n, pg) => {
       if (!visivel.has(n)) return;                 // página ainda não liberada para o aluno
-      if (timers[n]) return;                       // temos mudança nossa a caminho: ela vai junto
+      // junta: o que o outro mudou entra na tela; o que eu mudei (e ainda não foi) continua valendo
       const local = porPagina(lousa.getEstado(), paginas)[n];
+      const junto = mesclar(servidor[n] || vazia(), local, pg);
       servidor[n] = pg;
-      if (!iguais(local, pg)) lousa.setPagina(n, daPagina(n, pg));
+      if (!iguais(local, junto)) lousa.setPagina(n, daPagina(n, junto));
+      if (!iguais(junto, pg) && !timers[n]) gravar(n); // minha parte ainda não está no banco
     });
 
     // concluída / reaberta
