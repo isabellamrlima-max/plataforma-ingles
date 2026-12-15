@@ -206,6 +206,7 @@ if (p) {
       a.criado_em ? `Aluno desde ${new Date(a.criado_em).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}` : ""]
       .filter(Boolean).map((x) => `<span>${x}</span>`).join("");
     renderAvatar($("avatar"), a);
+    $("btn-senha").hidden = String(uid).startsWith("ext_");
     $("link-rel").href = `relatorio.html?aluno=${encodeURIComponent(uid)}`;
     $("nivel").value = a.nivel || "";
     nivelHint(a.nivel);
@@ -217,6 +218,11 @@ if (p) {
     $("nome").textContent = "Aluno não encontrado";
     toast(friendlyError(err));
   }
+
+  $("btn-senha").addEventListener("click", async () => {
+    const { abrirLinkSenha } = await import("../lib/senha-ui.js");
+    abrirLinkSenha({ id: uid, ...dados?.aluno });
+  });
 
   let todosAlunos = null;
   $("btn-enviar-hw").addEventListener("click", async () => {

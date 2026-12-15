@@ -54,6 +54,7 @@ jobs:
           esac
           echo "Banco em: ${LOC:-?} → funções em $REG"
           echo "REGIAO=$REG" > functions/.env
+          echo "CONTA_SERVICO=$(jq -r .client_email "$RUNNER_TEMP/conta.json")" >> functions/.env
           echo "REGIAO=$REG" >> "$GITHUB_ENV"
 
       - name: Instalar e testar

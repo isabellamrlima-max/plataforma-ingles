@@ -1784,3 +1784,10 @@ body.seguindo #pg-ant, body.seguindo #pg-prox { opacity: .35; pointer-events: no
 .tw-busca { width: 100%; margin: 8px 0; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font: inherit; background: var(--card); }
 .whats-row.is-sent { opacity: .6; }
 .act.act-whats svg { width: 15px; height: 15px; color: #1f8a4c; }
+.act-senha { margin-top: 8px; }
+.act-senha svg { width: 15px; height: 15px; }
+.sd-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+.sd-info > div { display: grid; gap: 2px; min-width: 0; }
+.sd-info b { overflow-wrap: anywhere; }
+.senha-dlg .whats-previa { overflow-wrap: anywhere; }
+@media (max-width: 520px) { .sd-info { grid-template-columns: 1fr; } }
