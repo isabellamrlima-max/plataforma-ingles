@@ -252,9 +252,15 @@ function conflito(dados) {
 $("f-ag").addEventListener("submit", async (e) => {
   e.preventDefault();
   const dados = { id: editando, data: $("g-data").value, hora: $("g-hora").value, duracao: Number($("g-dur").value), alunos: seletor.get(), local: $("g-local").value, obs: $("g-obs").value, tema: $("g-tema").value };
-  const say = (m) => { $("g-alert").className = "alert err show"; $("g-alert").textContent = m; };
-  if (!dados.data) return say("Escolha a data.");
-  if (!dados.hora) return say("Escolha o horário.");
+  // o aviso fica no fim do formulário: rola até ele e leva o cursor ao campo com problema
+  const say = (m, campo = null) => {
+    $("g-alert").className = "alert err show"; $("g-alert").textContent = m;
+    if (campo) { campo.focus(); campo.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    else $("g-alert").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    toast(m);
+  };
+  if (!dados.data) return say($("g-data").validity.badInput ? "Complete a data (dia, mês e ano)." : "Escolha a data.", $("g-data"));
+  if (!dados.hora) return say($("g-hora").validity.badInput ? "Complete o horário: faltam os minutos (ex.: 11:00)." : "Escolha o horário.", $("g-hora"));
   if (!dados.alunos.length) return say("Selecione pelo menos um aluno.");
   const old = editando ? itens.find((x) => x.id === editando) : null;
   const jaDada = !editando && $("g-dada").checked;
@@ -614,21 +620,38 @@ if (p) {
     pintarRotina();
     $("dlg-rotina").showModal();
   });
-  $("rt-aluno").addEventListener("change", pintarRotina);
+  $("rt-aluno").addEventListener("change", () => { $("rt-alert").className = "alert"; pintarRotina(); });
   $("rt-add").addEventListener("click", () => $("rt-lista").insertAdjacentHTML("beforeend", linhaRotina()));
   $("rt-lista").addEventListener("click", (e) => { if (e.target.closest("[data-rt-rm]")) e.target.closest(".rt-linha").remove(); });
+  // horário pela metade (ex.: "11:--") não pode ser descartado em silêncio
+  const horaIncompleta = () => {
+    const ruim = [...$("rt-lista").querySelectorAll("[data-k=hora]")].find((i) => i.validity.badInput);
+    if (!ruim) return false;
+    $("rt-alert").className = "alert err show";
+    $("rt-alert").textContent = "Complete o horário: faltam os minutos (ex.: 11:00).";
+    ruim.focus(); ruim.scrollIntoView({ behavior: "smooth", block: "center" });
+    toast("Complete o horário: faltam os minutos.");
+    return true;
+  };
   $("f-rotina").addEventListener("submit", async (e) => {
     e.preventDefault();
     const uid = $("rt-aluno").value;
+    if (horaIncompleta()) return;
     try {
       rotinas[uid] = lerLinhas();
       await salvarRotina(uid, rotinas[uid]);
       toast(`Horário de ${firstName(mapa[uid]?.nome || "aluno")} salvo.`);
+      $("rt-alert").className = "alert ok show";
+      $("rt-alert").textContent = rotinas[uid].length
+        ? "Horário salvo. Para colocar as aulas na agenda, toque em “Agendar as próximas 4 semanas”."
+        : "Horário removido.";
+      $("rt-alert").scrollIntoView({ behavior: "smooth", block: "nearest" });
       $("rt-aluno").querySelector(`option[value="${CSS.escape(uid)}"]`).textContent = `${mapa[uid]?.nome}${rotinas[uid].length ? ` · ${rotinas[uid].map((h) => `${DIAS_ROT[h.dia].slice(0, 3)} ${h.hora}`).join(", ")}` : ""}`;
     } catch (err) { $("rt-alert").className = "alert err show"; $("rt-alert").textContent = friendlyError(err); }
   });
   $("rt-gerar").addEventListener("click", async () => {
     const uid = $("rt-aluno").value;
+    if (horaIncompleta()) return;
     if (lerLinhas().length) { rotinas[uid] = lerLinhas(); await salvarRotina(uid, rotinas[uid]).catch(() => {}); }
     const com = Object.entries(rotinas).filter(([, hs]) => hs.length);
     if (!com.length) { $("rt-alert").className = "alert err show"; $("rt-alert").textContent = "Cadastre o horário de pelo menos um aluno."; return; }
