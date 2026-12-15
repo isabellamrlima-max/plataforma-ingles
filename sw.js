@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v105";
+const CACHE = "ispeak-v106";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -169,7 +169,7 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-// ---------- Avisos no celular (enviados pelo programa diário no GitHub) ----------
+// ---------- Avisos no celular (enviados pelas funções do servidor e pelo lembrete diário) ----------
 self.addEventListener("push", (e) => {
   let d = {};
   try { const j = e.data ? e.data.json() : {}; d = { ...(j.notification || {}), ...(j.data || {}) }; } catch { d = { body: e.data?.text() }; }

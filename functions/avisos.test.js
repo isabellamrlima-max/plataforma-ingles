@@ -1,0 +1,69 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as R from "./avisos.js";
+
+test("Tip publicada avisa todos os alunos uma vez", () => {
+  assert.equal(R.avisoPost(null, { publicado: true, tipo: "tip", titulo: "At ou On", texto: "Natal" }, "p1", ["a", "b"])[0].para.length, 2);
+  assert.equal(R.avisoPost({ publicado: true }, { publicado: true }, "p1", ["a"]).length, 0);
+  assert.equal(R.avisoPost(null, { publicado: false }, "p1", ["a"]).length, 0);
+  assert.match(R.avisoPost({ publicado: false }, { publicado: true, tipo: "aviso", titulo: "Feriado" }, "p1", ["a"])[0].title, /Aviso/);
+});
+
+test("Board: novo, aberto de novo, preparado e importado", () => {
+  const f = { aluno: "a", titulo: "Verb", data: "2026-12-15", hora: "10:00" };
+  assert.match(R.avisoBoard(null, f, "f1")[0].title, /Board novo/);
+  assert.equal(R.avisoBoard(null, { ...f, preparada: true }, "f1").length, 0);
+  assert.match(R.avisoBoard({ ...f, preparada: true }, f, "f1")[0].title, /Board novo/);
+  assert.match(R.avisoBoard({ ...f, aulas: [] }, { ...f, aulas: ["x"] }, "f1")[0].title, /aberto de novo/);
+  assert.equal(R.avisoBoard(f, { ...f, paginas: 3 }, "f1").length, 0);
+  assert.equal(R.avisoBoard(null, { ...f, importado: true }, "f1").length, 0);
+  assert.equal(R.avisoBoard(null, { ...f, aluno: "ext_1" }, "f1").length, 0);
+});
+
+test("Homework na aula: só os novos, não planejada, sem externos", () => {
+  const a = { alunos: ["a", "ext_1"], data: "2026-12-15", homeworks: [{ id: "h1", titulo: "A" }, { id: "h2", titulo: "B" }], homeworks_em: { h1: "t1" } };
+  const r = R.avisoHomeworkAula(null, a, "au");
+  assert.deepEqual(r[0].para, ["a"]); assert.match(r[0].title, /Homework novo: A/);
+  const b = { ...a, homeworks_em: { h1: "t1", h2: "t2" } };
+  assert.match(R.avisoHomeworkAula(a, b, "au")[0].title, /Homework novo: B/);
+  assert.equal(R.avisoHomeworkAula(b, { ...b, tema: "x" }, "au").length, 0);
+  assert.equal(R.avisoHomeworkAula(null, { ...b, planejada: true }, "au").length, 0);
+  assert.match(R.avisoHomeworkAula({ ...b, planejada: true }, b, "au")[0].title, /2 homeworks/);
+});
+
+test("Envio e correção", () => {
+  assert.match(R.avisoEnvio({ alunos: ["a"], homeworks: [{ id: "h", titulo: "T" }], prazo: "2026-12-20" }, "e")[0].body, /prazo 20\/12/);
+  const ent = { aluno: "a", hw: "h", detalhes: [{ id: "q1", pontos: null }, { id: "q2", pontos: 1 }], correcao: { q1: { r: "certo" } }, visto_em: 2, nota_professora: 8.5 };
+  assert.match(R.avisoCorrecao({ ...ent, visto_em: 1 }, ent, "Food")[0].body, /nota 8,5/);
+  assert.equal(R.avisoCorrecao(ent, ent, "Food").length, 0);
+  assert.equal(R.avisoCorrecao({ visto_em: 1 }, { ...ent, correcao: { q2: { r: "certo" } } }, "Food").length, 0); // só automática
+});
+
+test("Comentário: marcados, resposta e teacher sem duplicar", () => {
+  const c = { autor: "a", autor_nome: "Ana Souza", texto: "hi @Bia", mencoes: ["b"], resposta_a: null, resposta_para: null };
+  const r = R.avisoComentario(c, "c1", "t");
+  assert.deepEqual(r.map((x) => x.para[0]), ["b", "t"]);
+  const r2 = R.avisoComentario({ ...c, mencoes: ["t"], resposta_a: "c0", resposta_para: "b" }, "c1", "t");
+  assert.deepEqual(r2.map((x) => x.para[0]), ["t", "b"]);
+  assert.match(r2[0].url, /prof-tips/);
+  assert.equal(R.avisoComentario({ ...c, autor: "t", mencoes: [] }, "c1", "t").length, 0);
+});
+
+test("Reações e edição", () => {
+  const c = { autor: "a", autor_nome: "Ana", texto: "x", mencoes: [], reacoes: {} };
+  const nome = (u) => ({ t: "Isabella Lima", b: "Bia" }[u]);
+  const r = R.avisoComentarioMudou(c, { ...c, reacoes: { t: { e: "❤️" } } }, "c1", "t", nome);
+  assert.equal(r.length, 1); assert.match(r[0].title, /❤️ Isabella reagiu ao seu comentário/);
+  const r2 = R.avisoComentarioMudou(c, { ...c, reacoes: { b: { e: "😂" } } }, "c1", "t", nome);
+  assert.deepEqual(r2.map((x) => x.para[0]), ["a", "t"]);
+  assert.equal(R.avisoComentarioMudou({ ...c, reacoes: { b: { e: "😂" } } }, { ...c, reacoes: {} }, "c1", "t", nome).length, 0);
+  assert.equal(R.avisoComentarioMudou(c, { ...c, mencoes: ["b"] }, "c1", "t", nome)[0].para[0], "b");
+  const p = R.avisoReacaoPost({ reacoes: {} }, { reacoes: { b: { e: "🔥" } } }, "p1", "t", nome, "At ou On");
+  assert.match(p[0].title, /🔥 Bia reagiu à sua Tip/);
+});
+
+test("Corte só a partir de 100%", () => {
+  assert.equal(R.deveCortar({ costAmount: 49.9, budgetAmount: 50 }), false);
+  assert.equal(R.deveCortar({ costAmount: 50, budgetAmount: 50 }), true);
+  assert.equal(R.deveCortar({}), false);
+});

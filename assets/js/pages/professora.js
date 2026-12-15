@@ -16,6 +16,7 @@ setTitle("Área da professora");
 registerSW();
 
 const p = await requireRole("professora");
+if (p) import("../lib/push-ui.js").then((m) => m.oferecerAvisos(p)).catch(() => {}); // avisos no celular (comentários e reações nas Tips)
 if (p) {
 
   document.getElementById("logout").addEventListener("click", logout);

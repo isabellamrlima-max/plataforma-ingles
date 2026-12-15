@@ -1,0 +1,110 @@
+// ============================================================
+// SERVIDOR DO ISPEAK (Cloud Functions, plano Blaze)
+// - Avisos no celular na hora para tudo que aparece no sininho.
+// - Corte automático: se o gasto do mês passar do orçamento, desliga o faturamento.
+// Publicado pelo GitHub (workflow "Funções"); as regras de quem avisar estão em avisos.js.
+// ============================================================
+import { setGlobalOptions, logger } from "firebase-functions";
+import { onDocumentWritten, onDocumentCreated, onDocumentUpdated } from "firebase-functions/firestore";
+import { onMessagePublished } from "firebase-functions/pubsub";
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
+import * as R from "./avisos.js";
+
+const REGIAO = process.env.REGIAO || "southamerica-east1";
+setGlobalOptions({ region: REGIAO, maxInstances: 3, memory: "256MiB", timeoutSeconds: 60 });
+initializeApp();
+const db = getFirestore();
+const SITE = "https://ispeakbyisabella.com.br/";
+
+// ---------- quem é quem (guardado por alguns minutos) ----------
+let cache = { em: 0, teacher: null, alunos: [], nomes: {} };
+async function pessoas() {
+  if (Date.now() - cache.em < 5 * 60e3) return cache;
+  const s = await db.collection("perfis").get();
+  const nomes = {}; let teacher = null; const alunos = [];
+  s.forEach((d) => { const p = d.data(); nomes[d.id] = p.nome || ""; if (p.papel === "professora") teacher = d.id; else if (p.papel === "aluno") alunos.push(d.id); });
+  cache = { em: Date.now(), teacher, alunos, nomes };
+  return cache;
+}
+
+// ---------- envio ----------
+async function enviar(avisos, autor = null) {
+  for (const a of avisos) {
+    const para = [...new Set(a.para)].filter((u) => u && u !== autor);
+    for (const uid of para) {
+      const ref = db.collection("push").doc(uid);
+      const d = await ref.get();
+      const tokens = (d.exists ? d.data().tokens || [] : []).filter(Boolean);
+      if (!tokens.length) continue;
+      const r = await getMessaging().sendEachForMulticast({
+        tokens,
+        data: { title: a.title, body: a.body, url: a.url, tag: a.tag },
+        webpush: { headers: { Urgency: "high", TTL: "86400" }, fcmOptions: { link: SITE + a.url } },
+      });
+      const mortos = r.responses.map((x, i) => (!x.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(x.error?.code || "") ? tokens[i] : null)).filter(Boolean);
+      if (mortos.length) await ref.update({ tokens: FieldValue.arrayRemove(...mortos) }).catch(() => {});
+      logger.info(`aviso "${a.tag}" → ${uid}: ${r.successCount}/${tokens.length}`);
+    }
+  }
+}
+const dados = (snap) => (snap?.exists ? snap.data() : null);
+
+// ---------- gatilhos ----------
+export const avisoPost = onDocumentWritten("posts/{id}", async (ev) => {
+  const { alunos } = await pessoas();
+  await enviar(R.avisoPost(dados(ev.data.before), dados(ev.data.after), ev.params.id, alunos));
+});
+
+export const avisoBoard = onDocumentWritten("folhas/{id}", async (ev) => {
+  await enviar(R.avisoBoard(dados(ev.data.before), dados(ev.data.after), ev.params.id));
+});
+
+export const avisoHomeworkAula = onDocumentWritten("aulas/{id}", async (ev) => {
+  await enviar(R.avisoHomeworkAula(dados(ev.data.before), dados(ev.data.after), ev.params.id));
+});
+
+export const avisoEnvio = onDocumentCreated("envios/{id}", async (ev) => {
+  await enviar(R.avisoEnvio(dados(ev.data), ev.params.id));
+});
+
+export const avisoCorrecao = onDocumentUpdated("entregas/{id}", async (ev) => {
+  const depois = dados(ev.data.after);
+  if (!depois?.hw || !depois.visto_em) return;
+  const hw = await db.collection("homeworks").doc(depois.hw).get().catch(() => null);
+  await enviar(R.avisoCorrecao(dados(ev.data.before), depois, hw?.exists ? hw.data().titulo : ""));
+});
+
+export const avisoComentario = onDocumentCreated("comentarios/{id}", async (ev) => {
+  const c = dados(ev.data); const { teacher } = await pessoas();
+  await enviar(R.avisoComentario(c, ev.params.id, teacher), c?.autor);
+});
+
+export const avisoComentarioMudou = onDocumentUpdated("comentarios/{id}", async (ev) => {
+  const { teacher, nomes } = await pessoas();
+  await enviar(R.avisoComentarioMudou(dados(ev.data.before), dados(ev.data.after), ev.params.id, teacher, (u) => nomes[u]));
+});
+
+export const avisoReacaoTip = onDocumentWritten("reacoes/{post}", async (ev) => {
+  const { teacher, nomes } = await pessoas();
+  const post = await db.collection("posts").doc(ev.params.post).get().catch(() => null);
+  await enviar(R.avisoReacaoPost(dados(ev.data.before), dados(ev.data.after), ev.params.post, teacher, (u) => nomes[u], post?.exists ? post.data().titulo : ""));
+});
+
+// ---------- corte automático do faturamento ----------
+// O orçamento "ISpeak" publica no tópico "orcamento-ispeak". Passou de 100%? Desliga o faturamento
+// do projeto (o app volta ao plano grátis; as funções param até religar o Blaze no console).
+export const cortarFaturamento = onMessagePublished({ topic: "orcamento-ispeak", maxInstances: 1 }, async (ev) => {
+  const msg = ev.data.message.json || {};
+  logger.info("orçamento", { custo: msg.costAmount, orcamento: msg.budgetAmount, moeda: msg.currencyCode });
+  if (!R.deveCortar(msg)) return;
+  const projeto = process.env.GCLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || "{}").projectId;
+  const { CloudBillingClient } = await import("@google-cloud/billing");
+  const billing = new CloudBillingClient();
+  const nome = `projects/${projeto}`;
+  const [info] = await billing.getProjectBillingInfo({ name: nome });
+  if (!info.billingEnabled) { logger.info("faturamento já está desligado"); return; }
+  await billing.updateProjectBillingInfo({ name: nome, projectBillingInfo: { billingAccountName: "" } });
+  logger.warn(`FATURAMENTO DESLIGADO: gasto ${msg.costAmount} ${msg.currencyCode} passou do orçamento ${msg.budgetAmount}.`);
+});

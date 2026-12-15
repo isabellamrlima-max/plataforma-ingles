@@ -1,0 +1,76 @@
+# ============================================================
+# Publica as funções do servidor (pasta functions/) no Firebase — plano Blaze.
+# Roda sozinho quando algo em functions/ muda; dá para rodar na mão em
+# Actions → Funções → Run workflow. Usa o segredo FIREBASE_SERVICE_ACCOUNT.
+# ============================================================
+name: Funções
+
+on:
+  push:
+    branches: [main]
+    paths: ["functions/**", "firebase.json", ".github/workflows/funcoes.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: funcoes
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Credenciais
+        run: |
+          printf '%s' "$CONTA" > "$RUNNER_TEMP/conta.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/conta.json" >> "$GITHUB_ENV"
+          echo "PROJETO=$(jq -r .project_id "$RUNNER_TEMP/conta.json")" >> "$GITHUB_ENV"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/conta.json" --quiet
+        env:
+          CONTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Ligar as APIs necessárias
+        run: |
+          gcloud services enable cloudfunctions.googleapis.com cloudbuild.googleapis.com \
+            artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com \
+            pubsub.googleapis.com cloudbilling.googleapis.com cloudscheduler.googleapis.com \
+            fcm.googleapis.com --project "$PROJETO"
+
+      - name: Região (a mesma do banco)
+        run: |
+          LOC=$(gcloud firestore databases describe --database="(default)" --project "$PROJETO" --format="value(locationId)" 2>/dev/null || true)
+          case "$LOC" in
+            nam5) REG=us-central1 ;;
+            eur3) REG=europe-west1 ;;
+            "") REG=southamerica-east1 ;;
+            *) REG="$LOC" ;;
+          esac
+          echo "Banco em: ${LOC:-?} → funções em $REG"
+          echo "REGIAO=$REG" > functions/.env
+          echo "REGIAO=$REG" >> "$GITHUB_ENV"
+
+      - name: Instalar e testar
+        working-directory: functions
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+      - name: Publicar
+        run: |
+          publicar() { npx --yes firebase-tools@15 deploy --only functions --project "$PROJETO" --force --non-interactive; }
+          # na primeira vez o Google às vezes ainda está terminando de preparar as permissões
+          publicar || { echo "Tentando de novo em 90 s…"; sleep 90; publicar; }
+
+      - name: Apagar cópias antigas automaticamente (sem custo de armazenamento)
+        run: npx --yes firebase-tools@15 functions:artifacts:setpolicy --location "$REGIAO" --days 1 --force --project "$PROJETO" || echo "não deu para ajustar a limpeza agora"
+
+      - name: Apagar credenciais
+        if: always()
+        run: rm -f "$RUNNER_TEMP/conta.json"

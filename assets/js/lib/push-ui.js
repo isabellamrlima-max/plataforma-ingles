@@ -1,8 +1,8 @@
 // ============================================================
-// AVISOS NO CELULAR — o aluno ativa uma vez e passa a receber
-// lembretes (ex.: pagamento em aberto) mesmo com o app fechado.
-// O envio é feito todo dia por um programa no GitHub (scripts/lembretes.mjs),
-// que lê os aparelhos em push/<uid>.
+// AVISOS NO CELULAR — aluno e teacher ativam uma vez e passam a receber
+// os avisos mesmo com o app fechado. Quem envia: as funções do servidor
+// (functions/index.js, na hora) e o lembrete diário de pagamento (scripts/lembretes.mjs).
+// Os aparelhos ficam em push/<uid>.
 // ============================================================
 import { VAPID_KEY } from "../config.js";
 import { mensageria } from "./firebase.js";
@@ -50,7 +50,9 @@ export async function oferecerAvisos(p) {
       <b>Receba os avisos no celular</b>
       <span>${precisaInstalar
         ? "No iPhone, primeiro instale o app: no Safari toque em Compartilhar → “Adicionar à Tela de Início”. Depois abra pelo ícone e ative aqui."
-        : "Lembretes de aula e de pagamento chegam mesmo com o app fechado."}</span>
+        : p.papel === "professora"
+          ? "Comentários, marcações e reações nas Tips chegam na hora, mesmo com o app fechado."
+          : "Homework novo, Board, correção, Tips e comentários chegam na hora, mesmo com o app fechado."}</span>
     </div>
     <div class="avisos-acoes">
       ${precisaInstalar ? "" : `<button class="btn btn-primary" type="button" id="avisos-sim">Ativar avisos</button>`}
