@@ -166,9 +166,9 @@ export async function instalarSininho(perfil) {
       }
       if (p.tipo === "comentario") {
         return `<a class="bell-item ${classe(p, ids)}" data-id="${esc(p.id)}" href="${perfil.papel === "professora" ? "prof-tips" : "aluno-tips"}.html${esc(p.link)}">
-          <span class="bell-ico cmt"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg></span>
+          <span class="bell-ico coment"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg></span>
           <span class="bell-txt">
-            <span class="bell-meta"><span class="bell-tag cmt">${p.id.startsWith("rx") ? "Reação" : "Comentário"}</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
+            <span class="bell-meta"><span class="bell-tag coment">${p.id.startsWith("rx") ? "Reação" : "Comentário"}</span>${quando(p.publicado_em)}${classe(p, ids) === "is-new" ? '<span class="bell-dot" aria-label="não vista"></span>' : ""}</span>
             <b>${esc(p.titulo)}</b>
             <span class="bell-prev">${esc(p.texto)}</span>
             <span class="bell-btn">${p.cid ? "Ver e responder" : "Ver a Tip"}</span>
