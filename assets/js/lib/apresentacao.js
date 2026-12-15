@@ -9,7 +9,8 @@ export function ligarApresentacao(lousa) {
   const box = $("apres");
   if (!box || !$("btn-tela")) return;
   let t = null;
-  const paginas = () => [...box.querySelectorAll(".lousa-pg")];
+  // só as páginas que aparecem (na aula, o aluno que segue a professora vê uma só)
+  const paginas = () => [...box.querySelectorAll(".lousa-pg")].filter((x) => x.getClientRects().length);
   const ativa = () => box.classList.contains("is-apresentacao");
   const irPara = (n, suave = true) => {
     const el = box.querySelector(`.lousa-pg[data-n="${n}"]`);
@@ -33,7 +34,8 @@ export function ligarApresentacao(lousa) {
     const l = paginas(), n = atual();
     const i = Math.max(0, l.findIndex((x) => Number(x.dataset.n) === n));
     if (document.activeElement !== $("pg-ir")) $("pg-ir").value = String(l[i]?.dataset.n ?? i + 1);
-    $("pg-tot").textContent = `/ ${Number(l[l.length - 1]?.dataset.n) || l.length}`;
+    const todas = box.querySelectorAll(".lousa-pg"); // total real, mesmo com páginas escondidas
+    $("pg-tot").textContent = `/ ${Number(todas[todas.length - 1]?.dataset.n) || todas.length}`;
     $("pg-ant").disabled = i <= 0;
     $("pg-prox").disabled = i >= l.length - 1;
   };
@@ -81,6 +83,7 @@ export function ligarApresentacao(lousa) {
   const toastPagina = () => { ir.classList.add("is-erro"); setTimeout(() => ir.classList.remove("is-erro"), 900); };
   addEventListener("scroll", () => { if (!ativa()) { clearTimeout(t); t = setTimeout(numero, 80); } }, { passive: true });
   requestAnimationFrame(numero);
+  document.addEventListener("pagina-guia", () => requestAnimationFrame(numero)); // a professora mudou de página
   $("pg-ant").addEventListener("click", () => passo(-1));
   $("pg-prox").addEventListener("click", () => passo(1));
   // Esc do navegador sai da tela cheia: sai do modo apresentação junto

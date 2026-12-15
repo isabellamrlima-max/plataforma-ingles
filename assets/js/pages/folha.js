@@ -283,11 +283,12 @@ if (p) {
         document.querySelectorAll(".lousa-pg.is-guia").forEach((el) => { if (Number(el.dataset.n) !== n) el.classList.remove("is-guia"); });
         const aviso = $("guia-aviso");
         aviso.hidden = !n;
-        if (!n) { atual = null; return; }
+        if (!n) { if (atual !== null) document.dispatchEvent(new Event("pagina-guia")); atual = null; return; }
         const el = document.querySelector(`.lousa-pg[data-n="${n}"]`);
         el.classList.add("is-guia");
         aviso.textContent = `Acompanhando a teacher · página ${n}`;
         if (n !== atual) { atual = n; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        document.dispatchEvent(new Event("pagina-guia")); // número da página na barra
       };
       await ouvirPresenca(folha.id, (x) => { guia = x; aplicar(); }, "professora");
       setInterval(aplicar, 10000);

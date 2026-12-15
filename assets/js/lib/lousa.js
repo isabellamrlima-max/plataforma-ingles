@@ -676,6 +676,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       const meio = innerHeight / 2;
       let melhor = null, dist = Infinity;
       for (const el of raiz.querySelectorAll(".lousa-pg")) {
+        if (!el.getClientRects().length) continue; // página escondida (aluno seguindo a professora)
         const r = el.getBoundingClientRect();
         const d = r.top <= meio && r.bottom >= meio ? 0 : Math.min(Math.abs(r.top - meio), Math.abs(r.bottom - meio));
         if (d < dist) { dist = d; melhor = el; }
