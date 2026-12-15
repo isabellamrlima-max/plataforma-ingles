@@ -4,6 +4,7 @@ import { esc, icon } from "../lib/questoes.js";
 import { instalarComentarios } from "../lib/comentarios-ui.js";
 import { sincronizarAlunos } from "../lib/comunidade-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
+import { ICONE_WHATS } from "../lib/whats-ui.js";
 
 let comentariosUi = null;
 const abertos = new Set(); // publicações com o texto todo à mostra
@@ -57,6 +58,7 @@ function render() {
       <div class="hw-actions">
         <button class="act primary" type="button" data-edit="${x.id}">${icon("edit")}Editar</button>
         <button class="act" type="button" data-pub="${x.id}">${x.publicado ? "Ocultar" : "Publicar"}</button>
+        <button class="act act-whats" type="button" data-whats="${x.id}">${ICONE_WHATS}WhatsApp</button>
         <button class="act danger" type="button" data-del="${x.id}">${icon("trash")}Excluir</button>
       </div>
       ${x.tipo === "tip" && x.publicado ? `<section class="cmts" data-cmts="${esc(x.id)}" aria-label="Comentários dos alunos"></section>` : ""}
@@ -175,6 +177,11 @@ if (p) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.edit) return editar(b.dataset.edit);
+    if (b.dataset.whats) {
+      const x = posts.find((y) => y.id === b.dataset.whats); if (!x) return;
+      const [{ abrirTipWhats }, alunos] = await Promise.all([import("../lib/tip-whats.js"), listarAlunosBasico().catch(() => [])]);
+      return abrirTipWhats(x, alunos, (p.nome || "Isabella").split(" ")[0]);
+    }
     const x = posts.find((y) => y.id === (b.dataset.pub || b.dataset.del));
     if (!x) return;
     try {
