@@ -127,7 +127,7 @@ function renderGrade(hoje) {
     const nf = Math.max(1, faixas.length);
     return pos.map(({ a, ini, fim, k }) => {
       const y = yDe(ini), alt = Math.max(30, yDe(fim) - y - 4);
-      return `<div class="ag-aula st-${a.status} ${alt < 70 ? "is-curta" : ""} ${nf > 1 ? "is-estreita" : ""}" style="top:${y + 2}px;height:${alt}px;left:calc(${d.i} * 100% / 7 + ${k} * 100% / 7 / ${nf} + 4px);width:calc(100% / 7 / ${nf} - 8px)">
+      return `<div class="ag-aula st-${a.status} ${a.alunos.length && a.alunos.every(ehExterno) ? "is-ext" : ""} ${alt < 70 ? "is-curta" : ""} ${nf > 1 ? "is-estreita" : ""}" style="top:${y + 2}px;height:${alt}px;left:calc(${d.i} * 100% / 7 + ${k} * 100% / 7 / ${nf} + 4px);width:calc(100% / 7 / ${nf} - 8px)">
         <button type="button" class="ag-aula-btn" data-item="${a.id}">
           <strong>${esc(nomes(a.alunos))}</strong>
           <span class="ag-aula-hora">${a.hora} – ${horaFim(a.hora, a.duracao)}</span>
@@ -156,7 +156,8 @@ function render() {
   $("wk-today").classList.toggle("is-atual", segunda === segundaDe(hojeTexto()));
   const temSt = new Set(itens.map((x) => x.status));
   $("ag-legenda").innerHTML = ["realizada", "agendada", "falta", "cancelada"].filter((s) => s === "realizada" || s === "agendada" || temSt.has(s))
-    .map((s) => `<span class="ag-leg st-${s}"><i></i>${ROTULO_ST[s]}</span>`).join("");
+    .map((s) => `<span class="ag-leg st-${s}"><i></i>${ROTULO_ST[s]}</span>`).join("")
+    + (itens.some((x) => x.status === "agendada" && x.alunos.length && x.alunos.every(ehExterno)) ? `<span class="ag-leg st-ext"><i></i>Sem app</span>` : "");
   history.replaceState(null, "", segunda === segundaDe(hojeTexto()) ? location.pathname : `?semana=${segunda}`);
 
   const hoje = hojeTexto();
@@ -171,7 +172,7 @@ function render() {
         <button class="day-add" type="button" data-add="${dia}" aria-label="Agendar em ${longa(dia)}">${icon("plus")}</button>
       </header>
       ${doDia.length ? doDia.map((a) => `
-        <div class="slot-wrap st-${a.status}">
+        <div class="slot-wrap st-${a.status} ${a.alunos.length && a.alunos.every(ehExterno) ? "is-ext" : ""}">
         <button type="button" class="slot st-${a.status}" data-item="${a.id}">
           <span class="slot-time">${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></span>
           <span class="slot-who">

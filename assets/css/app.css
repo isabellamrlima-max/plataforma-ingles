@@ -1798,3 +1798,7 @@ body.seguindo #pg-ant, body.seguindo #pg-prox { opacity: .35; pointer-events: no
 .tw-img small { color: var(--ink-3); font-size: .8rem; line-height: 1.35; }
 .tw-img button[hidden], .tw-img a[hidden] { display: none; }
 button.btn-whats { border: 0; cursor: pointer; }
+/* Agenda: aulas de alunos sem app (externos) em lilás */
+.ag-aula.is-ext.st-agendada, .ag-leg.st-ext { --ag-bg: #e4d8f4; --ag-tag: #d1bfec; --ag-ink: #1e1b1b; }
+.slot-wrap.is-ext.st-agendada { background: #efe7fa; border-left-color: #7b5ea7; }
+.slot-wrap.is-ext.st-agendada:hover { background: #e4d8f4; }
