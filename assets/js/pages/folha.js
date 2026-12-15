@@ -79,8 +79,10 @@ if (p) {
     let gravando = 0;
     const sync = (t) => { $("sync").textContent = t; };
 
+    // grava em pedacinhos enquanto a pessoa digita (no máximo ~3 vezes por segundo),
+    // para o outro lado ver o texto aparecendo quase junto, e não só no fim
     function gravar(n) {
-      clearTimeout(timers[n]);
+      if (timers[n]) return; // já tem gravação marcada: ela leva o que mudar até lá
       timers[n] = setTimeout(async () => {
         delete timers[n];
         const atual = porPagina(lousa.getEstado(), paginas)[n];
@@ -91,7 +93,7 @@ if (p) {
         try { await salvarPagina(folha.id, n, antes, atual); sync("Salvo"); }
         catch (err) { servidor[n] = antes; sync("Não salvou"); toast(friendlyError(err)); }
         finally { gravando--; }
-      }, 350);
+      }, 300);
     }
 
     lousa = montarLousa($("paginas"), paginas, {
