@@ -25,4 +25,4 @@ export const FIREBASE_CONFIG = {
 
 // Google Agenda: "ID do cliente" OAuth (tipo Aplicativo da Web) criado no Google Cloud.
 // É público (vai no navegador), como a chave do Firebase. Vazio = botão mostra como configurar.
-export const GOOGLE_CLIENT_ID = "";
+export const GOOGLE_CLIENT_ID = "1029280543684-77p80dol9473dnj71e3sehbcdn25ph0v.apps.googleusercontent.com";
