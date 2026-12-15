@@ -177,7 +177,9 @@ async function send() {
     hw.entrega = { ...(hw.entrega || {}), nota: res.nota, nota_professora: null, comentario: hw.entrega?.comentario || "" };
     $("questions").querySelectorAll(".locked-note").forEach((n) => n.remove());
     $("questions").querySelectorAll(".is-locked").forEach((n) => n.classList.remove("is-locked"));
-    mostrarCorrecao($("questions"), hw.questoes, res);
+    // gabarito só quando todas as questões corrigidas automaticamente estiverem 100% certas
+    const tudoCerto = res.detalhes.every((d) => d.pontos === null || d.pontos >= 1);
+    mostrarCorrecao($("questions"), hw.questoes, res, { revelar: tudoCerto });
     sent = true;
     setUnsaved(false);
     $("autosave").textContent = "";

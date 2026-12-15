@@ -276,8 +276,11 @@ export function lerTodas(root) {
   return out;
 }
 
-/** Mostra certo/errado e a resposta correta depois do envio. */
-export function mostrarCorrecao(root, questoes, resultado) {
+/**
+ * Mostra certo/errado depois do envio.
+ * revelar=false (aluno que ainda não acertou tudo): marca só o que errou, sem mostrar a resposta certa.
+ */
+export function mostrarCorrecao(root, questoes, resultado, { revelar = true } = {}) {
   const byId = Object.fromEntries(resultado.detalhes.map((d) => [d.id, d]));
   root.querySelectorAll(".q").forEach((el) => {
     const q = questoes.find((x) => x.id === el.dataset.q);
@@ -296,10 +299,10 @@ export function mostrarCorrecao(root, questoes, resultado) {
         const correctVal = q.tipo === "vf" ? String(g.valor) : String(g.correta);
         el.querySelectorAll("input[type=radio]").forEach((r) => {
           const lab = r.closest("label");
-          if (r.value === correctVal) lab.classList.add("right");
+          if (r.value === correctVal && (revelar || r.checked)) lab.classList.add("right");
           else if (r.checked) lab.classList.add("wrong");
         });
-        if (state !== "ok") resp = q.tipo === "vf" ? (g.valor ? "True" : "False")
+        if (state !== "ok" && revelar) resp = q.tipo === "vf" ? (g.valor ? "True" : "False")
           : q.tipo === "multipla" ? esc(d.opcoes?.[g.correta]) : esc(d.imagens?.[g.correta]?.legenda || "a imagem destacada");
         break;
       }
@@ -308,25 +311,26 @@ export function mostrarCorrecao(root, questoes, resultado) {
           const alts = g.lacunas?.[i] || [];
           const ok = alts.some((a) => normalizar(a) === normalizar(inp.value));
           inp.classList.add(ok ? "right" : "wrong");
-          if (!ok) inp.insertAdjacentHTML("afterend", `<span class="gap-fix">${esc(alts[0] || "")}</span>`);
+          if (!ok && revelar) inp.insertAdjacentHTML("afterend", `<span class="gap-fix">${esc(alts[0] || "")}</span>`);
         });
         break;
       case "associar":
         el.querySelectorAll("[data-pair]").forEach((s, i) => {
           const ok = s.value !== "" && Number(s.value) === g.pares?.[i];
           s.classList.add(ok ? "right" : "wrong");
-          if (!ok) s.insertAdjacentHTML("afterend", `<span class="match-fix">${icon("check")}${esc(d.direita?.[g.pares?.[i]])}</span>`);
+          if (!ok && revelar) s.insertAdjacentHTML("afterend", `<span class="match-fix">${icon("check")}${esc(d.direita?.[g.pares?.[i]])}</span>`);
         });
         break;
       case "ordenar":
-        if (state !== "ok") resp = esc(g.frase);
+        if (state !== "ok" && revelar) resp = esc(g.frase);
         break;
     }
 
     const label = { ok: "Correct!", part: `Quase lá · ${Math.round(pts * 100)}%`, bad: "Incorrect", wait: "Aguardando correção da teacher" }[state];
     const fb = el.querySelector(".q-feedback");
     fb.hidden = false;
-    fb.innerHTML = `<b>${label}</b>${resp ? `<span>Resposta: ${resp}</span>` : ""}`;
+    const dica = !revelar && (state === "bad" || state === "part") ? "Tente de novo — a resposta certa aparece quando você acertar todas." : "";
+    fb.innerHTML = `<b>${label}</b>${resp ? `<span>Resposta: ${resp}</span>` : dica ? `<span>${dica}</span>` : ""}`;
   });
 }
 
