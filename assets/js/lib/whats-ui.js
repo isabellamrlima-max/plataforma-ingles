@@ -38,13 +38,15 @@ function montar() {
 /** Abre a janela para a aula `aula`. alunos = lista básica com nome e telefone. */
 export async function abrirWhats(aula, alunos, tipo = "agendada") {
   const d = montar();
-  let link = "";
-  if (tipo === "link") {
-    link = linkDaAula(aula, await lerSala().catch(() => ""));
-    if (!link) { toast("Cadastre o link da sala do Teams na Agenda (botão “Sala Teams”)."); return; }
-  }
   const quem = aula.alunos.map((uid) => alunos.find((a) => a.id === uid) || { id: uid, nome: "Aluno" });
-  const texto = (a) => (tipo === "link" ? mensagens.link(a, aula, link) : mensagens[tipo](a, aula));
+  // link: o da aula ("Local ou link") > o link próprio do aluno > o link geral
+  let geral = "";
+  const linkDe = (a) => linkDaAula(aula, a.sala || geral);
+  if (tipo === "link") {
+    geral = await lerSala().catch(() => "");
+    if (quem.some((a) => !linkDe(a))) { toast("Cadastre o link do Teams do aluno (ou o link geral) na Agenda, em “Sala Teams”."); return; }
+  }
+  const texto = (a) => (tipo === "link" ? mensagens.link(a, aula, linkDe(a)) : mensagens[tipo](a, aula));
   d.querySelector(".wd-title").textContent = TITULOS[tipo];
   d.querySelector(".wd-previa").textContent = texto(quem[0]);
   d.querySelector(".wd-lista").innerHTML = quem.map((a) => {

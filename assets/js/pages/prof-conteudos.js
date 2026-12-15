@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName, setUnsaved } from "../lib/core.js";
-import { listarAlunosBasico } from "../lib/alunos-api.js";
+import { listarParaAgenda } from "../lib/externos-api.js";
 import { listarAulas, salvarAula, excluirAula } from "../lib/aulas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
@@ -227,7 +227,7 @@ if (p) {
   $("logout").addEventListener("click", logout);
   $("a-data").value = hoje();
   $("a-hora").value = agoraHora();
-  try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
+  try { alunos = await listarParaAgenda(); } catch (err) { toast(friendlyError(err)); }
   seletor = criarSeletor("pick", alunos, { aoMudar: () => setUnsaved(true) });
   let banco = [];
   try { banco = await listarTodos(); } catch { /* sem banco: a busca mostra vazio */ }

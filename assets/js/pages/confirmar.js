@@ -1,6 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { obterItem, responderConfirmacao, deTexto, horaFim, hojeTexto } from "../lib/agenda-api.js";
 import { lerSala, linkDaAula } from "../lib/rotina-api.js";
+import { minhaSala } from "../lib/externos-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
 setTitle("Confirmar aula");
@@ -12,7 +13,11 @@ const id = new URLSearchParams(location.search).get("id");
 
 async function pintar() {
   let a = null, sala = "";
-  try { [a, sala] = await Promise.all([obterItem(id), lerSala().catch(() => "")]); } catch (err) { toast(friendlyError(err)); }
+  try {
+    let propria = "";
+    [a, sala, propria] = await Promise.all([obterItem(id), lerSala().catch(() => ""), p?.id ? minhaSala(p.id) : ""]);
+    sala = propria || sala;
+  } catch (err) { toast(friendlyError(err)); }
   if (!a || !a.alunos.includes(p.id)) { $("box").innerHTML = `<div class="empty"><strong>Aula não encontrada</strong>Ela pode ter sido remarcada. Veja suas próximas aulas.</div>`; return; }
   const quando = `${a.data === hojeTexto() ? "Hoje, " : ""}${deTexto(a.data).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}`;
   const resp = a.confirmacoes?.[p.id];

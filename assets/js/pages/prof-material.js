@@ -146,7 +146,8 @@ if (p && mat) {
     $("u-aulas").innerHTML = `<p class="hint">Carregando aulas…</p>`;
     dlg.showModal();
     const h = hojeTexto();
-    try { aulasAgenda = (await listarPeriodo(somarDias(h, -14), somarDias(h, 14))).filter((x) => x.status !== "cancelada" && x.alunos.length); }
+    try { aulasAgenda = (await listarPeriodo(somarDias(h, -14), somarDias(h, 14))).map((x) => ({ ...x, alunos: x.alunos.filter((u) => !String(u).startsWith("ext_")) })) // aluno sem app não usa Board
+      .filter((x) => x.status !== "cancelada" && x.alunos.length); }
     catch (err) { aulasAgenda = []; toast(friendlyError(err)); }
     // hoje primeiro, depois as próximas, depois as que já passaram (da mais recente)
     const peso = (x) => (x.data === h ? 0 : x.data > h ? 1 : 2);

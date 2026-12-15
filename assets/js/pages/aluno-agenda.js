@@ -3,6 +3,7 @@ import { minhaAgenda, CONSOME, deTexto, hojeTexto, somarDias, horaFim, ehLink, l
 import { esc, icon } from "../lib/questoes.js";
 import { folhasDoAluno, visiveisAoAluno, daAula } from "../lib/folhas-api.js";
 import { lerSala, linkDaAula } from "../lib/rotina-api.js";
+import { minhaSala } from "../lib/externos-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
 setTitle("Próximas aulas");
@@ -23,7 +24,11 @@ if (p) {
   let todas = [];
   try { todas = await minhaAgenda(p.id, { todas: true }); } catch (err) { toast(friendlyError(err)); }
   let boards = [], sala = "";
-  try { [boards, sala] = await Promise.all([folhasDoAluno(p.id).then(visiveisAoAluno), lerSala().catch(() => "")]); } catch {}
+  try {
+    let propria = "";
+    [boards, sala, propria] = await Promise.all([folhasDoAluno(p.id).then(visiveisAoAluno), lerSala().catch(() => ""), minhaSala(p.id)]);
+    sala = propria || sala; // o link próprio do aluno vale mais que o geral
+  } catch {}
   const boardsDe = (a) => boards.filter((f) => daAula(f, a.id))
     .map((f) => `<a class="btn btn-soft" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}Abrir meu Board</a>`).join("");
   const aulas = todas.filter((a) => !CONSOME.includes(a.status) && a.data >= hojeTexto());

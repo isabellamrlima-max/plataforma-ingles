@@ -269,6 +269,34 @@ service cloud.firestore {
     }
 
     // Horário de costume de cada aluno (para agendar o mês de uma vez)
+    // Google Agenda: qual agenda "ISpeak" da conta Google da professora recebe as aulas
+    match /config/gcal {
+      allow get: if professora();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['calendar_id', 'atualizado_em'])
+        && texto(request.resource.data.calendar_id, 300);
+    }
+    // Alunos sem acesso ao app (só aparecem na Agenda da professora)
+    match /externos/{id} {
+      allow get, list: if professora();
+      allow create, update: if professora() && id.matches('^ext_[a-z0-9]{6,30}$')
+        && request.resource.data.keys().hasOnly(['nome', 'telefone', 'empresa', 'ativo', 'criado_em', 'atualizado_em'])
+        && texto(request.resource.data.nome, 120)
+        && textoOuNulo(request.resource.data.get('telefone', null), 30)
+        && textoOuNulo(request.resource.data.get('empresa', ''), 80)
+        && request.resource.data.get('ativo', true) is bool;
+      allow delete: if professora();
+    }
+    // Link fixo da aula (Teams) de cada aluno: a professora define; o aluno lê o próprio
+    match /salas/{id} {
+      allow get: if professora() || eu(id);
+      allow list: if professora();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['link', 'atualizado_em'])
+        && texto(request.resource.data.link, 500) && request.resource.data.link.matches('^https?://.*');
+      allow delete: if professora();
+    }
+
     match /rotinas/{uid} {
       allow get, list: if professora();
       allow create, update: if professora()

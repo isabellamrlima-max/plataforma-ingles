@@ -1,5 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
-import { listarAlunosBasico } from "../lib/alunos-api.js";
+import * as gcal from "../lib/gcal.js";
+import { listarParaAgenda, listarExternos, salvarExterno, excluirExterno, listarSalas, salvarSalaDoAluno, ehExterno } from "../lib/externos-api.js";
 import {
   STATUS, listarPeriodo, salvarItem, definirStatus, excluirItem, copiarSemanaAnterior,
   hojeTexto, segundaDe, somarDias, deTexto, horaFim, ehLink,
@@ -34,6 +35,7 @@ let alunos = [];
 let mapa = {};
 let editando = null;
 let seletor = null;
+let agendaMudou = () => {}; // Google Agenda: avisado a cada carga da Agenda (definido no início)
 
 // ---------- Semana ----------
 async function carregar() {
@@ -42,6 +44,7 @@ async function carregar() {
   catch (err) { itens = []; toast(friendlyError(err)); }
   $("week").classList.remove("is-busy");
   render();
+  agendaMudou();
 }
 
 function nomes(ids) {
@@ -339,7 +342,7 @@ function abrirItem(id) {
     el.innerHTML = `<span class="lesson-hws-label">Boards desta aula</span>
       ${l.map((f) => `<span class="board-linha"><a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}${f.aula !== a.id ? " · continuou depois" : f.aulas?.length ? " · continuação" : ""}</a>
         <button type="button" class="board-x" data-tirar="${esc(f.id)}" title="Tirar este Board da aula" aria-label="Tirar o Board ${esc(f.titulo)} desta aula">${icon("trash")}</button></span>`).join("")}
-      ${a.status === "cancelada" ? "" : `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar um Board nesta aula</a>`}`;
+      ${a.status === "cancelada" || a.alunos.every(ehExterno) ? "" : `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar um Board nesta aula</a>`}`;
     el.querySelectorAll("[data-tirar]").forEach((b) => b.addEventListener("click", async () => {
       const f = l.find((x) => x.id === b.dataset.tirar);
       const volta = f.aulas?.length && f.aula === a.id;
@@ -388,6 +391,8 @@ function abrirItem(id) {
         : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar tema</a>`}`,
   };
   $("i-actions").innerHTML = acts[a.status];
+  // aluno sem app: sem homework nem Board
+  if (a.alunos.every(ehExterno)) $("i-actions").querySelectorAll("[data-do=enviarhw]").forEach((b) => b.remove());
   $("i-actions").dataset.id = a.id;
   dlgItem.showModal();
 }
@@ -427,7 +432,7 @@ $("i-actions").addEventListener("click", async (e) => {
 // ---------- Início ----------
 if (p) {
   $("logout").addEventListener("click", logout);
-  try { alunos = await listarAlunosBasico(); } catch (err) { toast(friendlyError(err)); }
+  try { alunos = await listarParaAgenda(); } catch (err) { toast(friendlyError(err)); }
   mapa = Object.fromEntries(alunos.map((a) => [a.id, a]));
   seletor = criarSeletor("gpick", alunos);
   const pedidoItem = new URLSearchParams(location.search).get("item");
@@ -447,15 +452,142 @@ if (p) {
     if (a) abrirWhats(a, alunos, w.dataset.w);
   });
   // ---------- Sala do Teams ----------
+  // recarrega a lista de alunos (mesmo array: o seletor e o mapa enxergam a mudança)
+  const recarregarAlunos = async () => {
+    const novos = await listarParaAgenda();
+    alunos.length = 0; alunos.push(...novos);
+    mapa = Object.fromEntries(alunos.map((a) => [a.id, a]));
+    seletor.set(seletor.get());
+  };
+  let salasAntes = {};
+  const pintarSalas = () => {
+    const q = $("sl-q").value.trim().toLowerCase();
+    $("sl-lista").innerHTML = alunos.filter((a) => !q || a.nome.toLowerCase().includes(q)).map((a) => `<label class="sl-linha">
+      <span>${esc(a.nome)}<small>${a.externo ? `Sem app${a.empresa ? ` · ${esc(a.empresa)}` : ""}` : esc(a.nivel || "")}</small></span>
+      <input class="input" type="url" data-sala="${esc(a.id)}" value="${esc(salasAntes[a.id] ?? a.sala ?? "")}" placeholder="Link próprio (opcional)"></label>`).join("") || `<p class="hint">Nenhum aluno.</p>`;
+  };
+  $("sl-q").addEventListener("input", () => {
+    $("sl-lista").querySelectorAll("[data-sala]").forEach((i) => { salasAntes[i.dataset.sala] = i.value; });
+    pintarSalas();
+  });
   $("btn-sala").addEventListener("click", async () => {
     $("sl-link").value = await lerSala().catch(() => "");
+    const salas = await listarSalas().catch(() => ({}));
+    alunos.forEach((a) => { a.sala = salas[a.id] || ""; });
+    salasAntes = {}; $("sl-q").value = "";
+    $("sl-q").hidden = alunos.length < 8;
+    pintarSalas();
     $("sl-alert").className = "alert";
     $("dlg-sala").showModal();
   });
   $("f-sala").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await salvarSala($("sl-link").value); $("dlg-sala").close(); toast("Link da sala salvo."); }
-    catch (err) { $("sl-alert").className = "alert err show"; $("sl-alert").textContent = friendlyError(err); }
+    $("sl-lista").querySelectorAll("[data-sala]").forEach((i) => { salasAntes[i.dataset.sala] = i.value; });
+    try {
+      await salvarSala($("sl-link").value);
+      const mudou = alunos.filter((a) => (salasAntes[a.id] ?? a.sala ?? "").trim() !== (a.sala || ""));
+      for (const a of mudou) { await salvarSalaDoAluno(a.id, salasAntes[a.id]); a.sala = (salasAntes[a.id] || "").trim(); }
+      $("dlg-sala").close(); toast("Links salvos.");
+    } catch (err) { $("sl-alert").className = "alert err show"; $("sl-alert").textContent = friendlyError(err); }
+  });
+
+  // ---------- Google Agenda ----------
+  const gcTexto = () => {
+    $("gcal-txt").textContent = !gcal.ligado() ? "Google Agenda" : gcal.temToken() ? "Google Agenda ✓" : "Google Agenda · atualizar";
+    $("btn-gcal").classList.toggle("gc-atencao", gcal.ligado() && !gcal.temToken());
+  };
+  const gcStatus = (t, erro = false) => { $("gc-alert").className = erro ? "alert err show" : "alert"; $("gc-alert").textContent = erro ? t : ""; if (!erro) $("gc-status").textContent = t; };
+  const pintarGcal = () => {
+    gcTexto();
+    $("gc-sair").hidden = !gcal.ligado();
+    if (!gcal.configurado()) { $("gc-status").innerHTML = "<b>Falta configurar.</b> Siga o passo a passo do Google Cloud e me envie o “ID do cliente”."; $("gc-ok").hidden = true; return; }
+    $("gc-ok").hidden = false;
+    if (!gcal.ligado()) { $("gc-status").textContent = "Não conectado."; $("gc-ok").textContent = "Conectar com Google"; }
+    else if (!gcal.temToken()) { $("gc-status").textContent = "Conectado, mas o Google pede para confirmar de novo (vale por cerca de 1 hora por vez)."; $("gc-ok").textContent = "Confirmar e sincronizar"; }
+    else { $("gc-status").textContent = "Conectado. As aulas são enviadas sempre que a Agenda muda."; $("gc-ok").textContent = "Sincronizar agora"; }
+  };
+  const sincronizarGcal = async (avisar = false) => {
+    try {
+      const r = await gcal.sincronizarJanela();
+      if (r && avisar) toast(`Google Agenda em dia: ${r.criadas} nova(s), ${r.mudadas} atualizada(s), ${r.apagadas} removida(s).`);
+    } catch (err) {
+      if (avisar) toast(friendlyError(err));
+    }
+    gcTexto();
+  };
+  let gcTimer = null;
+  agendaMudou = () => { clearTimeout(gcTimer); gcTimer = setTimeout(() => sincronizarGcal(false), 1200); };
+  $("btn-gcal").addEventListener("click", () => {
+    $("gc-alert").className = "alert"; pintarGcal();
+    // conectado e com permissão válida: sincroniza direto (sem abrir janela)
+    $("dlg-gcal").showModal();
+  });
+  $("dlg-gcal").querySelector("[data-close]").addEventListener("click", () => $("dlg-gcal").close());
+  $("gc-ok").addEventListener("click", async () => {
+    $("gc-ok").disabled = true;
+    try {
+      if (!gcal.temToken()) await gcal.conectar(); // abre a janelinha do Google (precisa do toque)
+      gcStatus("Enviando as aulas…");
+      const r = await gcal.sincronizarJanela();
+      pintarGcal();
+      if (r) gcStatus(`Pronto! ${r.criadas} aula(s) nova(s), ${r.mudadas} atualizada(s), ${r.apagadas} removida(s) no Google Agenda.`);
+    } catch (err) { gcStatus(friendlyError(err), true); }
+    $("gc-ok").disabled = false; gcTexto();
+  });
+  $("gc-sair").addEventListener("click", () => {
+    if (!confirm("Desconectar o Google Agenda? As aulas que já estão lá continuam, mas deixam de ser atualizadas.")) return;
+    gcal.desconectar(); pintarGcal();
+  });
+  gcTexto();
+  sincronizarGcal(false);
+
+  // ---------- Alunos sem app ----------
+  const limparExt = () => {
+    ["ex-id", "ex-nome", "ex-tel", "ex-emp", "ex-link"].forEach((i) => { $(i).value = ""; });
+    $("ex-form-tit").textContent = "Novo aluno sem app"; $("ex-save").textContent = "Adicionar"; $("ex-novo").hidden = true;
+    $("ex-alert").className = "alert";
+  };
+  const pintarExt = async () => {
+    const [l, salas] = await Promise.all([listarExternos(), listarSalas().catch(() => ({}))]);
+    $("ex-lista").innerHTML = l.length ? l.map((x) => `<div class="ex-item" data-ext="${esc(x.id)}">
+      <span class="nome"><b>${esc(x.nome)}</b><small>${[x.empresa, x.telefone, salas[x.id] ? "link do Teams ✓" : ""].filter(Boolean).map(esc).join(" · ") || "sem dados extras"}</small></span>
+      <button class="act" type="button" data-ext-edit="${esc(x.id)}">${icon("edit")}Editar</button>
+      <button class="act danger" type="button" data-ext-del="${esc(x.id)}" aria-label="Excluir ${esc(x.nome)}">${icon("trash")}</button></div>`).join("")
+      : `<p class="hint">Nenhum aluno sem app ainda.</p>`;
+    $("ex-lista").dataset.salas = JSON.stringify(salas);
+    $("ex-lista").dataset.lista = JSON.stringify(l);
+  };
+  $("btn-ext").addEventListener("click", async () => { limparExt(); await pintarExt(); $("dlg-ext").showModal(); });
+  $("dlg-ext").querySelector("[data-close]").addEventListener("click", () => $("dlg-ext").close());
+  $("ex-novo").addEventListener("click", limparExt);
+  $("ex-lista").addEventListener("click", async (e) => {
+    const lista = JSON.parse($("ex-lista").dataset.lista || "[]"), salas = JSON.parse($("ex-lista").dataset.salas || "{}");
+    const ed = e.target.closest("[data-ext-edit]");
+    if (ed) {
+      const x = lista.find((y) => y.id === ed.dataset.extEdit); if (!x) return;
+      $("ex-id").value = x.id; $("ex-nome").value = x.nome; $("ex-tel").value = x.telefone || ""; $("ex-emp").value = x.empresa || ""; $("ex-link").value = salas[x.id] || "";
+      $("ex-form-tit").textContent = `Editar ${x.nome}`; $("ex-save").textContent = "Salvar"; $("ex-novo").hidden = false;
+      $("ex-nome").focus();
+      return;
+    }
+    const del = e.target.closest("[data-ext-del]");
+    if (del) {
+      const x = lista.find((y) => y.id === del.dataset.extDel);
+      if (!confirm(`Excluir ${x?.nome || "este aluno"}? As aulas já marcadas continuam na Agenda, mas sem o nome.`)) return;
+      try { await excluirExterno(del.dataset.extDel); await pintarExt(); await recarregarAlunos(); await carregar(); toast("Aluno excluído."); }
+      catch (err) { toast(friendlyError(err)); }
+    }
+  });
+  $("f-ext").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("ex-save").disabled = true;
+    try {
+      const id = await salvarExterno({ id: $("ex-id").value || null, nome: $("ex-nome").value, telefone: $("ex-tel").value, empresa: $("ex-emp").value });
+      await salvarSalaDoAluno(id, $("ex-link").value);
+      toast($("ex-id").value ? "Aluno atualizado." : "Aluno adicionado. Ele já aparece ao agendar aula.");
+      limparExt(); await pintarExt(); await recarregarAlunos(); await carregar();
+    } catch (err) { $("ex-alert").className = "alert err show"; $("ex-alert").textContent = friendlyError(err); }
+    $("ex-save").disabled = false;
   });
   // ---------- Horários de costume ----------
   let rotinas = {};

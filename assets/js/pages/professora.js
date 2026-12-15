@@ -9,7 +9,8 @@ import { abrirWhats, ICONE_WHATS } from "../lib/whats-ui.js";
 import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { calcularPendencias } from "../lib/pendencias-api.js";
 import { esc, icon } from "../lib/questoes.js";
-import { listarAlunosBasico } from "../lib/alunos-api.js";
+import { listarParaAgenda } from "../lib/externos-api.js";
+import("../lib/gcal.js").then((g) => g.sincronizarJanela()).catch(() => {}); // Google Agenda em dia (sem abrir janela)
 
 setTitle("Área da professora");
 registerSW();
@@ -38,7 +39,7 @@ if (p) {
   async function pintarHoje() {
     try {
       const [aulas, al, folhas, sala, fin] = await Promise.all([
-        listarPeriodo(hoje, hoje), listarAlunosBasico(), todasAsFolhas().catch(() => []), lerSala().catch(() => ""),
+        listarPeriodo(hoje, hoje), listarParaAgenda(), todasAsFolhas().catch(() => []), lerSala().catch(() => ""),
         resumoGeral().catch(() => ({ porAluno: {} })),
       ]);
       alunos = al;
@@ -70,7 +71,8 @@ if (p) {
       const selo = (a) => emAula(a) ? `<span class="done-pill em-aula"><i class="pulso"></i>Em aula</span>` : a.status === "realizada" ? `<span class="done-pill">${icon("check")}Dada</span>` : a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill warn">Agendada</span>`;
       box.innerHTML = ativas.length ? ativas.map((a) => {
         const bs = folhas.filter((f) => daAula(f, a.id));
-        const link = linkDaAula(a, sala);
+        const unico = a.alunos.length === 1 ? alunos.find((x) => x.id === a.alunos[0]) : null;
+        const link = linkDaAula(a, unico?.sala || sala);
         const aberta = a.status === "agendada";
         return `<article class="hoje-aula ${aberta ? "" : "is-feita"}" data-item="${esc(a.id)}" data-dia="${esc(a.data)}" tabindex="0" role="link" aria-label="Ver detalhes da aula das ${esc(a.hora)}">
           <div class="hoje-top"><strong>${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></strong>${selo(a)}</div>
@@ -79,7 +81,7 @@ if (p) {
             <span class="avatar xs" data-av="${esc(uid)}"></span><b>${esc(mapa[uid]?.nome || "Aluno")}</b>${conf(a, uid)}${alerta(uid, a)}</li>`).join("")}</ul>
           <div class="hoje-acoes">
             ${bs.length ? bs.map((f) => `<a class="act primary" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${bs.length < 2 ? "Abrir Board" : new Set(bs.map((x) => x.aluno)).size === bs.length ? `Board · ${esc(firstName(f.aluno_nome))}` : esc(f.titulo.length > 28 ? f.titulo.slice(0, 26) + "…" : f.titulo)}</a>`).join("")
-              : aberta ? `<a class="act primary" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar Board</a>` : ""}
+              : aberta && a.alunos.some((u) => !String(u).startsWith("ext_")) ? `<a class="act primary" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar Board</a>` : ""}
             ${link && aberta ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
             ${aberta ? `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>
               <button class="act" type="button" data-whats="link" data-id="${esc(a.id)}">${ICONE_WHATS}Enviar link</button>` : ""}

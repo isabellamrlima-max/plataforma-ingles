@@ -1,6 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, firstName } from "../lib/core.js";
 import { calcularPendencias, marcarVisto } from "../lib/pendencias-api.js";
-import { listarAlunosBasico } from "../lib/alunos-api.js";
+import { listarParaAgenda } from "../lib/externos-api.js";
 import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { deTexto } from "../lib/agenda-api.js";
 import { brl } from "../lib/financeiro-api.js";
@@ -62,7 +62,7 @@ async function carregar() {
 
 if (p) {
   $("logout").addEventListener("click", logout);
-  try { alunos = await listarAlunosBasico(); } catch {}
+  try { alunos = await listarParaAgenda(); } catch {}
   await carregar();
   $("grupos").addEventListener("click", async (e) => {
     const ds = e.target.closest("[data-dispensar]");

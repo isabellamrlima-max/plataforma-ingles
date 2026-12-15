@@ -17,7 +17,7 @@ export function criarSeletor(prefixo, alunos, { aoMudar } = {}) {
       ? lista.map((a) => `
         <button type="button" class="pick" data-id="${esc(a.id)}" aria-pressed="${sel.has(a.id)}">
           <span class="avatar sm" data-av="${esc(a.id)}"></span>
-          <span class="pick-name">${esc(a.nome)}<small>${a.nivel ? esc(a.nivel) : "Sem nível"}</small></span>
+          <span class="pick-name">${esc(a.nome)}<small>${a.externo ? `Sem app${a.empresa ? ` · ${esc(a.empresa)}` : ""}` : a.nivel ? esc(a.nivel) : "Sem nível"}</small></span>
           <span class="pick-check">${icon("check")}</span>
         </button>`).join("") || `<p class="hint">Nenhum aluno com esse nome.</p>`
       : `<p class="hint">Ainda não há alunos. Eles aparecem aqui depois do primeiro acesso.</p>`;

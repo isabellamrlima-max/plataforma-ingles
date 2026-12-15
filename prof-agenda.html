@@ -36,6 +36,8 @@
     <div class="head-actions stack-sm">
       <button class="btn btn-soft btn-new" type="button" id="btn-rotina"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg>Horários de costume</button>
       <button class="btn btn-soft btn-new" type="button" id="btn-sala"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#link"/></svg>Sala Teams</button>
+      <button class="btn btn-soft btn-new" type="button" id="btn-ext"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg>Alunos sem app</button>
+      <button class="btn btn-soft btn-new" type="button" id="btn-gcal"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg><span id="gcal-txt">Google Agenda</span></button>
       <button class="btn btn-soft btn-new" type="button" id="btn-copy"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#copy"/></svg>Copiar semana anterior</button>
       <button class="btn btn-primary btn-new" type="button" id="btn-new"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Agendar aula</button>
     </div>
@@ -117,8 +119,11 @@
       <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
     </div>
     <div class="pv-body form">
-      <p class="hint">Cole o link da sua reunião fixa do Teams. Ele vai na mensagem "Enviar link" e no botão "Entrar na aula" do aluno. Se uma aula tiver outro link em "Local ou link", vale o da aula.</p>
-      <div class="field"><label for="sl-link">Link da sala</label><input class="input" id="sl-link" type="url" placeholder="https://teams.microsoft.com/l/meetup-join/…"></div>
+      <p class="hint">Cole o link da reunião fixa do Teams de cada aluno. Ele vai na mensagem “Enviar link”, no Google Agenda e no botão “Entrar na aula”. Quem não tiver link próprio usa o link geral. Se uma aula tiver outro link em “Local ou link”, vale o da aula.</p>
+      <div class="field"><label for="sl-link">Link geral (quando o aluno não tem link próprio)</label><input class="input" id="sl-link" type="url" placeholder="https://teams.microsoft.com/l/meetup-join/…"></div>
+      <span class="lbl">Link de cada aluno</span>
+      <input class="input pick-search" id="sl-q" type="search" placeholder="Buscar aluno" aria-label="Buscar aluno">
+      <div class="sl-lista" id="sl-lista"></div>
       <div class="alert" id="sl-alert" role="alert"></div>
     </div>
     <div class="sheet-foot">
@@ -126,6 +131,49 @@
       <button class="btn btn-primary" type="submit" id="sl-save">Salvar</button>
     </div>
   </form>
+</dialog>
+<!-- Google Agenda -->
+<dialog class="sheet" id="dlg-gcal" aria-labelledby="gc-title">
+  <div class="sheet-form">
+    <div class="sheet-head">
+      <div><span class="eyebrow">Agenda</span><h2 id="gc-title">Google Agenda</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body">
+      <p id="gc-status" class="gc-status"></p>
+      <p class="hint">As aulas da Agenda vão para uma agenda chamada <b>ISpeak</b> na sua conta Google, e aparecem no Calendário do iPhone. Cada aula leva o nome do aluno, o tema e o link do Teams. Aulas canceladas saem. Vai só do app para o Google: o que você criar direto no Google não volta para o app.</p>
+      <div class="alert" id="gc-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" id="gc-sair" hidden>Desconectar</button>
+      <button class="btn btn-primary" type="button" id="gc-ok">Conectar com Google</button>
+    </div>
+  </div>
+</dialog>
+<!-- Alunos sem acesso ao app -->
+<dialog class="sheet" id="dlg-ext" aria-labelledby="ex-title">
+  <div class="sheet-form">
+    <div class="sheet-head">
+      <div><span class="eyebrow">Agenda</span><h2 id="ex-title">Alunos sem app</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p class="hint">Alunos que não usam o app (por exemplo, de uma empresa). Eles aparecem na Agenda, no WhatsApp e no Google Agenda, mas não têm login, pacote, Board nem homework.</p>
+      <div class="ex-lista" id="ex-lista"></div>
+      <form class="ex-form" id="f-ext" novalidate>
+        <h3 id="ex-form-tit">Novo aluno sem app</h3>
+        <input type="hidden" id="ex-id">
+        <div class="field"><label for="ex-nome">Nome</label><input class="input" id="ex-nome" maxlength="120" required></div>
+        <div class="field-row">
+          <div class="field"><label for="ex-tel">WhatsApp <span class="opt-label">(opcional)</span></label><input class="input" id="ex-tel" type="tel" maxlength="30" placeholder="(11) 99999-9999"></div>
+          <div class="field"><label for="ex-emp">Empresa <span class="opt-label">(opcional)</span></label><input class="input" id="ex-emp" maxlength="80"></div>
+        </div>
+        <div class="field"><label for="ex-link">Link da aula (Teams) <span class="opt-label">(opcional)</span></label><input class="input" id="ex-link" type="url" placeholder="https://teams.microsoft.com/…"></div>
+        <div class="alert" id="ex-alert" role="alert"></div>
+        <div class="ex-botoes"><button class="btn btn-soft" type="button" id="ex-novo" hidden>Cancelar edição</button><button class="btn btn-primary" type="submit" id="ex-save">Adicionar</button></div>
+      </form>
+    </div>
+  </div>
 </dialog>
 <!-- Horários de costume -->
 <dialog class="sheet" id="dlg-rotina" aria-labelledby="rt-title">

@@ -136,7 +136,8 @@ export async function resumoGeral() {
   const [pacotes, aulas, planos, mensalidades] = await Promise.all([
     listarPacotes(), aulasConsumidas(), planosDosAlunos().catch(() => ({})), listarMensalidades().catch(() => []),
   ]);
-  const uids = new Set([...pacotes.map((p) => p.aluno), ...aulas.flatMap((a) => a.alunos), ...Object.keys(planos)]);
+  const ext = (u) => String(u).startsWith("ext_"); // aluno sem app: sem pacote nem cobrança
+  const uids = new Set([...pacotes.map((p) => p.aluno), ...aulas.flatMap((a) => a.alunos), ...Object.keys(planos)].filter((u) => !ext(u)));
   const out = {};
   for (const uid of uids) {
     const pl = planos[uid]?.plano;
@@ -154,7 +155,8 @@ export async function resumoGeral() {
  * (sem pacote, pacote acabado ou já com aulas além do pacote). Devolve os uids.
  */
 export async function alunosSemPacote(uids) {
-  if (!uids?.length) return [];
+  uids = (uids || []).filter((u) => !String(u).startsWith("ext_")); // aluno sem app não tem pacote
+  if (!uids.length) return [];
   const { porAluno } = await resumoGeral();
   return uids.filter((uid) => {
     const r = porAluno[uid];
@@ -170,7 +172,7 @@ export async function alunosSemPacote(uids) {
 export async function alunosSemPacoteParaAula(aula) {
   if (!CONSOME.includes(aula.status)) return alunosSemPacote(aula.alunos);
   const { porAluno } = await resumoGeral();
-  return aula.alunos.filter((uid) => !porAluno[uid]?.mensal && (!porAluno[uid] || porAluno[uid].semPacote.some((x) => x.id === aula.id)));
+  return aula.alunos.filter((uid) => !String(uid).startsWith("ext_")).filter((uid) => !porAluno[uid]?.mensal && (!porAluno[uid] || porAluno[uid].semPacote.some((x) => x.id === aula.id)));
 }
 
 /** Aluno: o próprio resumo. */
