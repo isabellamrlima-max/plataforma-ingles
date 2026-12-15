@@ -19,18 +19,13 @@ export function numeroWhats(tel) {
   return d.length >= 12 && d.length <= 15 ? d : "";
 }
 
-/** Texto da mensagem (sem saudação). */
+/** Texto da mensagem (sem saudação): só o convite e o link — o conteúdo fica no app. */
 export function mensagemTip(post, teacher = "Isabella") {
-  const aviso = post.tipo === "aviso";
-  const texto = String(post.texto || "").trim();
-  const partes = [
-    `${aviso ? "📣" : "💡"} *${aviso ? "Aviso" : "Tip"} da Teacher ${teacher}*`,
-    `*${String(post.titulo || "").trim()}*`,
-  ];
-  if (texto) partes.push("", texto.length > 1200 ? texto.slice(0, 1199) + "…" : texto);
-  if (post.link) partes.push("", `🔗 ${post.link_texto ? `${post.link_texto}: ` : ""}${post.link}`);
-  partes.push("", `${aviso ? "Veja no app" : "Veja no app, reaja e comente"} 👉 ${SITE}aluno-tips.html#post-${post.id}`);
-  return partes.join("\n");
+  const link = `${SITE}aluno-tips.html#post-${post.id}`;
+  const titulo = String(post.titulo || "").trim();
+  return post.tipo === "aviso"
+    ? `📣 Tem aviso novo da Teacher ${teacher} no app${titulo ? `: *${titulo}*` : ""}.\n\nVeja aqui 👉 ${link}`
+    : `💡 Veja a *Tip da semana*${titulo ? `: ${titulo}` : ""}!\n\nToque para ver, reagir e comentar 👉 ${link}`;
 }
 
 let dlg = null;
@@ -54,7 +49,7 @@ function montar() {
       <span class="lbl" style="margin-top:18px;display:block">Ou para cada aluno, com o nome</span>
       <input class="tw-busca" type="search" placeholder="Buscar aluno…" aria-label="Buscar aluno">
       <div class="whats-lista tw-lista"></div>
-      <p class="hint" style="margin-top:12px">Com telefone no cadastro, “Abrir conversa” já abre o chat do aluno. Sem telefone, você escolhe a conversa no WhatsApp. Fotos não vão pela mensagem: o aluno vê no app pelo link.</p>
+      <p class="hint" style="margin-top:12px">Com telefone no cadastro, “Abrir conversa” já abre o chat do aluno. Sem telefone, você escolhe a conversa no WhatsApp. A mensagem leva só o convite e o link: o texto, as fotos e os comentários ficam no app.</p>
     </div>`;
   document.body.appendChild(dlg);
   dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
