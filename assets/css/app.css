@@ -1769,3 +1769,5 @@ body.seguindo #pg-ant, body.seguindo #pg-prox { opacity: .35; pointer-events: no
 .tag.ext { background: #efe9fb; color: #6a4bb3; }
 .btn.gc-atencao { border-color: #e9c9a8; background: #fdf7ec; }
 .gc-status { font-weight: 600; margin: 0 0 8px; }
+.gcal-aviso { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; width: min(560px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; justify-content: space-between; background: #fdf7ec; border: 1px solid #e9c9a8; border-radius: 16px; padding: 10px 12px 10px 16px; box-shadow: var(--shadow); font-size: .9rem; }
+.gcal-aviso[hidden] { display: none; }

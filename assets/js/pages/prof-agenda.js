@@ -539,6 +539,8 @@ if (p) {
     gcal.desconectar(); pintarGcal();
   });
   gcTexto();
+  gcal.instalarAviso();
+  document.addEventListener("gcal-pendente", gcTexto);
   sincronizarGcal(false);
 
   // ---------- Alunos sem app ----------

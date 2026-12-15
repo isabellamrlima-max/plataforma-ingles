@@ -10,7 +10,7 @@ import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { calcularPendencias } from "../lib/pendencias-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { listarParaAgenda } from "../lib/externos-api.js";
-import("../lib/gcal.js").then((g) => g.sincronizarJanela()).catch(() => {}); // Google Agenda em dia (sem abrir janela)
+import("../lib/gcal.js").then((g) => { g.instalarAviso(); return g.sincronizarJanela(); }).catch(() => {}); // Google Agenda em dia (sem abrir janela)
 
 setTitle("Área da professora");
 registerSW();

@@ -18,15 +18,16 @@ const API = "https://www.googleapis.com/calendar/v3";
 const FUSO = "America/Sao_Paulo";
 const KTOKEN = "ispeak-gcal-token";
 const KLIGADO = "ispeak-gcal-ligado";
+const KPEND = "ispeak-gcal-pendente"; // a Agenda mudou e ainda não foi para o Google
 
 export const configurado = () => !!GOOGLE_CLIENT_ID && !DEMO;
 export const ligado = () => { try { return localStorage.getItem(KLIGADO) === "1"; } catch { return false; } };
 
 // ---------- token (vale ~1 hora; fica só nesta aba/aparelho) ----------
 function tokenGuardado() {
-  try { const t = JSON.parse(sessionStorage.getItem(KTOKEN)); return t && t.exp > Date.now() + 60000 ? t.v : null; } catch { return null; }
+  try { const t = JSON.parse(localStorage.getItem(KTOKEN)); return t && t.exp > Date.now() + 60000 ? t.v : null; } catch { return null; }
 }
-function guardarToken(v, segs) { try { sessionStorage.setItem(KTOKEN, JSON.stringify({ v, exp: Date.now() + (segs || 3500) * 1000 })); } catch {} }
+function guardarToken(v, segs) { try { localStorage.setItem(KTOKEN, JSON.stringify({ v, exp: Date.now() + (segs || 3500) * 1000 })); } catch {} }
 export const temToken = () => !!tokenGuardado();
 
 let gis = null;
@@ -59,7 +60,7 @@ export async function conectar() {
 }
 export function desconectar() {
   const t = tokenGuardado();
-  try { sessionStorage.removeItem(KTOKEN); localStorage.removeItem(KLIGADO); } catch {}
+  try { localStorage.removeItem(KTOKEN); localStorage.removeItem(KLIGADO); } catch {}
   if (t && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(t, () => {});
 }
 
@@ -71,7 +72,7 @@ async function api(metodo, caminho, corpo) {
     headers: { Authorization: `Bearer ${t}`, ...(corpo ? { "Content-Type": "application/json" } : {}) },
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
-  if (r.status === 401) { try { sessionStorage.removeItem(KTOKEN); } catch {} const e = new Error("A conexão com o Google expirou."); e.code = "gcal-token"; throw e; }
+  if (r.status === 401) { try { localStorage.removeItem(KTOKEN); } catch {} const e = new Error("A conexão com o Google expirou."); e.code = "gcal-token"; throw e; }
   if (r.status === 204 || r.status === 410) return null;
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j?.error?.message || `Google Agenda: erro ${r.status}`); e.status = r.status; throw e; }
@@ -186,9 +187,57 @@ export async function sincronizarJanela() {
       linkDe: (u) => (u && porId[u]?.sala) || geral,
     });
   })();
-  try { return await rodando; }
+  try {
+    const r = await rodando;
+    if (r) { try { localStorage.removeItem(KPEND); } catch {} document.dispatchEvent(new Event("gcal-pendente")); }
+    return r;
+  }
   finally {
     rodando = null;
     if (deNovo) { deNovo = false; sincronizarJanela().catch(() => {}); }
   }
+}
+
+// ---------- aviso "ainda não foi para o Google" ----------
+export const pendente = () => { try { return localStorage.getItem(KPEND) === "1"; } catch { return false; } };
+let timerMudou = null;
+/** Chamado a cada mudança na Agenda: envia na hora se puder; senão, marca como pendente e mostra o aviso. */
+export function agendaMudou() {
+  if (!configurado() || !ligado()) return;
+  try { localStorage.setItem(KPEND, "1"); } catch {}
+  document.dispatchEvent(new Event("gcal-pendente"));
+  clearTimeout(timerMudou);
+  timerMudou = setTimeout(() => { if (temToken()) sincronizarJanela().catch(() => document.dispatchEvent(new Event("gcal-pendente"))); }, 1200);
+}
+
+/** Faixa fixa embaixo da tela: "Esta mudança ainda não foi para o Google Agenda" + Enviar agora. */
+export function instalarAviso() {
+  if (!configurado()) return;
+  let faixa = document.getElementById("gcal-aviso");
+  if (!faixa) {
+    faixa = document.createElement("div");
+    faixa.id = "gcal-aviso"; faixa.className = "gcal-aviso"; faixa.setAttribute("role", "status"); faixa.hidden = true;
+    faixa.innerHTML = `<span>📅 Há aulas que ainda não foram para o <b>Google Agenda</b>.</span>
+      <button class="btn btn-primary btn-sm" type="button">Enviar agora</button>`;
+    document.body.append(faixa);
+    const btn = faixa.querySelector("button");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true; btn.textContent = "Enviando…";
+      try {
+        if (!temToken()) await conectar(); // abre a janelinha do Google (precisa deste toque)
+        const r = await sincronizarJanela();
+        if (r) { faixa.querySelector("span").innerHTML = "✓ Google Agenda em dia."; setTimeout(pintar, 2500); }
+      } catch (err) {
+        faixa.querySelector("span").textContent = err?.message || "Não foi possível enviar. Tente de novo.";
+      }
+      btn.disabled = false; btn.textContent = "Enviar agora";
+    });
+  }
+  const pintar = () => {
+    const mostrar = ligado() && pendente() && !temToken();
+    faixa.hidden = !mostrar;
+    if (mostrar) faixa.querySelector("span").innerHTML = "📅 Há aulas que ainda não foram para o <b>Google Agenda</b>.";
+  };
+  document.addEventListener("gcal-pendente", () => setTimeout(pintar, 1500));
+  pintar();
 }

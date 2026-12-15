@@ -50,6 +50,9 @@ const limpar = ({ data, hora, duracao, alunos, local, obs, tema, status }) => ({
 });
 
 /** Professora: aulas entre duas datas (inclusive). */
+/** A Agenda mudou: avisa o Google Agenda (vai na hora se a permissão estiver válida; senão fica pendente). */
+const avisarGoogle = () => { import("./gcal.js").then((g) => g.agendaMudou()).catch(() => {}); };
+
 export async function listarPeriodo(ini, fim) {
   if (DEMO) return ordenar(demoList().filter((a) => a.data >= ini && a.data <= fim));
   const { fs, F } = await fb();
@@ -65,7 +68,7 @@ export async function obterItem(id) {
 }
 
 /** Cria (sem id) ou altera uma aula da agenda. Devolve o id. */
-export async function salvarItem(item) {
+async function _salvarItem(item) {
   const dados = limpar(item);
   if (DEMO) {
     const l = demoList();
@@ -94,7 +97,7 @@ export async function salvarItem(item) {
 }
 
 /** Muda só o status (e, se for "dada", guarda qual registro de Conteúdos). */
-export async function definirStatus(id, status, conteudo_id = null, obs = undefined) {
+async function _definirStatus(id, status, conteudo_id = null, obs = undefined) {
   if (DEMO) {
     const l = demoList();
     const a = l.find((x) => x.id === id);
@@ -119,7 +122,7 @@ export async function definirStatus(id, status, conteudo_id = null, obs = undefi
  * Aula registrada direto em Conteúdos: entra na Agenda já como dada,
  * para descontar do pacote e aparecer nas aulas concluídas do aluno.
  */
-export async function registrarDada({ data, hora, alunos, conteudo_id, duracao = 60 }) {
+async function _registrarDada({ data, hora, alunos, conteudo_id, duracao = 60 }) {
   const dados = { ...limpar({ data, hora, duracao, alunos, local: "", obs: "", status: "realizada" }), conteudo_id, origem: "conteudos" };
   if (DEMO) { const l = demoList(); const id = uuid(); l.push({ id, ...dados }); demoSave(l); return id; }
   const { fs, F } = await fb();
@@ -143,7 +146,7 @@ export async function desligarConteudo(id) {
   await F.updateDoc(F.doc(fs, "agenda", id), { conteudo_id: null, atualizado_em: F.serverTimestamp() });
 }
 
-export async function excluirItem(id) {
+async function _excluirItem(id) {
   if (DEMO) return demoSave(demoList().filter((x) => x.id !== id));
   const { fs, F } = await fb();
   await F.deleteDoc(F.doc(fs, "agenda", id));
@@ -153,7 +156,7 @@ export async function excluirItem(id) {
  * Copia as aulas (não canceladas) da semana anterior para a semana que começa em `segunda`.
  * Não duplica o que já existe no mesmo dia e horário. Devolve quantas foram criadas.
  */
-export async function copiarSemanaAnterior(segunda) {
+async function _copiarSemanaAnterior(segunda) {
   const origem = await listarPeriodo(somarDias(segunda, -7), somarDias(segunda, -1));
   const destino = await listarPeriodo(segunda, somarDias(segunda, 6));
   const ja = new Set(destino.map((a) => `${a.data} ${a.hora} ${[...a.alunos].sort().join(",")}`));
@@ -225,3 +228,9 @@ export function arquivoIcs(a, titulo = "Aula de inglês – ISpeak") {
   return new Blob([linhas.join("\r\n")], { type: "text/calendar" });
 }
 export { ehLink };
+
+export async function salvarItem(...args) { const r = await _salvarItem(...args); avisarGoogle(); return r; }
+export async function definirStatus(...args) { const r = await _definirStatus(...args); avisarGoogle(); return r; }
+export async function registrarDada(...args) { const r = await _registrarDada(...args); avisarGoogle(); return r; }
+export async function excluirItem(...args) { const r = await _excluirItem(...args); avisarGoogle(); return r; }
+export async function copiarSemanaAnterior(...args) { const r = await _copiarSemanaAnterior(...args); avisarGoogle(); return r; }
