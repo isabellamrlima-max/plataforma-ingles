@@ -15,6 +15,10 @@ on:
         description: "Só listar quem receberia (sem enviar)"
         type: boolean
         default: false
+      forcar_email:
+        description: "Reenviar o e-mail agora, mesmo para quem recebeu há menos de 3 dias"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,3 +44,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           SO_TESTAR: ${{ inputs.so_testar && '1' || '0' }}
+          FORCAR_EMAIL: ${{ inputs.forcar_email && '1' || '0' }}

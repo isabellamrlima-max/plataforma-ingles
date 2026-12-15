@@ -13,6 +13,7 @@ import { emailPagamento, enviarEmail, brCode, txidPacote } from "../functions/em
 const SITE = "https://ispeakbyisabella.com.br/";
 const INTERVALO_DIAS = 3;
 const TESTE = process.env.SO_TESTAR === "1";          // só mostra quem receberia, sem enviar
+const FORCAR_EMAIL = process.env.FORCAR_EMAIL === "1"; // reenvia o e-mail mesmo dentro dos 3 dias
 
 const conta = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "{}");
 if (!conta.project_id) { console.error("Falta o segredo FIREBASE_SERVICE_ACCOUNT."); process.exit(1); }
@@ -106,14 +107,14 @@ else {
     const msg = pendencia(uid);
     if (!msg || !a.email) continue;
     const ult = ultimoEmail.get(uid);
-    if (ult && Date.now() - ult.getTime() < INTERVALO_DIAS * 86400000 - 3600000) continue;
+    if (!FORCAR_EMAIL && ult && Date.now() - ult.getTime() < INTERVALO_DIAS * 86400000 - 3600000) continue;
     console.log(`${TESTE ? "[teste] " : ""}e-mail ${uid}: ${msg.title}`);
     if (TESTE) continue;
     try {
       const pagamentos = pix?.chave ? (msg.cobrancas || []).filter((c) => c.valor > 0)
         .map((c) => ({ ...c, codigo: brCode({ chave: pix.chave, nome: pix.nome, cidade: pix.cidade, valor: c.valor, txid: txidPacote(c.id) }) })) : [];
       const m = emailPagamento(a, msg, pagamentos);
-      await enviarEmail({ para: a.email, assunto: m.assunto, html: m.html, texto: m.texto, responderPara: responder, idem: `pag_${uid}_${hoje}` });
+      await enviarEmail({ para: a.email, assunto: m.assunto, html: m.html, texto: m.texto, responderPara: responder, idem: FORCAR_EMAIL ? `pag_${uid}_${Date.now()}` : `pag_${uid}_${hoje}` });
       await db.collection("lembretes").doc(uid).set({ ultimo_email: FieldValue.serverTimestamp() }, { merge: true });
       emails++;
     } catch (err) { console.error(`e-mail ${uid} falhou: ${err.message}`); }
