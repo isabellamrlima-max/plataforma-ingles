@@ -94,3 +94,11 @@ test("E-mail de pagamento", () => {
   const m = E.emailPagamento({ nome: "Ana Souza" }, { title: "Mensalidade em aberto", body: "Sua mensalidade de dezembro está em aberto. Toque para pagar com Pix." });
   assert.match(m.html, /Hi Honey! Tudo bem\?/); assert.doesNotMatch(m.html, /Ana/); assert.match(m.html, /Suporte: Saulo Jardim/); assert.match(m.texto, /Suporte: Saulo Jardim/); assert.match(m.html, /aluno-financeiro\.html/); assert.doesNotMatch(m.texto, /Toque para/);
 });
+test("Pix no e-mail: código válido com valor e txid do app", () => {
+  const c = E.brCode({ chave: "isabella@exemplo.com", nome: "Isabella Lima", cidade: "Niterói", valor: 480, txid: E.txidPacote("abc123") });
+  assert.equal(E.crc16(c.slice(0, -4)), c.slice(-4));
+  assert.match(c, /5406480\.00/); assert.match(c, /ISABELLA LIMA/); assert.match(c, /ISPEAKabc123/); assert.match(c, /NITEROI/);
+  const m = E.emailPagamento({ nome: "Ana" }, { title: "Pagamento do pacote pendente", body: "O pagamento do seu pacote de aulas está pendente. Toque para pagar com Pix." }, [{ rotulo: "Pacote de 8 aulas", valor: 480, codigo: c }]);
+  assert.match(m.html, /R\$\s?480,00/); assert.ok(m.html.includes(c.replace(/&/g, "&amp;"))); assert.match(m.html, /pix\.html#/);
+  assert.match(m.texto, /Pix Copia e Cola:\n000201/);
+});

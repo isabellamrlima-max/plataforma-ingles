@@ -8,7 +8,7 @@
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { emailPagamento, enviarEmail } from "../functions/emails.js";
+import { emailPagamento, enviarEmail, brCode, txidPacote } from "../functions/emails.js";
 
 const SITE = "https://ispeakbyisabella.com.br/";
 const INTERVALO_DIAS = 3;
@@ -36,7 +36,7 @@ convites.forEach((d) => { const c = d.data(); if (c.uid) planoDe.set(c.uid, c); 
 const pagos = new Map();            // uid -> { mes: registro }
 mensalidades.forEach((d) => { const m = d.data(); if (!pagos.has(m.aluno)) pagos.set(m.aluno, {}); pagos.get(m.aluno)[m.mes] = m; });
 const pacotesDe = new Map();
-pacotes.forEach((d) => { const p = d.data(); if (!pacotesDe.has(p.aluno)) pacotesDe.set(p.aluno, []); pacotesDe.get(p.aluno).push(p); });
+pacotes.forEach((d) => { const p = { id: d.id, ...d.data() }; if (!pacotesDe.has(p.aluno)) pacotesDe.set(p.aluno, []); pacotesDe.get(p.aluno).push(p); });
 
 /** Mensagem de pendência do aluno, ou null se está em dia. */
 function pendencia(uid) {
@@ -50,6 +50,7 @@ function pendencia(uid) {
     }
     if (!abertas.length) return null;
     return {
+      cobrancas: abertas.map((m) => ({ id: `${uid}_${m}`, rotulo: `Mensalidade de ${nomeMes(m)}`, valor: Number(regs[m]?.valor || c.mensal_valor) || 0 })),
       title: "Mensalidade em aberto",
       body: abertas.length === 1
         ? `Sua mensalidade de ${nomeMes(abertas[0])} está em aberto. Toque para pagar com Pix.`
@@ -58,7 +59,8 @@ function pendencia(uid) {
   }
   const naoPagos = (pacotesDe.get(uid) || []).filter((p) => !p.pago && !p.aviso_pagamento);
   if (!naoPagos.length) return null;
-  return { title: "Pagamento do pacote pendente", body: "O pagamento do seu pacote de aulas está pendente. Toque para pagar com Pix." };
+  return { cobrancas: naoPagos.map((p) => ({ id: p.id, rotulo: `Pacote de ${p.aulas || ""} aulas`.replace("  ", " "), valor: Number(p.valor) || 0 })),
+    title: "Pagamento do pacote pendente", body: "O pagamento do seu pacote de aulas está pendente. Toque para pagar com Pix." };
 }
 
 let enviados = 0;
@@ -89,6 +91,9 @@ for (const doc of aparelhos.docs) {
 let emails = 0;
 if (!process.env.RESEND_API_KEY) console.log("Sem RESEND_API_KEY: e-mails não enviados.");
 else {
+  const pixDoc = await db.collection("config").doc("pix").get();
+  const pix = pixDoc.exists ? pixDoc.data() : null;
+  if (!pix?.chave) console.log("Sem chave Pix em config/pix: o e-mail vai sem o código.");
   const [perfis, marcas, prof] = await Promise.all([
     db.collection("perfis").where("papel", "==", "aluno").get(),
     db.collection("lembretes").get(),
@@ -105,7 +110,9 @@ else {
     console.log(`${TESTE ? "[teste] " : ""}e-mail ${uid}: ${msg.title}`);
     if (TESTE) continue;
     try {
-      const m = emailPagamento(a, msg);
+      const pagamentos = pix?.chave ? (msg.cobrancas || []).filter((c) => c.valor > 0)
+        .map((c) => ({ ...c, codigo: brCode({ chave: pix.chave, nome: pix.nome, cidade: pix.cidade, valor: c.valor, txid: txidPacote(c.id) }) })) : [];
+      const m = emailPagamento(a, msg, pagamentos);
       await enviarEmail({ para: a.email, assunto: m.assunto, html: m.html, texto: m.texto, responderPara: responder, idem: `pag_${uid}_${hoje}` });
       await db.collection("lembretes").doc(uid).set({ ultimo_email: FieldValue.serverTimestamp() }, { merge: true });
       emails++;

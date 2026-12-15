@@ -116,21 +116,75 @@ export function alunosNovos(antes, depois) {
   return (depois?.alunos || []).filter((u) => !a.has(u));
 }
 
+// ---------- Pix (mesmo BR Code do app: assets/js/lib/pix.js) ----------
+const soDigitos = (x) => String(x || "").replace(/\D/g, "");
+function cpfValido(x) {
+  const c = soDigitos(x);
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  const dv = (n) => { let t = 0; for (let i = 0; i < n; i++) t += Number(c[i]) * (n + 1 - i); return ((t * 10) % 11) % 10; };
+  return dv(9) === Number(c[9]) && dv(10) === Number(c[10]);
+}
+export function normalizarChave(chave) {
+  const x = String(chave || "").trim();
+  if (/@/.test(x)) return x.toLowerCase();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x)) return x.toLowerCase();
+  const d = soDigitos(x);
+  if (x.startsWith("+")) return "+" + d;
+  if (d.length === 11 && cpfValido(d)) return d;
+  if (d.length === 14) return d;
+  if (d.length === 10 || d.length === 11) return "+55" + d;
+  return x;
+}
+const semAcento = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 .,-]/g, "").toUpperCase().trim();
+const campo = (id, v) => `${id}${String(v.length).padStart(2, "0")}${v}`;
+export function crc16(str) {
+  let crc = 0xffff;
+  for (let i = 0; i < str.length; i++) {
+    crc ^= str.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+export function brCode({ chave, nome, cidade, valor, txid }) {
+  const conta = campo("00", "br.gov.bcb.pix") + campo("01", normalizarChave(chave));
+  const id = (String(txid || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 25)) || "***";
+  const x = campo("00", "01") + campo("26", conta) + campo("52", "0000") + campo("53", "986")
+    + (valor > 0 ? campo("54", Number(valor).toFixed(2)) : "") + campo("58", "BR")
+    + campo("59", semAcento(nome).slice(0, 25) || "RECEBEDOR") + campo("60", semAcento(cidade).slice(0, 15) || "BRASIL")
+    + campo("62", campo("05", id)) + "6304";
+  return x + crc16(x);
+}
+export const txidPacote = (id) => ("ISPEAK" + String(id).replace(/[^A-Za-z0-9]/g, "")).slice(0, 25);
+const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** Página pública (sem login) que mostra o QR e copia o código. O código vai depois do #: não sai do aparelho. */
+export const linkPix = (codigo) => `${SITE}pix.html#${encodeURIComponent(codigo)}`;
+
 /** Pagamento em aberto (lembrete diário, no máximo a cada 3 dias). */
-export function emailPagamento(aluno, pend) {
+export function emailPagamento(aluno, pend, pagamentos = []) {
   const url = `${SITE}aluno-financeiro.html`;
+  const caixas = pagamentos.map((p) => `
+<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#efe7dd;border-radius:14px;margin:10px 0 14px"><tr><td style="padding:14px 16px">
+<div style="font-size:13px;color:#6b625b">${esc(p.rotulo)}</div>
+<div style="font-family:Georgia,serif;font-size:26px;margin:2px 0 10px">${esc(brl(p.valor))}</div>
+<div style="font-size:12px;color:#6b625b;margin-bottom:4px">Pix Copia e Cola</div>
+<div style="font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1.4;word-break:break-all;background:#faf7f2;border:1px solid #e0d5c8;border-radius:10px;padding:10px;user-select:all;-webkit-user-select:all">${esc(p.codigo)}</div>
+<div style="margin-top:12px"><a href="${esc(linkPix(p.codigo))}" style="display:inline-block;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;background:#1c1917;color:#faf7f2">Copiar código Pix / ver QR Code</a></div>
+</td></tr></table>`).join("");
   const html = moldura({
-    preheader: pend.body,
+    preheader: pagamentos.length ? `${pend.title}: ${pagamentos.map((p) => brl(p.valor)).join(" + ")} — código Pix no e-mail` : pend.body,
     titulo: pend.title,
     paragrafos: [
       "Hi Honey! Tudo bem?",
-      `${esc(pend.body.replace(/ Toque para.*$/, ""))} Pelo app você vê o valor e paga com <b>Pix Copia e Cola</b> ou QR Code em poucos segundos.`,
-      "Se você já pagou, toque em <b>“Já paguei”</b> no app para a teacher conferir — e pode desconsiderar este e-mail.",
+      pagamentos.length
+        ? `${esc(pend.body.replace(/ Toque para.*$/, ""))} O código Pix já vem com o valor: toque no botão para copiar e cole no app do seu banco (Pix → Pix Copia e Cola).${caixas}`
+        : `${esc(pend.body.replace(/ Toque para.*$/, ""))} Pelo app você vê o valor e paga com <b>Pix Copia e Cola</b> ou QR Code em poucos segundos.`,
+      `Depois de pagar, toque em <b>“Já paguei”</b> no app para a teacher conferir. Se você já pagou, pode desconsiderar este e-mail.`,
     ],
-    botoes: [{ texto: "Ver e pagar com Pix", url }],
+    botoes: [{ texto: pagamentos.length ? "Abrir o app (Já paguei)" : "Ver e pagar com Pix", url }],
     assinatura: "Um abraço,<br><b>Suporte: Saulo Jardim</b>",
     rodape: "<b>Este é um e-mail automático</b> do app ISpeak, enviado enquanto houver pagamento em aberto.<br>Qualquer dúvida, é só responder este e-mail ou falar com a Teacher Isabella no WhatsApp.<br>Você recebe este e-mail porque é aluno(a) da Teacher Isabella no app ISpeak.",
   });
-  const texto = `Hi Honey! Tudo bem?\n\n${pend.body.replace(/ Toque para.*$/, "")}\nVeja o valor e pague com Pix pelo app: ${url}\n\nSe você já pagou, toque em "Já paguei" no app e desconsidere este e-mail.\n\nUm abraço,\nSuporte: Saulo Jardim\n\n(Este é um e-mail automático do app ISpeak.)`;
+  const linhas = pagamentos.map((p) => `${p.rotulo}: ${brl(p.valor)}\nPix Copia e Cola:\n${p.codigo}\nCopiar / QR Code: ${linkPix(p.codigo)}`).join("\n\n");
+  const texto = `Hi Honey! Tudo bem?\n\n${pend.body.replace(/ Toque para.*$/, "")}\n\n${linhas || `Veja o valor e pague com Pix pelo app: ${url}`}\n\nDepois de pagar, toque em "Já paguei" no app: ${url}\nSe você já pagou, desconsidere este e-mail.\n\nUm abraço,\nSuporte: Saulo Jardim\n\n(Este é um e-mail automático do app ISpeak.)`;
   return { assunto: `${pend.title} — ISpeak`, html, texto };
 }
