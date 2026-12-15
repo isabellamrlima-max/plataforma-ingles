@@ -103,8 +103,10 @@ export const cortarFaturamento = onMessagePublished({ topic: "orcamento-ispeak",
   const { CloudBillingClient } = await import("@google-cloud/billing");
   const billing = new CloudBillingClient();
   const nome = `projects/${projeto}`;
-  const [info] = await billing.getProjectBillingInfo({ name: nome });
-  if (!info.billingEnabled) { logger.info("faturamento já está desligado"); return; }
+  try {
+    const [info] = await billing.getProjectBillingInfo({ name: nome });
+    if (!info.billingEnabled) { logger.info("faturamento já está desligado"); return; }
+  } catch (err) { logger.warn("não deu para ler o faturamento; desligando mesmo assim", err.message); }
   await billing.updateProjectBillingInfo({ name: nome, projectBillingInfo: { billingAccountName: "" } });
   logger.warn(`FATURAMENTO DESLIGADO: gasto ${msg.costAmount} ${msg.currencyCode} passou do orçamento ${msg.budgetAmount}.`);
 });
