@@ -519,6 +519,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'em'])
           && request.resource.data.pagina is int && request.resource.data.ativo is bool
           && request.resource.data.em == request.time;
+        // professora: a página em que está; guiar = o aluno acompanha (só vê essa página)
+        allow create, update: if quem == 'professora' && professora()
+          && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'guiar', 'em'])
+          && request.resource.data.pagina is int && request.resource.data.ativo is bool
+          && request.resource.data.guiar is bool && request.resource.data.em == request.time;
         allow delete: if professora();
       }
     }

@@ -3,7 +3,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -157,6 +157,7 @@ if (p) {
       const mudou = f.concluida !== folha.concluida;
       const mudouLimite = (f.concluida && f.liberado_ate) !== (folha.concluida && folha.liberado_ate);
       folha = f; aplicarTrava();
+      document.dispatchEvent(new Event("folha-mudou")); // iniciou / concluiu: liga ou desliga o "seguir a professora"
       if (!prof && mudouLimite) { toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board."); setTimeout(() => location.reload(), 1200); return; }
       if (mudou && !prof) toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board.");
     });
@@ -236,6 +237,61 @@ if (p) {
       $("presenca").addEventListener("click", () => {
         if (pres) document.querySelector(`.lousa-pg[data-n="${pres.pagina}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
+    }
+
+    // ---------- aula: o aluno segue a página da professora ----------
+    const emAula = () => !folha.concluida && !folha.preparada && !folha.reabrir;
+    if (prof && folha.aluno) {
+      let guiar = true;
+      try { guiar = localStorage.getItem("ispeak-guiar") !== "0"; } catch {}
+      let ultimaP = null, timerG = null;
+      const avisar = (forcar = false) => {
+        if (!emAula()) return;
+        const ativo = document.visibilityState === "visible";
+        const n = lousa.paginaVisivel();
+        if (!forcar && ativo && n === ultimaP) return;
+        ultimaP = ativo ? n : null;
+        marcarPresencaProf(folha.id, n, ativo, guiar).catch(() => {});
+      };
+      const pintarGuiar = () => {
+        const b = $("guiar");
+        b.hidden = !emAula();
+        b.setAttribute("aria-pressed", String(guiar));
+        b.classList.toggle("on", guiar);
+        b.textContent = guiar ? "🔒 Aluno segue você" : "🔓 Aluno navega livre";
+        b.title = guiar ? "O aluno vê só a página em que você está. Toque para deixar livre." : "O aluno pode ir a qualquer página. Toque para ele seguir você.";
+      };
+      $("guiar").addEventListener("click", () => {
+        guiar = !guiar;
+        try { localStorage.setItem("ispeak-guiar", guiar ? "1" : "0"); } catch {}
+        pintarGuiar(); avisar(true);
+      });
+      pintarGuiar(); avisar(true);
+      document.addEventListener("folha-mudou", () => { pintarGuiar(); avisar(true); });
+      document.addEventListener("scroll", () => { clearTimeout(timerG); timerG = setTimeout(() => avisar(), 400); }, { passive: true, capture: true });
+      setInterval(() => { pintarGuiar(); if (document.visibilityState === "visible") avisar(true); }, 25000);
+      document.addEventListener("visibilitychange", () => avisar(true));
+      addEventListener("pagehide", () => { if (emAula()) marcarPresencaProf(folha.id, lousa.paginaVisivel(), false, guiar).catch(() => {}); });
+    }
+    if (!prof && folha.aluno === p.id) {
+      let guia = null, atual = null;
+      const seguindo = () => emAula() && guia && guia.ativo && guia.guiar && Date.now() - new Date(guia.em).getTime() < 70000
+        && document.querySelector(`.lousa-pg[data-n="${guia.pagina}"]`);
+      const aplicar = () => {
+        const n = seguindo() ? guia.pagina : null;
+        document.body.classList.toggle("seguindo", !!n);
+        document.querySelectorAll(".lousa-pg.is-guia").forEach((el) => { if (Number(el.dataset.n) !== n) el.classList.remove("is-guia"); });
+        const aviso = $("guia-aviso");
+        aviso.hidden = !n;
+        if (!n) { atual = null; return; }
+        const el = document.querySelector(`.lousa-pg[data-n="${n}"]`);
+        el.classList.add("is-guia");
+        aviso.textContent = `Acompanhando a teacher · página ${n}`;
+        if (n !== atual) { atual = n; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      };
+      await ouvirPresenca(folha.id, (x) => { guia = x; aplicar(); }, "professora");
+      setInterval(aplicar, 10000);
+      document.addEventListener("folha-mudou", aplicar);
     }
 
     // ---------- concluir (com até qual página o aluno vê) / reabrir ----------

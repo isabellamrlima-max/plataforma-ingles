@@ -225,20 +225,22 @@ export async function ultimaPaginaUsada(id) {
 
 // ---------- Onde o aluno está (a professora vê em tempo real) ----------
 /** Aluno: avisa em qual página está. ativo=false quando sai da tela. */
-export async function marcarPresenca(id, pagina, ativo = true) {
+export async function marcarPresenca(id, pagina, ativo = true, quem = "aluno", extra = {}) {
   if (DEMO) return;
   const { fs, F } = await fb();
-  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "aluno"), { pagina, ativo, em: F.serverTimestamp() });
+  await F.setDoc(F.doc(fs, "folhas", id, "presenca", quem), { pagina, ativo, ...extra, em: F.serverTimestamp() });
 }
+/** Professora: em qual página está e se o aluno deve segui-la (guiar). */
+export const marcarPresencaProf = (id, pagina, ativo, guiar) => marcarPresenca(id, pagina, ativo, "professora", { guiar: !!guiar });
 /** Professora: aoMudar({ pagina, ativo, em }) a cada mudança. */
-export async function ouvirPresenca(id, aoMudar) {
+export async function ouvirPresenca(id, aoMudar, quem = "aluno") {
   if (DEMO) return () => {};
   const { fs, F } = await fb();
-  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "aluno"), (d) => {
+  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", quem), (d) => {
     if (!d.exists()) return aoMudar(null);
     const a = d.data();
-    aoMudar({ pagina: a.pagina, ativo: !!a.ativo, em: iso(a.em) || new Date().toISOString() });
-  });
+    aoMudar({ pagina: a.pagina, ativo: !!a.ativo, guiar: !!a.guiar, em: iso(a.em) || new Date().toISOString() });
+  }, () => aoMudar(null));
 }
 
 /**

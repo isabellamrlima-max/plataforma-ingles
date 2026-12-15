@@ -38,6 +38,7 @@ export function ligarApresentacao(lousa) {
     $("pg-prox").disabled = i >= l.length - 1;
   };
   const passo = (d) => {
+    if (document.body.classList.contains("seguindo")) return; // aula: o aluno segue a professora
     const l = paginas(), n = atual();
     const i = l.findIndex((x) => Number(x.dataset.n) === n);
     const alvo = l[Math.min(Math.max(i + d, 0), l.length - 1)];

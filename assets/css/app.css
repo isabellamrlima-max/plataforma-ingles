@@ -1747,3 +1747,10 @@ body.em-apresentacao { overflow: hidden; }
 .ea-enviados { background: var(--ivory); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
 .ea-enviados small { color: var(--ink-3); }
 .envio-go .hw-go .tag { flex: none !important; width: auto; }
+/* aula: aluno segue a página da professora */
+body.seguindo .lousa-pg:not(.is-guia) { display: none !important; }
+body.seguindo .pg-ir { pointer-events: none; opacity: .5; }
+.folha-guia { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #eef4ff; color: #2f5fb3; font-weight: 600; font-size: .9rem; position: sticky; top: 8px; z-index: 6; }
+.guiar { background: var(--ivory); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .82rem; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.guiar.on { background: #eef4ff; border-color: #c9d9f5; color: #2f5fb3; }
+body.seguindo #pg-ant, body.seguindo #pg-prox { opacity: .35; pointer-events: none; }
