@@ -6,6 +6,12 @@
 import { renderAvatar, toast } from "./core.js";
 import { esc, icon } from "./questoes.js";
 import { ICONE_WHATS } from "./whats-ui.js";
+import { FIREBASE_CONFIG } from "../config.js";
+
+/** Link para compartilhar: o WhatsApp mostra a prévia com o título e a foto da Tip, e o toque leva à Tip no app. */
+export const linkCompartilhar = (id) => FIREBASE_CONFIG?.projectId
+  ? `https://southamerica-east1-${FIREBASE_CONFIG.projectId}.cloudfunctions.net/tip/${encodeURIComponent(id)}`
+  : `${SITE}aluno-tips.html#post-${id}`;
 
 const SITE = "https://ispeakbyisabella.com.br/";
 const primeiro = (n) => String(n || "").trim().split(/\s+/)[0] || "";
@@ -31,7 +37,7 @@ function conviteDoLink(t) {
 
 /** Texto da mensagem (sem saudação): convite curto e o link — o conteúdo fica no app. */
 export function mensagemTip(post, teacher = "Isabella") {
-  const link = `${SITE}aluno-tips.html#post-${post.id}`;
+  const link = post.publicado ? linkCompartilhar(post.id) : `${SITE}aluno-tips.html#post-${post.id}`;
   const titulo = String(post.titulo || "").trim();
   if (post.tipo === "aviso") return `📣 Tem aviso novo da Teacher ${teacher} no app${titulo ? `: *${titulo}*` : ""}.\n\nVeja aqui 👉 ${link}`;
   const extra = post.link ? conviteDoLink(post.link_texto) || "veja o conteúdo da Tip" : "";

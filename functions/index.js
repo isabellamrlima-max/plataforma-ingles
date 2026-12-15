@@ -7,7 +7,7 @@
 import { setGlobalOptions, logger } from "firebase-functions";
 import { onDocumentWritten, onDocumentCreated, onDocumentUpdated } from "firebase-functions/firestore";
 import { onMessagePublished } from "firebase-functions/pubsub";
-import { onCall, HttpsError } from "firebase-functions/https";
+import { onCall, onRequest, HttpsError } from "firebase-functions/https";
 import { getAuth } from "firebase-admin/auth";
 import { onSchedule } from "firebase-functions/scheduler";
 import * as E from "./emails.js";
@@ -204,4 +204,42 @@ export const emailAulasDaSemana = onSchedule(comConta({ schedule: "every day 07:
     const a = { id: d.id, duracao: 60, ...d.data() };
     if (a.status === "agendada") await emailDeAula("agendada", a, a.alunos || []); // os já avisados são pulados
   }
+});
+
+// ---------- Link da Tip para o WhatsApp (prévia com a foto da Tip) ----------
+// /tip/<id>         → página com título e foto (o WhatsApp lê) que leva o aluno à Tip no app
+// /tip/<id>/foto.jpg → a foto da Tip
+const escH = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const tip = onRequest(comConta({ maxInstances: 3, memory: "256MiB", invoker: "public" }), async (req, res) => {
+  const partes = req.path.split("/").filter(Boolean);
+  const idTip = (partes[0] === "tip" ? partes[1] : partes[0]) || String(req.query.id || "");
+  const pedeFoto = /\.(jpe?g|png|webp)$/i.test(partes[partes.length - 1] || "");
+  if (!/^[\w-]{4,60}$/.test(idTip)) { res.redirect(302, SITE + "aluno-tips.html"); return; }
+  const d = await db.collection("posts").doc(idTip).get().catch(() => null);
+  const post = d?.exists ? d.data() : null;
+  const destino = `${SITE}aluno-tips.html#post-${idTip}`;
+  if (!post?.publicado) { res.redirect(302, SITE + "aluno-tips.html"); return; }
+  const refImg = String(post.imagem || "").startsWith("img:") ? post.imagem.slice(4) : "";
+  if (pedeFoto) {
+    if (!refImg) { res.status(404).send("sem foto"); return; }
+    const im = await db.collection("imagens").doc(refImg).get().catch(() => null);
+    const m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(im?.exists ? im.data().data || "" : "");
+    if (!m) { res.status(404).send("sem foto"); return; }
+    res.set("Content-Type", m[1]).set("Cache-Control", "public, max-age=86400").send(Buffer.from(m[2], "base64"));
+    return;
+  }
+  const projeto = process.env.GCLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || "{}").projectId;
+  const urlEsta = `https://${REGIAO}-${projeto}.cloudfunctions.net/tip/${idTip}`;
+  const foto = refImg ? `${urlEsta}/foto.jpg` : `${SITE}assets/img/og-ispeak.jpg`;
+  const titulo = `${post.tipo === "aviso" ? "Aviso" : "Tip da semana"}: ${post.titulo || ""}`;
+  const desc = String(post.texto || "Toque para ver, reagir e comentar no app ISpeak.").replace(/\s+/g, " ").slice(0, 180);
+  res.set("Cache-Control", "public, max-age=300").send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>${escH(titulo)} · ISpeak</title>
+<meta property="og:type" content="article"><meta property="og:site_name" content="ISpeak by Isabella">
+<meta property="og:title" content="${escH(titulo)}"><meta property="og:description" content="${escH(desc)}">
+<meta property="og:image" content="${escH(foto)}"><meta property="og:url" content="${escH(urlEsta)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="0;url=${escH(destino)}"></head>
+<body style="font-family:sans-serif;padding:24px"><p>Abrindo a Tip no app ISpeak… <a href="${escH(destino)}">toque aqui</a> se não abrir.</p>
+<script>location.replace(${JSON.stringify(destino)})</script></body></html>`);
 });
