@@ -92,5 +92,5 @@ test("E-mail de aula: conteúdo e calendário", () => {
 });
 test("E-mail de pagamento", () => {
   const m = E.emailPagamento({ nome: "Ana Souza" }, { title: "Mensalidade em aberto", body: "Sua mensalidade de dezembro está em aberto. Toque para pagar com Pix." });
-  assert.match(m.html, /Olá, Ana!/); assert.match(m.html, /aluno-financeiro\.html/); assert.doesNotMatch(m.texto, /Toque para/);
+  assert.match(m.html, /Hi Honey! Tudo bem\?/); assert.doesNotMatch(m.html, /Ana/); assert.match(m.html, /Suporte: Saulo Jardim/); assert.match(m.texto, /Suporte: Saulo Jardim/); assert.match(m.html, /aluno-financeiro\.html/); assert.doesNotMatch(m.texto, /Toque para/);
 });

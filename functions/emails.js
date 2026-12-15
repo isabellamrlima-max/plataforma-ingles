@@ -20,7 +20,7 @@ export const linkDaAula = (aula, sala) => (ehLink(aula?.local) ? aula.local.trim
 const fimHora = (hora, dur = 60) => { const [h, m] = hora.split(":").map(Number); const t = h * 60 + m + Number(dur || 60); return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 
 /** Moldura comum: cabeçalho ISpeak, corpo, botões e rodapé. */
-function moldura({ preheader, titulo, paragrafos, botoes = [], detalhes = [], rodape }) {
+function moldura({ preheader, titulo, paragrafos, botoes = [], detalhes = [], rodape, assinatura = "" }) {
   const btn = (b, i) => `<a href="${esc(b.url)}" style="display:inline-block;margin:4px 6px 4px 0;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;${i === 0 ? "background:#1c1917;color:#faf7f2" : "background:#f3e1dc;color:#1c1917"}">${esc(b.texto)}</a>`;
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4efe8;font-family:Helvetica,Arial,sans-serif;color:#1c1917">
 <span style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</span>
@@ -31,6 +31,7 @@ function moldura({ preheader, titulo, paragrafos, botoes = [], detalhes = [], ro
 ${paragrafos.map((p) => `<p style="font-size:15px;line-height:1.55;margin:0 0 12px">${p}</p>`).join("")}
 ${detalhes.length ? `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#efe7dd;border-radius:14px;padding:14px 16px;margin:6px 0 16px">${detalhes.map(([k, v]) => `<tr><td style="font-size:13px;color:#6b625b;padding:3px 10px 3px 0;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="font-size:15px;padding:3px 0">${v}</td></tr>`).join("")}</table>` : ""}
 ${botoes.length ? `<div style="margin:8px 0 6px">${botoes.map(btn).join("")}</div>` : ""}
+${assinatura ? `<p style="font-size:15px;line-height:1.55;margin:20px 0 4px">${assinatura}</p>` : ""}
 </td></tr>
 <tr><td style="padding-top:22px;border-top:1px solid #e7ddd2;font-size:12px;line-height:1.5;color:#8a7f76">${rodape || "Você recebe este e-mail porque é aluno(a) da Teacher Isabella no app ISpeak."}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -117,19 +118,19 @@ export function alunosNovos(antes, depois) {
 
 /** Pagamento em aberto (lembrete diário, no máximo a cada 3 dias). */
 export function emailPagamento(aluno, pend) {
-  const nome = primeiro(aluno.nome);
   const url = `${SITE}aluno-financeiro.html`;
   const html = moldura({
     preheader: pend.body,
     titulo: pend.title,
     paragrafos: [
-      `Olá, ${esc(nome)}! Tudo bem?`,
+      "Hi Honey! Tudo bem?",
       `${esc(pend.body.replace(/ Toque para.*$/, ""))} Pelo app você vê o valor e paga com <b>Pix Copia e Cola</b> ou QR Code em poucos segundos.`,
       "Se você já pagou, toque em <b>“Já paguei”</b> no app para a teacher conferir — e pode desconsiderar este e-mail.",
     ],
     botoes: [{ texto: "Ver e pagar com Pix", url }],
-    rodape: "Qualquer dúvida, é só responder este e-mail ou falar com a Teacher Isabella no WhatsApp.<br>Você recebe este e-mail porque é aluno(a) da Teacher Isabella no app ISpeak.",
+    assinatura: "Um abraço,<br><b>Suporte: Saulo Jardim</b>",
+    rodape: "<b>Este é um e-mail automático</b> do app ISpeak, enviado enquanto houver pagamento em aberto.<br>Qualquer dúvida, é só responder este e-mail ou falar com a Teacher Isabella no WhatsApp.<br>Você recebe este e-mail porque é aluno(a) da Teacher Isabella no app ISpeak.",
   });
-  const texto = `Olá, ${nome}!\n\n${pend.body.replace(/ Toque para.*$/, "")}\nVeja o valor e pague com Pix pelo app: ${url}\n\nSe você já pagou, toque em "Já paguei" no app e desconsidere este e-mail.\n\n— Teacher Isabella`;
+  const texto = `Hi Honey! Tudo bem?\n\n${pend.body.replace(/ Toque para.*$/, "")}\nVeja o valor e pague com Pix pelo app: ${url}\n\nSe você já pagou, toque em "Já paguei" no app e desconsidere este e-mail.\n\nUm abraço,\nSuporte: Saulo Jardim\n\n(Este é um e-mail automático do app ISpeak.)`;
   return { assunto: `${pend.title} — ISpeak`, html, texto };
 }
