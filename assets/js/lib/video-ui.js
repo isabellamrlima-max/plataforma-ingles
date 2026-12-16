@@ -130,6 +130,7 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   const call = D.createFrame(caixa, {
     showLeaveButton: true, showFullscreenButton: true, lang: "pt-BR", theme: TEMA,
     activeSpeakerMode: false, // grade: só os rostos, sem o palco vazio em cima
+    allowMultipleCallInstances: true, // troca rápida painel ⇄ janela flutuante sem erro de "instância duplicada"
     iframeStyle: { width: "100%", height: "100%", border: "0", display: "block", background: "#2b2626" },
   });
   call.iframe().classList.add("vd-frame");
@@ -187,9 +188,15 @@ function montar(url, { prof = false, folha = "" } = {}) {
   const caixa = d.querySelector(".vd-caixa");
   let chamada = null, pip = null, fechado = false;
   const fechar = () => { fechado = true; try { pip?.close(); } catch {} d.remove(); tirarEspaco(); removeEventListener("resize", aoRedimensionar); };
-  const ligar = () => ligarChamada(caixa, url, { prof, folha, aoFim: () => { if (!pip) fechar(); } })
+  // pede um endereço de reentrada (sem tela de entrar e sem esperar aprovação) — só funciona enquanto a pessoa está na chamada
+  const reentrar = async () => { try { return (await chamarFuncao("entrarNaAula", { folha, reentrar: true })).url; } catch { return null; } };
+  let urlVolta = null;
+  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); } })
     .then((c) => { chamada = c; })
-    .catch(() => { toast("Não foi possível abrir o vídeo."); fechar(); });
+    .catch((err) => {
+      if (tentativa < 1 && !fechado) { caixa.innerHTML = ""; setTimeout(() => ligar(u, 1), 1200); return; }
+      toast(`Não foi possível abrir o vídeo.${err?.message ? ` (${err.message})` : ""}`); fechar();
+    });
   ligar();
 
   // janela flutuante do sistema (Chrome/Edge no computador): fica por cima de tudo
@@ -198,23 +205,30 @@ function montar(url, { prof = false, folha = "" } = {}) {
     try {
       pip = await window.documentPictureInPicture.requestWindow({ width: 360, height: 520 });
     } catch { toast("Não foi possível abrir a janela flutuante."); pip = null; return; }
+    const esta = pip; esta.addEventListener("pagehide", () => { if (pip === esta && !d.classList.contains("is-fora")) pip = null; }, { once: true });
+    const doc = pip.document;
+    doc.title = "Aula ao vivo · ISpeak";
+    doc.body.style.cssText = "margin:0;background:#2b2626;height:100vh;overflow:hidden;color:#f5f1eb;font:15px system-ui,sans-serif;display:grid;place-items:center";
+    doc.body.textContent = "Conectando…";
+    const urlPip = (await reentrar()) || url; // ainda na chamada daqui: o servidor libera a volta direta
     try { await chamada?.soltar(); } catch {} // sai daqui sem encerrar, para não ficar duas vezes na chamada
     chamada = null; caixa.innerHTML = "";
-    const doc = pip.document;
-    doc.title = "Vídeo da aula · ISpeak";
-    doc.body.style.cssText = "margin:0;background:#2b2626;height:100vh;overflow:hidden";
+    if (!pip) { ligar(urlPip); return; } // fecharam a janela antes de conectar
+    doc.body.textContent = ""; doc.body.style.display = "block";
     const f = doc.createElement("iframe");
-    f.src = url; f.title = "Vídeo da aula";
+    f.src = urlPip; f.title = "Aula ao vivo";
     f.allow = "camera; microphone; fullscreen; speaker; display-capture; autoplay; clipboard-write";
     f.style.cssText = "width:100%;height:100%;border:0;display:block";
     doc.body.append(f);
     d.classList.add("is-fora");
     d.querySelector(".vd-fora-aviso").hidden = false;
+    urlVolta = null;
+    setTimeout(async () => { if (pip) urlVolta = await reentrar(); }, 6000); // já dentro pela janela: garante a volta direta
     pip.addEventListener("pagehide", () => {
       pip = null;
       if (fechado) return;
       d.classList.remove("is-fora"); d.querySelector(".vd-fora-aviso").hidden = true;
-      ligar(); // volta para o painel
+      ligar(urlVolta || url); // volta para o painel
     }, { once: true });
   };
 

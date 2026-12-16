@@ -327,17 +327,28 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   } else if (!r.j?.config?.enable_knocking) {
     await daily("POST", `/rooms/${sala}`, { properties: props }); // sala criada antes: passa a ter sala de espera
   }
+  // troca de lugar no app (painel ⇄ janela flutuante): quem JÁ está na chamada volta direto,
+  // sem a tela de "entrar" e sem esperar a teacher aprovar de novo
+  let reentrada = false;
+  if (req.data?.reentrar) {
+    if (acesso.teacher) reentrada = true;
+    else {
+      const p = await daily("GET", `/rooms/${sala}/presence`);
+      reentrada = !!p.ok && (p.j?.data || []).some((x) => x.userId === uid);
+    }
+  }
   const nome = String(acesso.perfil?.nome || (acesso.teacher ? "Teacher" : "Aluno")).trim().split(/\s+/)[0];
   const t = await daily("POST", "/meeting-tokens", { properties: {
     room_name: sala, user_id: uid, user_name: acesso.teacher ? `Teacher ${nome}` : nome,
     is_owner: acesso.teacher, exp: agora + 4 * 3600,
     lang: "pt-BR", start_video_off: false, start_audio_off: false,
     // aluno espera na porta até a teacher aprovar; a teacher (dona da sala) entra direto e aprova
-    ...(acesso.teacher ? {} : { knocking: true }),
+    ...(acesso.teacher || reentrada ? {} : { knocking: true }),
+    ...(reentrada ? { enable_prejoin_ui: false } : {}),
   } });
   if (!t.ok || !t.j.token) { logger.error("Daily: token", t.status, t.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
-  logger.info(`vídeo: ${acesso.teacher ? "teacher" : "aluno"} ${uid} → ${sala}`);
-  return { url: `${r.j.url || `https://ispeak.daily.co/${sala}`}?t=${encodeURIComponent(t.j.token)}`, sala };
+  logger.info(`vídeo: ${acesso.teacher ? "teacher" : "aluno"} ${uid} → ${sala}${reentrada ? " (reentrada)" : ""}`);
+  return { reentrada, url: `${r.j.url || `https://ispeak.daily.co/${sala}`}?t=${encodeURIComponent(t.j.token)}`, sala };
 });
 
 /** Teacher: encerra o vídeo para todos (apaga a sala; quem estiver dentro sai na hora). */
