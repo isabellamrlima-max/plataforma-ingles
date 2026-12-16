@@ -28,7 +28,20 @@ async function liberado() {
 /** Mostra o botão no Board, se a pessoa está no teste. */
 export async function instalarVideo(folha, { prof = false, hoje = "" } = {}) {
   if (!folha || folha.concluida || folha.importado) return;
-  if (!prof && folha.data !== hoje) return; // aluno: só no dia da aula
+  // aluno: no dia da aula, ou quando a teacher está com este Board aberto agora (aula que passou da meia-noite, remarcada…)
+  if (!prof && folha.data !== hoje) {
+    const { ouvirPresenca } = await import("./folhas-api.js");
+    let parar = null, feito = false;
+    parar = await ouvirPresenca(folha.id, (pr) => {
+      const recente = pr?.ativo && Date.now() - new Date(pr.em).getTime() < 15 * 60e3;
+      if (recente && !feito) { feito = true; parar?.(); mostrarBotao(folha, { prof }); }
+    }, "professora");
+    return;
+  }
+  return mostrarBotao(folha, { prof });
+}
+
+async function mostrarBotao(folha, { prof = false } = {}) {
   if (!(await liberado())) return;
   const box = document.getElementById("status-box");
   if (!box || document.getElementById("btn-video")) return;

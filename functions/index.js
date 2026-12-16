@@ -300,13 +300,19 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   if (!f) throw new HttpsError("not-found", "Board não encontrado.");
   if (!acesso.teacher && f.aluno !== uid) throw new HttpsError("permission-denied", "Este Board é de outro aluno.");
   const hoje = hojeSP();
-  if (!acesso.teacher && f.data !== hoje) throw new HttpsError("failed-precondition", "O vídeo abre no dia da aula.");
+  if (!acesso.teacher && f.data !== hoje) {
+    // fora do dia: só se a teacher está com o Board aberto agora (até 15 min)
+    const pr = (await db.collection("folhas").doc(folhaId).collection("presenca").doc("professora").get()).data();
+    const em = pr?.em?.toMillis?.() || 0;
+    if (!pr?.ativo || Date.now() - em > 15 * 60e3) throw new HttpsError("failed-precondition", "O vídeo abre no dia da aula, ou quando a teacher está com o Board aberto.");
+  }
   // uma sala por Board e por dia
-  const sala = nomeSala(folhaId, hoje);
+  const sala = nomeSala(folhaId, f.data || hoje); // a sala é do Board e do dia da aula dele (não muda à meia-noite)
   const agora = Math.floor(Date.now() / 1000);
   const props = { enable_chat: true, enable_screenshare: true, enable_knocking: true, enable_prejoin_ui: true,
     start_video_off: false, start_audio_off: false, lang: "pt-BR" };
   let r = await daily("GET", `/rooms/${sala}`);
+  if (r.ok && r.j?.config?.exp && r.j.config.exp < agora + 600) { await daily("DELETE", `/rooms/${sala}`); r = { ok: false }; } // vencida: cria de novo
   if (!r.ok) {
     r = await daily("POST", "/rooms", { name: sala, privacy: "private", properties: {
       ...props, exp: agora + 6 * 3600, eject_at_room_exp: true, max_participants: 4,
@@ -334,7 +340,8 @@ export const encerrarVideo = onCall(comConta({ maxInstances: 2 }), async (req) =
   if (!acesso.ok || !acesso.teacher) throw new HttpsError("permission-denied", "Só a teacher pode encerrar o vídeo para todos.");
   const folhaId = String(req.data?.folha || "");
   if (!/^[\w-]{4,60}$/.test(folhaId)) throw new HttpsError("invalid-argument", "Board inválido.");
-  const r = await daily("DELETE", `/rooms/${nomeSala(folhaId, hojeSP())}`);
+  const f = (await db.collection("folhas").doc(folhaId).get()).data();
+  const r = await daily("DELETE", `/rooms/${nomeSala(folhaId, f?.data || hojeSP())}`);
   if (!r.ok && r.status !== 404) { logger.error("Daily: encerrar", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível encerrar agora."); }
   return { ok: true };
 });
