@@ -278,6 +278,8 @@ async function daily(metodo, caminho, corpo) {
   return { ok: r.ok, status: r.status, j };
 }
 
+const nomeSala = (folhaId, dia) => `ispeak-${folhaId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24)}-${dia.replace(/-/g, "")}`;
+
 /** O botão de vídeo aparece? (sem custo: não cria sala) */
 export const videoLiberado = onCall(comConta({ maxInstances: 2 }), async (req) => {
   const r = await podeVideo(req.auth?.uid);
@@ -298,7 +300,7 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   const hoje = hojeSP();
   if (!acesso.teacher && f.data !== hoje) throw new HttpsError("failed-precondition", "O vídeo abre no dia da aula.");
   // uma sala por Board e por dia
-  const sala = `ispeak-${folhaId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24)}-${hoje.replace(/-/g, "")}`;
+  const sala = nomeSala(folhaId, hoje);
   const agora = Math.floor(Date.now() / 1000);
   let r = await daily("GET", `/rooms/${sala}`);
   if (!r.ok) {
@@ -312,8 +314,20 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   const t = await daily("POST", "/meeting-tokens", { properties: {
     room_name: sala, user_id: uid, user_name: acesso.teacher ? `Teacher ${nome}` : nome,
     is_owner: acesso.teacher, exp: agora + 4 * 3600,
+    lang: "pt-BR", start_video_off: false, start_audio_off: false,
   } });
   if (!t.ok || !t.j.token) { logger.error("Daily: token", t.status, t.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
   logger.info(`vídeo: ${acesso.teacher ? "teacher" : "aluno"} ${uid} → ${sala}`);
   return { url: `${r.j.url || `https://ispeak.daily.co/${sala}`}?t=${encodeURIComponent(t.j.token)}`, sala };
+});
+
+/** Teacher: encerra o vídeo para todos (apaga a sala; quem estiver dentro sai na hora). */
+export const encerrarVideo = onCall(comConta({ maxInstances: 2 }), async (req) => {
+  const acesso = await podeVideo(req.auth?.uid);
+  if (!acesso.ok || !acesso.teacher) throw new HttpsError("permission-denied", "Só a teacher pode encerrar o vídeo para todos.");
+  const folhaId = String(req.data?.folha || "");
+  if (!/^[\w-]{4,60}$/.test(folhaId)) throw new HttpsError("invalid-argument", "Board inválido.");
+  const r = await daily("DELETE", `/rooms/${nomeSala(folhaId, hojeSP())}`);
+  if (!r.ok && r.status !== 404) { logger.error("Daily: encerrar", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível encerrar agora."); }
+  return { ok: true };
 });

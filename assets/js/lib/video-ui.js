@@ -41,7 +41,7 @@ export async function instalarVideo(folha, { prof = false, hoje = "" } = {}) {
     b.disabled = true; const txt = b.innerHTML; b.innerHTML = `<span class="spin"></span>Abrindo a sala…`;
     try {
       const r = await chamarFuncao("entrarNaAula", { folha: folha.id });
-      montar(r.url);
+      montar(r.url, { prof, folha: folha.id });
     } catch (err) { toast(ERROS[err?.code] || err?.message || "Não foi possível abrir o vídeo."); }
     b.disabled = false; b.innerHTML = txt;
   });
@@ -52,7 +52,16 @@ function abrir() {
   if (d) { d.classList.remove("is-min"); caber(d); }
 }
 
-function montar(url) {
+const KPOS = "ispeak-video-dock"; // tamanho e lugar escolhidos (por aparelho)
+const lerPos = () => { try { return JSON.parse(localStorage.getItem(KPOS)) || {}; } catch { return {}; } };
+const salvarPos = (d) => {
+  try {
+    localStorage.setItem(KPOS, JSON.stringify({ grande: d.classList.contains("is-grande"),
+      left: d.style.left || "", top: d.style.top || "" }));
+  } catch {}
+};
+
+function montar(url, { prof = false, folha = "" } = {}) {
   const pai = document.getElementById("apres") || document.body; // dentro do Board: aparece também na tela cheia
   const d = document.createElement("section");
   d.id = "video-dock"; d.className = "video-dock"; d.setAttribute("aria-label", "Vídeo da aula");
@@ -61,16 +70,27 @@ function montar(url) {
       <span class="vd-tit"><i class="pulso"></i>Vídeo da aula</span>
       <button type="button" class="vd-b" data-vd="tam" title="Aumentar / diminuir" aria-label="Aumentar ou diminuir">⤢</button>
       <button type="button" class="vd-b" data-vd="min" title="Minimizar (continua a chamada)" aria-label="Minimizar">–</button>
+      ${prof ? `<button type="button" class="vd-b vd-fim" data-vd="fim" title="Encerrar o vídeo para todos" aria-label="Encerrar para todos">⏹</button>` : ""}
       <button type="button" class="vd-b vd-sair" data-vd="sair" title="Sair do vídeo" aria-label="Sair do vídeo">✕</button>
     </header>
     <iframe class="vd-frame" src="${url.replace(/"/g, "&quot;")}" title="Vídeo da aula"
       allow="camera; microphone; fullscreen; speaker; display-capture; autoplay; clipboard-write"></iframe>`;
   pai.append(d);
-  d.querySelector(".vd-bar").addEventListener("click", (e) => {
+  // volta ao tamanho e ao lugar que a pessoa deixou da última vez
+  const pos = lerPos();
+  if (pos.grande) d.classList.add("is-grande");
+  if (pos.left && pos.top) Object.assign(d.style, { left: pos.left, top: pos.top, right: "auto", bottom: "auto" });
+  requestAnimationFrame(() => caber(d));
+  d.querySelector(".vd-bar").addEventListener("click", async (e) => {
     const a = e.target.closest("[data-vd]")?.dataset.vd;
     if (a === "min") { d.classList.toggle("is-min"); caber(d); }
-    else if (a === "tam") { d.classList.toggle("is-grande"); caber(d); }
+    else if (a === "tam") { d.classList.toggle("is-grande"); caber(d); salvarPos(d); }
     else if (a === "sair") { if (confirm("Sair do vídeo da aula?")) d.remove(); }
+    else if (a === "fim") {
+      if (!confirm("Encerrar o vídeo para todos? O aluno sai da chamada na hora.")) return;
+      try { await chamarFuncao("encerrarVideo", { folha }); d.remove(); toast("Vídeo encerrado para todos."); }
+      catch (err) { toast(ERROS[err?.code] || "Não foi possível encerrar agora."); }
+    }
     else if (d.classList.contains("is-min")) { d.classList.remove("is-min"); caber(d); }
   });
   arrastar(d);
@@ -103,6 +123,6 @@ function arrastar(d) {
     const t = Math.min(Math.max(8, ini.t + e.clientY - ini.y), innerHeight - r.height - 8);
     Object.assign(d.style, { left: `${l}px`, top: `${t}px`, right: "auto", bottom: "auto" });
   });
-  const fim = () => { ini = null; };
+  const fim = () => { if (ini) salvarPos(d); ini = null; };
   bar.addEventListener("pointerup", fim); bar.addEventListener("pointercancel", fim);
 }

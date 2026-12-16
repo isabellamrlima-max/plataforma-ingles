@@ -1807,8 +1807,8 @@ button.btn-whats { border: 0; cursor: pointer; }
 .btn-video svg { width: 18px; height: 18px; }
 .btn-video small { font-weight: 500; font-size: .7rem; opacity: .7; border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; }
 .btn-video:disabled { opacity: .7; cursor: wait; }
-.video-dock { position: fixed; right: 16px; bottom: 16px; z-index: 80; width: min(380px, calc(100vw - 24px)); background: #1c1917; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.28); display: grid; grid-template-rows: auto 1fr; }
-.video-dock.is-grande { width: min(720px, calc(100vw - 24px)); }
+.video-dock { position: fixed; right: 16px; bottom: 16px; z-index: 80; width: min(480px, calc(100vw - 24px)); background: #1c1917; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.28); display: grid; grid-template-rows: auto 1fr; }
+.video-dock.is-grande { width: min(760px, calc(100vw - 24px)); }
 .vd-bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; color: #faf7f2; cursor: grab; touch-action: none; user-select: none; }
 .vd-bar:active { cursor: grabbing; }
 .vd-tit { flex: 1; display: inline-flex; align-items: center; gap: 8px; font: 600 .82rem var(--sans); }
@@ -1835,3 +1835,4 @@ button.btn-whats { border: 0; cursor: pointer; }
 }
 .whats-previa { overflow-wrap: anywhere; }
 .whats-dlg .pv-body { min-width: 0; }
+.vd-fim:hover { background: #b3261e; }
