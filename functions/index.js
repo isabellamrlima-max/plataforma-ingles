@@ -228,8 +228,12 @@ export const tip = onRequest(comConta({ maxInstances: 3, memory: "256MiB", invok
     res.set("Content-Type", m[1]).set("Cache-Control", "public, max-age=86400").send(Buffer.from(m[2], "base64"));
     return;
   }
+  // pelo domínio (tips.ispeakbyisabella.com.br/<id>, via Firebase Hosting) ou pelo endereço do servidor
+  const host = String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim();
   const projeto = process.env.GCLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || "{}").projectId;
-  const urlEsta = `https://${REGIAO}-${projeto}.cloudfunctions.net/tip/${idTip}`;
+  const urlEsta = /ispeakbyisabella\.com\.br$/i.test(host)
+    ? `https://${host}/${idTip}`
+    : `https://${REGIAO}-${projeto}.cloudfunctions.net/tip/${idTip}`;
   const foto = refImg ? `${urlEsta}/foto.jpg` : `${SITE}assets/img/og-ispeak.jpg`;
   const titulo = `${post.tipo === "aviso" ? "Aviso" : "Tip da semana"}: ${post.titulo || ""}`;
   const desc = String(post.texto || "Toque para ver, reagir e comentar no app ISpeak.").replace(/\s+/g, " ").slice(0, 180);

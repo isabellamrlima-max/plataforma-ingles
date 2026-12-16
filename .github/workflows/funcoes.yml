@@ -8,7 +8,7 @@ name: Funções
 on:
   push:
     branches: [main]
-    paths: ["functions/**", "firebase.json", ".github/workflows/funcoes.yml"]
+    paths: ["functions/**", "hosting/**", "firebase.json", ".github/workflows/funcoes.yml"]
   workflow_dispatch:
 
 permissions:
@@ -72,6 +72,10 @@ jobs:
           publicar() { npx --yes firebase-tools@15 deploy --only functions --project "$PROJETO" --force --non-interactive; }
           # na primeira vez o Google às vezes ainda está terminando de preparar as permissões
           publicar || { echo "Tentando de novo em 90 s…"; sleep 90; publicar; }
+
+      - name: Publicar o endereço curto das Tips (Firebase Hosting)
+        continue-on-error: true
+        run: npx --yes firebase-tools@15 deploy --only hosting --project "$PROJETO" --force --non-interactive
 
       - name: Apagar cópias antigas automaticamente (sem custo de armazenamento)
         run: npx --yes firebase-tools@15 functions:artifacts:setpolicy --location "$REGIAO" --days 1 --force --project "$PROJETO" || echo "não deu para ajustar a limpeza agora"

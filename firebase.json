@@ -4,7 +4,39 @@
       "source": "functions",
       "codebase": "default",
       "runtime": "nodejs22",
-      "ignore": ["node_modules", ".git", "*.test.js", "*.log"]
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.js",
+        "*.log"
+      ]
     }
-  ]
+  ],
+  "hosting": {
+    "public": "hosting",
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ],
+    "rewrites": [
+      {
+        "regex": "^/[A-Za-z0-9_-]{4,60}(/foto\\.jpg)?$",
+        "function": {
+          "functionId": "tip",
+          "region": "southamerica-east1"
+        }
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex"
+          }
+        ]
+      }
+    ]
+  }
 }
