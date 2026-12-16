@@ -184,7 +184,12 @@ async function emailDeAula(tipo, aula, uids) {
   }
 }
 
+// E-mails de aula (agendada/remarcada/cancelada + confirmação Sim/Não) DESLIGADOS a pedido da teacher (16/12/2026).
+// Para religar, troque para true.
+const EMAILS_DE_AULA = false;
+
 export const emailAula = onDocumentWritten(comConta({ document: "agenda/{id}" }), async (ev) => {
+  if (!EMAILS_DE_AULA) return;
   const antes = dados(ev.data.before), depois = dados(ev.data.after);
   if (!depois) return;
   const aula = { id: ev.params.id, duracao: 60, ...depois };
@@ -200,6 +205,7 @@ export const emailAula = onDocumentWritten(comConta({ document: "agenda/{id}" })
 });
 
 export const emailAulasDaSemana = onSchedule(comConta({ schedule: "every day 07:00", timeZone: "America/Sao_Paulo", maxInstances: 1 }), async () => {
+  if (!EMAILS_DE_AULA) return;
   const hoje = hojeSP();
   const s = await db.collection("agenda").where("data", ">=", hoje).where("data", "<=", somarDias(hoje, JANELA_DIAS)).get();
   for (const d of s.docs) {
