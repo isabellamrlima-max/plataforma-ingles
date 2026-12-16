@@ -91,15 +91,8 @@ export const mensagens = {
   agendada: (aluno, aula) => `Olá, ${primeiro(aluno.nome)}! Sua aula de inglês ficou marcada para ${diaLongo(aula.data)}, às ${aula.hora}. Até lá! — Teacher Isabella`,
   confirmar: (aluno, aula) => `Olá, ${primeiro(aluno.nome)}! Confirma nossa aula ${aula.data === hojeTexto() ? "de hoje" : `de ${diaLongo(aula.data)}`} às ${aula.hora}? Toque para confirmar: ${urlConfirmar(aula.id)}`,
   link: (aluno, aula, link) => `Hello! See you at ${aula.hora}: ${link}`,
-  // aluno sem app: confirma só pelo WhatsApp, tocando em "Sim" ou "Não" (abre a conversa com a teacher com a resposta pronta)
-  confirmarWhats: (aluno, aula, foneTeacher, base = "") => {
-    const q = quandoCurto(aula.data);
-    const h = aula.hora.replace(":", "");
-    // links curtos no domínio (o servidor abre o WhatsApp da teacher com a resposta pronta)
-    const sim = base ? `${base}/sim/${h}` : linkWhats(foneTeacher, `Sim, confirmo ${aula.hora} ✅`);
-    const nao = base ? `${base}/nao/${h}` : linkWhats(foneTeacher, `Não posso ${aula.hora}, vamos remarcar?`);
-    return `Hello, ${primeiro(aluno.nome)}! 👋\nTemos aula ${q} às ${aula.hora}. Posso confirmar?\n\n`
-      + (sim ? `✅ Sim: ${sim}\n\n❌ Não: ${nao}` : "Responda *SIM* ou *NÃO* 🙂");
-  },
+  // aluno sem app: confirma respondendo na própria conversa — sem link e sem nada do ISpeak
+  confirmarWhats: (aluno, aula) => `Hello, ${primeiro(aluno.nome)}! 👋\nTemos aula ${quandoCurto(aula.data)} às ${aula.hora}. Posso confirmar?\nResponda *Sim* ou *Não* 🙂`,
+
 
 };

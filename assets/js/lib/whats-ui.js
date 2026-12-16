@@ -3,8 +3,7 @@
 // WhatsApp com a mensagem pronta. A professora só aperta enviar.
 // tipo: "agendada" | "confirmar" | "link"
 // ============================================================
-import { renderAvatar, toast, getProfile } from "./core.js";
-import { LINK_TIPS } from "../config.js";
+import { renderAvatar, toast } from "./core.js";
 import { esc, icon } from "./questoes.js";
 import { mensagens, linkDaAula, lerSala, numeroWhats } from "./rotina-api.js";
 
@@ -49,9 +48,8 @@ export async function abrirWhats(aula, alunos, tipo = "agendada") {
   }
   // aluno sem app confirma pelo próprio WhatsApp (Sim / Não), sem link do app
   const ext = (a) => String(a.id).startsWith("ext_");
-  const fone = tipo === "confirmar" && quem.some(ext) ? ((await getProfile().catch(() => null))?.telefone || "") : "";
   const texto = (a) => (tipo === "link" ? mensagens.link(a, aula, linkDe(a))
-    : tipo === "confirmar" && ext(a) ? mensagens.confirmarWhats(a, aula, fone, fone && LINK_TIPS ? LINK_TIPS.replace(/\/$/, "") : "") : mensagens[tipo](a, aula));
+    : tipo === "confirmar" && ext(a) ? mensagens.confirmarWhats(a, aula) : mensagens[tipo](a, aula));
   d.querySelector(".wd-title").textContent = TITULOS[tipo];
   d.querySelector(".wd-previa").textContent = texto(quem[0]);
   d.querySelector(".wd-lista").innerHTML = quem.map((a) => {
