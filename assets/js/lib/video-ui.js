@@ -47,7 +47,7 @@ async function mostrarBotao(folha, { prof = false } = {}) {
   if (!box || document.getElementById("btn-video")) return;
   const b = document.createElement("button");
   b.type = "button"; b.id = "btn-video"; b.className = "btn-video";
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5zM16 10l5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Vídeo da aula <small>teste</small>`;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5zM16 10l5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Aula ao vivo <small>beta</small>`;
   box.prepend(b);
   b.addEventListener("click", async () => {
     if (document.getElementById("video-dock")) { abrir(); return; }
