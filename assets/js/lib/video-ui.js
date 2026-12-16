@@ -61,6 +61,64 @@ const salvarPos = (d) => {
   } catch {}
 };
 
+// cores do app na tela do Daily
+export const TEMA = { colors: {
+  accent: "#1e1b1b", accentText: "#f5f1eb", background: "#fbf9f5", backgroundAccent: "#f6e5e1",
+  baseText: "#1e1b1b", border: "#e5ded5", mainAreaBg: "#2b2626", mainAreaBgAccent: "#3a3433",
+  mainAreaText: "#f5f1eb", supportiveText: "#7d746d",
+} };
+const DAILY_JS = "../vendor/daily-iframe.js"; // biblioteca oficial do Daily, guardada no próprio site
+
+/**
+ * Liga a chamada dentro de `caixa`. Com a biblioteca do Daily: cores do app e o aviso de saída
+ * (teacher saiu → encerra para todos; aluno: sai junto). Sem ela (bloqueada): um quadro simples.
+ * aoFim() é chamado quando a chamada termina para quem está aqui.
+ */
+export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {} } = {}) {
+  const u = new URL(url);
+  const token = u.searchParams.get("t") || undefined;
+  u.searchParams.delete("t");
+  let D = null;
+  try { D = (await import(DAILY_JS)).default; } catch {}
+  if (!D) {
+    caixa.innerHTML = `<iframe class="vd-frame" src="${url.replace(/"/g, "&quot;")}" title="Vídeo da aula"
+      allow="camera; microphone; fullscreen; speaker; display-capture; autoplay; clipboard-write"></iframe>`;
+    return { sair: async () => { if (prof) await encerrar(folha); caixa.innerHTML = ""; aoFim(); }, soltar: async () => { caixa.innerHTML = ""; } };
+  }
+  const call = D.createFrame(caixa, {
+    showLeaveButton: true, showFullscreenButton: true, lang: "pt-BR", theme: TEMA,
+    iframeStyle: { width: "100%", height: "100%", border: "0", display: "block", background: "#2b2626" },
+  });
+  call.iframe().classList.add("vd-frame");
+  let acabou = false, soltando = false;
+  const fim = async (porTeacher = false) => {
+    if (acabou) return; acabou = true;
+    if (prof && !soltando) await encerrar(folha);
+    else if (porTeacher) toast("A teacher encerrou a aula.");
+    try { await call.destroy(); } catch {}
+    aoFim();
+  };
+  call.on("left-meeting", () => fim());
+  // aluno: a teacher (dona da sala) saiu e não voltou em 20 s (ex.: não foi só a internet) → sai junto.
+  // Quando ela encerra de propósito, a sala é apagada e o Daily já tira todo mundo na hora.
+  if (!prof) call.on("participant-left", (e) => {
+    if (!e?.participant?.owner) return;
+    setTimeout(() => {
+      const temTeacher = Object.values(call.participants?.() || {}).some((x) => x.owner && !x.local);
+      if (!temTeacher && !acabou) { call.leave().catch(() => {}); fim(true); }
+    }, 20000);
+  });
+  call.on("error", () => { if (!prof) fim(true); });
+  await call.join({ url: u.toString(), token });
+  return {
+    sair: async () => { try { await call.leave(); } catch {} await fim(); },
+    soltar: async () => { soltando = true; try { await call.leave(); } catch {} try { await call.destroy(); } catch {} }, // sai sem encerrar (janela separada)
+  };
+}
+async function encerrar(folha) {
+  try { await chamarFuncao("encerrarVideo", { folha }); } catch {}
+}
+
 function montar(url, { prof = false, folha = "" } = {}) {
   const pai = document.getElementById("apres") || document.body; // dentro do Board: aparece também na tela cheia
   const d = document.createElement("section");
@@ -71,34 +129,37 @@ function montar(url, { prof = false, folha = "" } = {}) {
       <button type="button" class="vd-b" data-vd="tam" title="Aumentar / diminuir" aria-label="Aumentar ou diminuir">⤢</button>
       <button type="button" class="vd-b vd-fora" data-vd="fora" title="Abrir em janela separada: use o app à vontade sem sair do vídeo" aria-label="Janela separada">⧉</button>
       <button type="button" class="vd-b" data-vd="min" title="Minimizar (continua a chamada)" aria-label="Minimizar">–</button>
-      ${prof ? `<button type="button" class="vd-b vd-fim" data-vd="fim" title="Encerrar o vídeo para todos" aria-label="Encerrar para todos">⏹</button>` : ""}
-      <button type="button" class="vd-b vd-sair" data-vd="sair" title="Sair do vídeo" aria-label="Sair do vídeo">✕</button>
+      <button type="button" class="vd-b vd-sair" data-vd="sair" title="${prof ? "Sair e encerrar para todos" : "Sair do vídeo"}" aria-label="Sair do vídeo">✕</button>
     </header>
-    <iframe class="vd-frame" src="${url.replace(/"/g, "&quot;")}" title="Vídeo da aula"
-      allow="camera; microphone; fullscreen; speaker; display-capture; autoplay; clipboard-write"></iframe>`;
+    <div class="vd-caixa"></div>`;
   pai.append(d);
   // volta ao tamanho e ao lugar que a pessoa deixou da última vez
   const pos = lerPos();
   if (pos.grande) d.classList.add("is-grande");
   if (pos.left && pos.top) Object.assign(d.style, { left: pos.left, top: pos.top, right: "auto", bottom: "auto" });
   requestAnimationFrame(() => caber(d));
+  let chamada = null;
+  ligarChamada(d.querySelector(".vd-caixa"), url, { prof, folha, aoFim: () => d.remove() })
+    .then((c) => { chamada = c; })
+    .catch(() => { toast("Não foi possível abrir o vídeo."); d.remove(); });
   d.querySelector(".vd-bar").addEventListener("click", async (e) => {
     const a = e.target.closest("[data-vd]")?.dataset.vd;
     if (a === "min") { d.classList.toggle("is-min"); caber(d); }
     else if (a === "tam") { d.classList.toggle("is-grande"); caber(d); salvarPos(d); }
-    else if (a === "sair") { if (confirm("Sair do vídeo da aula?")) d.remove(); }
+    else if (a === "sair") {
+      if (!confirm(prof ? "Sair do vídeo? A aula por vídeo termina para todos." : "Sair do vídeo da aula?")) return;
+      if (chamada) await chamada.sair(); else { if (prof) await encerrar(folha); d.remove(); }
+      if (prof) toast("Vídeo encerrado para todos.");
+    }
     else if (a === "fora") {
       // janela própria do vídeo: continua aberta enquanto a pessoa navega pelo app
-      const w = Math.min(560, screen.availWidth - 40), h = Math.min(460, screen.availHeight - 80);
-      const jan = window.open(url, "ispeak-video", `popup=yes,width=${w},height=${h},left=${screen.availWidth - w - 20},top=${screen.availHeight - h - 60}`);
+      const w = Math.min(600, screen.availWidth - 40), h = Math.min(480, screen.availHeight - 80);
+      const jan = window.open(`video.html?folha=${encodeURIComponent(folha)}`, "ispeak-video", `popup=yes,width=${w},height=${h},left=${screen.availWidth - w - 20},top=${screen.availHeight - h - 60}`);
       if (!jan) { toast("O navegador bloqueou a janela. Permita pop-ups para ispeakbyisabella.com.br e tente de novo."); return; }
-      d.remove(); // sai daqui para não ficar duas vezes na chamada
+      // sai daqui (sem encerrar a sala) para não ficar duas vezes na chamada
+      try { await chamada?.soltar(); } catch {}
+      d.remove();
       toast("Vídeo aberto em outra janela. Pode navegar pelo app à vontade.");
-    }
-    else if (a === "fim") {
-      if (!confirm("Encerrar o vídeo para todos? O aluno sai da chamada na hora.")) return;
-      try { await chamarFuncao("encerrarVideo", { folha }); d.remove(); toast("Vídeo encerrado para todos."); }
-      catch (err) { toast(ERROS[err?.code] || "Não foi possível encerrar agora."); }
     }
     else if (d.classList.contains("is-min")) { d.classList.remove("is-min"); caber(d); }
   });
