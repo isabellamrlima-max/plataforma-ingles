@@ -1803,10 +1803,11 @@ button.btn-whats { border: 0; cursor: pointer; }
 .slot-wrap.is-ext.st-agendada { background: #efe7fa; border-left-color: #7b5ea7; }
 .slot-wrap.is-ext.st-agendada:hover { background: #e4d8f4; }
 /* ---------- Vídeo da aula (teste) ---------- */
-.btn-video { display: inline-flex; align-items: center; gap: 8px; background: #1c1917; color: #faf7f2; border: 0; border-radius: 999px; padding: 7px 16px; font: 600 .86rem var(--sans); cursor: pointer; }
+.btn-video { display: inline-flex; align-items: center; gap: 8px; background: #7b5ea7; color: #fff; border: 0; border-radius: 999px; padding: 7px 16px; font: 600 .86rem var(--sans); cursor: pointer; }
 .btn-video svg { width: 18px; height: 18px; }
 .btn-video small { font-weight: 500; font-size: .7rem; opacity: .7; border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; }
 .btn-video:disabled { opacity: .7; cursor: wait; }
+.btn-video:hover:not(:disabled) { background: #6a4f93; }
 .video-dock { position: fixed; right: 16px; bottom: 16px; z-index: 80; width: min(480px, calc(100vw - 24px)); background: #1c1917; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.28); display: grid; grid-template-rows: auto 1fr; }
 .video-dock.is-grande { width: min(760px, calc(100vw - 24px)); }
 .vd-bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; color: #faf7f2; cursor: grab; touch-action: none; user-select: none; }
