@@ -108,3 +108,8 @@ test("Google Agenda: evento da aula", () => {
   const g = { summary: ev.summary, description: ev.description, location: ev.location, start: { dateTime: "2026-12-16T23:30:00-03:00" }, end: { dateTime: "2026-12-17T00:30:00-03:00" } };
   assert.equal(R.eventoDoGoogle(g), R.eventoChave(ev));
 });
+test("E-mail de aula com respostas de um toque", () => {
+  const m = E.emailAula("agendada", { nome: "Saulo" }, { id: "x1", data: "2026-12-17", hora: "19:00" }, "", { sim: "https://tips.x/r/sim/T", nao: "https://tips.x/r/nao/T" });
+  assert.match(m.html, /r\/sim\/T/); assert.match(m.html, /r\/nao\/T/); assert.match(m.texto, /Confirmar presença: https:\/\/tips.x\/r\/sim\/T/);
+  assert.match(E.paginaResposta({ titulo: "Presença confirmada ✓", texto: "ok" }), /Presença confirmada/);
+});

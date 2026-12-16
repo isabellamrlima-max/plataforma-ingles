@@ -20,6 +20,13 @@
     ],
     "rewrites": [
       {
+        "regex": "^/r/(sim|nao)/[A-Za-z0-9_.-]+$",
+        "function": {
+          "functionId": "responder",
+          "region": "southamerica-east1"
+        }
+      },
+      {
         "regex": "^/(sim|nao)/[0-9]{4}$",
         "function": {
           "functionId": "tip",

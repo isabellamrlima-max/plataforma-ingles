@@ -57,7 +57,7 @@ export function ics({ id, data, hora, duracao = 60, titulo, descricao = "", loca
 }
 
 /** Aula agendada / remarcada / cancelada. tipo: "agendada" | "remarcada" | "cancelada" */
-export function emailAula(tipo, aluno, aula, link) {
+export function emailAula(tipo, aluno, aula, link, respostas = null) {
   const nome = primeiro(aluno.nome);
   const quando = `${diaLongo(aula.data)}, das ${aula.hora} às ${fimHora(aula.hora, aula.duracao)}`;
   const urlConf = `${SITE}confirmar.html?id=${encodeURIComponent(aula.id)}`;
@@ -68,7 +68,7 @@ export function emailAula(tipo, aluno, aula, link) {
     cancelada: `Aula cancelada: ${diaLongo(aula.data)} às ${aula.hora}`,
   };
   const intro = {
-    agendada: `Olá, ${esc(nome)}! Sua aula de inglês está marcada. Confirme sua presença pelo botão abaixo — leva um segundo.`,
+    agendada: `Olá, ${esc(nome)}! Sua aula de inglês está marcada. Confirme sua presença pelo botão abaixo — um toque, sem precisar entrar no app.`,
     remarcada: `Olá, ${esc(nome)}! Sua aula de inglês mudou de horário. Veja o novo horário e confirme sua presença.`,
     cancelada: `Olá, ${esc(nome)}! A aula abaixo foi cancelada. Se tiver dúvida, é só responder este e-mail ou falar com a teacher no WhatsApp.`,
   }[tipo];
@@ -78,12 +78,12 @@ export function emailAula(tipo, aluno, aula, link) {
     paragrafos: [intro, ...(tipo !== "cancelada" ? ["O arquivo anexo adiciona a aula ao seu calendário, com lembrete 30 minutos antes."] : [])],
     detalhes,
     botoes: tipo === "cancelada" ? [{ texto: "Ver minhas aulas", url: `${SITE}aluno-agenda.html` }]
-      : [{ texto: "✓ Confirmar presença", url: urlConf }, { texto: "Preciso remarcar", url: urlConf }],
+      : [{ texto: "✓ Confirmar presença", url: respostas?.sim || urlConf }, { texto: "Preciso remarcar", url: respostas?.nao || urlConf }],
     rodape: "Desmarcar com antecedência permite remarcar. Falta ou aviso em cima da hora conta como aula dada.<br>Você recebe este e-mail porque é aluno(a) da Teacher Isabella no app ISpeak.",
   });
-  const texto = `${intro.replace(/&[a-z#0-9]+;/g, "")}\n\nQuando: ${quando}${link ? `\nLink: ${link}` : ""}${aula.tema ? `\nTema: ${aula.tema}` : ""}\n\n${tipo === "cancelada" ? `Suas aulas: ${SITE}aluno-agenda.html` : `Confirmar ou pedir para remarcar: ${urlConf}`}\n\n— Teacher Isabella`;
+  const texto = `${intro.replace(/&[a-z#0-9]+;/g, "")}\n\nQuando: ${quando}${link ? `\nLink: ${link}` : ""}${aula.tema ? `\nTema: ${aula.tema}` : ""}\n\n${tipo === "cancelada" ? `Suas aulas: ${SITE}aluno-agenda.html` : (respostas ? `Confirmar presença: ${respostas.sim}\nPreciso remarcar: ${respostas.nao}` : `Confirmar ou pedir para remarcar: ${urlConf}`)}\n\n— Teacher Isabella`;
   const anexo = ics({ id: aula.id, data: aula.data, hora: aula.hora, duracao: aula.duracao, titulo: "Aula de inglês — Teacher Isabella",
-    descricao: `${link ? `Link: ${link}\n` : ""}Confirmar: ${urlConf}`, local: link, cancelar: tipo === "cancelada", sequencia: Math.floor(Date.now() / 1000) });
+    descricao: `${link ? `Link: ${link}\n` : ""}Confirmar: ${respostas?.sim || urlConf}`, local: link, cancelar: tipo === "cancelada", sequencia: Math.floor(Date.now() / 1000) });
   return { assunto: assuntos[tipo], html, texto, anexos: [{ filename: tipo === "cancelada" ? "aula-cancelada.ics" : "aula.ics", content: Buffer.from(anexo).toString("base64"), content_type: "text/calendar" }] };
 }
 
@@ -187,4 +187,18 @@ export function emailPagamento(aluno, pend, pagamentos = []) {
   const linhas = pagamentos.map((p) => `${p.rotulo}: ${brl(p.valor)}\nPix Copia e Cola:\n${p.codigo}\nCopiar / QR Code: ${linkPix(p.codigo)}`).join("\n\n");
   const texto = `Hi Honey! Tudo bem?\n\n${pend.body.replace(/ Toque para.*$/, "")}\n\n${linhas || `Veja o valor e pague com Pix pelo app: ${url}`}\n\nDepois de pagar, toque em "Já paguei" no app: ${url}\nSe você já pagou, desconsidere este e-mail.\n\nUm abraço,\nSuporte: Saulo Jardim\n\n(Este é um e-mail automático do app ISpeak.)`;
   return { assunto: `${pend.title} — ISpeak`, html, texto };
+}
+
+/** Página simples (marca do ISpeak) mostrada depois de tocar em Confirmar / Remarcar no e-mail. */
+export function paginaResposta({ titulo, texto, botoes = [] }) {
+  const btn = (b, i) => `<a href="${esc(b.url)}" style="display:inline-block;margin:6px 6px 0 0;padding:13px 22px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;${i === 0 ? "background:#1e1b1b;color:#f5f1eb" : "background:#f6e5e1;color:#1e1b1b"}">${esc(b.texto)}</a>`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(titulo)} · ISpeak</title><meta name="robots" content="noindex"><meta name="theme-color" content="#f5f1eb"><link rel="icon" href="${SITE}assets/icons/icon-192.png"></head>
+<body style="margin:0;background:#f5f1eb;font-family:Helvetica,Arial,sans-serif;color:#1e1b1b">
+<div style="max-width:460px;margin:0 auto;padding:40px 22px">
+<div style="font-family:Georgia,serif;font-size:28px">ISpeak<div style="font-family:Helvetica,Arial,sans-serif;font-size:10px;letter-spacing:3px;color:#8a7f76">BY ISABELLA</div></div>
+<div style="background:#fbf9f5;border:1px solid #e5ded5;border-radius:20px;padding:26px 22px;margin-top:26px">
+<h1 style="font-family:Georgia,serif;font-weight:normal;font-size:26px;margin:0 0 10px">${esc(titulo)}</h1>
+<p style="font-size:16px;line-height:1.55;margin:0 0 8px">${texto}</p>${botoes.map(btn).join("")}</div>
+<p style="font-family:Georgia,serif;font-style:italic;color:#8a7f76;text-align:center;margin-top:28px">A new language opens new doors.</p></div></body></html>`;
 }

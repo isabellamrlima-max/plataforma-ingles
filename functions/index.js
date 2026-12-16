@@ -11,6 +11,7 @@ import { onCall, onRequest, HttpsError } from "firebase-functions/https";
 import { getAuth } from "firebase-admin/auth";
 import { onSchedule } from "firebase-functions/scheduler";
 import * as E from "./emails.js";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
@@ -171,7 +172,8 @@ async function emailDeAula(tipo, aula, uids) {
       const a = perfil.data();
       if (!a?.email) { await marca.delete(); continue; }
       const link = E.linkDaAula(aula, (sala?.exists && sala.data().link) || salaGeral);
-      const m = E.emailAula(tipo, a, aula, link);
+      const respostas = tipo === "cancelada" ? null : await linksResposta(aula, uid);
+      const m = E.emailAula(tipo, a, aula, link, respostas);
       const id = await E.enviarEmail({ para: a.email, assunto: m.assunto, html: m.html, texto: m.texto, anexos: m.anexos, responderPara: responder, idem: chave });
       await marca.update({ resend: id });
       logger.info(`e-mail "${tipo}" → ${uid} (${id})`);
@@ -459,4 +461,68 @@ export const gcalStatus = onCall(comConta({ maxInstances: 2 }), async (req) => {
   const p = (await privGcal().get()).data() || {};
   const iso = (t) => (t?.toDate ? t.toDate().toISOString() : null);
   return { ativo: !!p.refresh_token && !!process.env.GOOGLE_CLIENT_SECRET, configurado: !!process.env.GOOGLE_CLIENT_SECRET, ultimo_ok: iso(p.ultimo_ok), erro: p.erro || null };
+});
+
+// ---------- Confirmar pelo e-mail com um toque (sem login) ----------
+// O link leva uma assinatura (HMAC) da aula + aluno; só quem recebeu o e-mail tem o link certo.
+const BASE_LINKS = "https://tips.ispeakbyisabella.com.br";
+let segredoCache = null;
+async function segredo() {
+  if (segredoCache) return segredoCache;
+  const ref = db.collection("privado").doc("links");
+  const d = await ref.get();
+  if (d.exists && d.data().segredo) return (segredoCache = d.data().segredo);
+  const novo = randomBytes(32).toString("hex");
+  await ref.create({ segredo: novo, criado_em: FieldValue.serverTimestamp() }).catch(() => {});
+  return (segredoCache = (await ref.get()).data().segredo);
+}
+const b64 = (x) => Buffer.from(x).toString("base64url");
+async function assinar(dados) {
+  const corpo = b64(JSON.stringify(dados));
+  const sig = createHmac("sha256", await segredo()).update(corpo).digest("base64url").slice(0, 32);
+  return `${corpo}.${sig}`;
+}
+async function conferir(token) {
+  const [corpo, sig] = String(token || "").split(".");
+  if (!corpo || !sig) return null;
+  const certo = createHmac("sha256", await segredo()).update(corpo).digest("base64url").slice(0, 32);
+  if (sig.length !== certo.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(certo))) return null;
+  try { const d = JSON.parse(Buffer.from(corpo, "base64url").toString()); return d.x && d.x < Date.now() / 1000 ? null : d; } catch { return null; }
+}
+async function linksResposta(aula, uid) {
+  const [y, m, dd] = aula.data.split("-").map(Number);
+  const t = await assinar({ a: aula.id, u: uid, x: Math.floor(Date.UTC(y, m - 1, dd + 2) / 1000) }); // vale até 2 dias depois da aula
+  return { sim: `${BASE_LINKS}/r/sim/${t}`, nao: `${BASE_LINKS}/r/nao/${t}` };
+}
+
+export const responder = onRequest(comConta({ maxInstances: 3, invoker: "public" }), async (req, res) => {
+  const [, resp, token] = req.path.split("/").filter(Boolean).slice(-3);
+  const pagina = (o, st = 200) => res.status(st).set("Cache-Control", "no-store").send(E.paginaResposta(o));
+  const d = /^(sim|nao)$/.test(resp || "") ? await conferir(token) : null;
+  if (!d) return pagina({ titulo: "Link expirado", texto: "Este link não vale mais. Abra o app para ver suas aulas.", botoes: [{ texto: "Abrir o app", url: E.SITE + "aluno-agenda.html" }] }, 400);
+  const ref = db.collection("agenda").doc(d.a);
+  const aula = (await ref.get()).data();
+  if (!aula || !(aula.alunos || []).includes(d.u)) return pagina({ titulo: "Aula não encontrada", texto: "Ela pode ter sido remarcada. Veja suas próximas aulas no app.", botoes: [{ texto: "Abrir o app", url: E.SITE + "aluno-agenda.html" }] }, 404);
+  const quando = `${E.diaLongo(aula.data)} às ${aula.hora}`;
+  if (aula.status !== "agendada") return pagina({ titulo: aula.status === "cancelada" ? "Aula cancelada" : "Aula já registrada", texto: `A aula de ${E.diaLongo(aula.data)} às ${aula.hora} já foi ${aula.status === "cancelada" ? "cancelada" : "registrada"}.`, botoes: [{ texto: "Ver minhas aulas", url: E.SITE + "aluno-agenda.html" }] });
+  const valor = resp === "sim" ? "confirmada" : "remarcar";
+  await ref.update({ [`confirmacoes.${d.u}`]: valor });
+  const outro = `${BASE_LINKS}/r/${resp === "sim" ? "nao" : "sim"}/${token}`;
+  return resp === "sim"
+    ? pagina({ titulo: "Presença confirmada ✓", texto: `Obrigado! Sua aula de <b>${quando}</b> está confirmada. Até lá!`, botoes: [{ texto: "Abrir o app", url: E.SITE + "aluno-agenda.html" }, { texto: "Na verdade, preciso remarcar", url: outro }] })
+    : pagina({ titulo: "Pedido de remarcação enviado", texto: `Avisamos a Teacher Isabella que você não vai conseguir ir à aula de <b>${quando}</b>. Ela vai combinar outro horário com você.`, botoes: [{ texto: "Abrir o app", url: E.SITE + "aluno-agenda.html" }, { texto: "Consigo ir, confirmar presença", url: outro }] });
+});
+
+// a teacher fica sabendo na hora de cada confirmação ou pedido de remarcar (pelo e-mail ou pelo app)
+export const avisoConfirmacao = onDocumentUpdated(comConta({ document: "agenda/{id}" }), async (ev) => {
+  const antes = dados(ev.data.before)?.confirmacoes || {}, depois = dados(ev.data.after)?.confirmacoes || {};
+  const a = dados(ev.data.after); if (!a) return;
+  const { teacher, nomes } = await pessoas(); if (!teacher) return;
+  const mudou = Object.keys(depois).filter((u) => depois[u] !== antes[u]);
+  const quando = `${E.diaLongo(a.data)} às ${a.hora}`;
+  await enviar(mudou.map((u) => ({
+    para: [teacher],
+    title: depois[u] === "confirmada" ? `✅ ${String(nomes[u] || "Aluno").split(" ")[0]} confirmou a aula` : `🔁 ${String(nomes[u] || "Aluno").split(" ")[0]} pediu para remarcar`,
+    body: quando, url: `prof-agenda.html?item=${encodeURIComponent(ev.params.id)}&dia=${a.data}`, tag: `conf-${ev.params.id}-${u}`,
+  })));
 });
