@@ -28,4 +28,4 @@ export const FIREBASE_CONFIG = {
 export const GOOGLE_CLIENT_ID = "1029280543684-77p80dol9473dnj71e3sehbcdn25ph0v.apps.googleusercontent.com";
 
 // Endereço curto das Tips para o WhatsApp (prévia com a foto). Vazio = usa o endereço do servidor.
-export const LINK_TIPS = "";
+export const LINK_TIPS = "https://tips.ispeakbyisabella.com.br";
