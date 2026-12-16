@@ -212,6 +212,16 @@ export const emailAulasDaSemana = onSchedule(comConta({ schedule: "every day 07:
 const escH = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const tip = onRequest(comConta({ maxInstances: 3, memory: "256MiB", invoker: "public" }), async (req, res) => {
   const partes = req.path.split("/").filter(Boolean);
+  // resposta rápida do aluno sem app: /sim/2300 ou /nao/2300 → WhatsApp da teacher com a resposta pronta
+  if (/^(sim|nao)$/.test(partes[0] || "") && /^\d{4}$/.test(partes[1] || "")) {
+    const hora = `${partes[1].slice(0, 2)}:${partes[1].slice(2)}`;
+    const { teacher } = await pessoas();
+    const fone = teacher ? String((await db.collection("perfis").doc(teacher).get()).data()?.telefone || "").replace(/\D/g, "") : "";
+    const num = fone.length === 10 || fone.length === 11 ? "55" + fone : fone;
+    const texto = partes[0] === "sim" ? `Sim, confirmo a aula das ${hora} ✅` : `Não vou conseguir ir à aula das ${hora}. Podemos remarcar?`;
+    res.set("Cache-Control", "no-store").redirect(302, num ? `https://wa.me/${num}?text=${encodeURIComponent(texto)}` : SITE);
+    return;
+  }
   const idTip = (partes[0] === "tip" ? partes[1] : partes[0]) || String(req.query.id || "");
   const pedeFoto = /\.(jpe?g|png|webp)$/i.test(partes[partes.length - 1] || "");
   if (!/^[\w-]{4,60}$/.test(idTip)) { res.redirect(302, SITE + "aluno-tips.html"); return; }

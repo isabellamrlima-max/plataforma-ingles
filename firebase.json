@@ -20,6 +20,13 @@
     ],
     "rewrites": [
       {
+        "regex": "^/(sim|nao)/[0-9]{4}$",
+        "function": {
+          "functionId": "tip",
+          "region": "southamerica-east1"
+        }
+      },
+      {
         "regex": "^/[A-Za-z0-9_-]{4,60}(/foto\\.jpg)?$",
         "function": {
           "functionId": "tip",

@@ -1825,3 +1825,13 @@ button.btn-whats { border: 0; cursor: pointer; }
   .video-dock.is-grande { width: calc(100vw - 16px); }
   .vd-frame { aspect-ratio: 16 / 11; max-height: 46vh; }
 }
+
+/* WhatsApp: no celular, nome em cima e botões embaixo (sem espremer) */
+@media (max-width: 560px) {
+  .whats-row { flex-wrap: wrap; }
+  .whats-row span.nome { flex: 1 1 calc(100% - 64px); }
+  .whats-row .whats-acoes { flex: 1 1 100%; justify-content: stretch; flex-wrap: nowrap; }
+  .whats-row .whats-acoes .btn-whats { flex: 1; justify-content: center; }
+}
+.whats-previa { overflow-wrap: anywhere; }
+.whats-dlg .pv-body { min-width: 0; }

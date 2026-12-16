@@ -340,7 +340,7 @@ function abrirItem(id) {
     <ul class="item-people">${quem.map((s) => `<li><span class="avatar sm" data-av="${esc(s.id)}"></span>${esc(s.nome)}${a.confirmacoes?.[s.id] === "confirmada" ? ` <span class="tag pub">confirmou</span>` : a.confirmacoes?.[s.id] === "remarcar" ? ` <span class="tag warn">pediu para remarcar</span>` : ""}</li>`).join("")}</ul>
     ${a.status === "agendada" ? `<div class="item-whats">
       <button class="act" type="button" data-w="agendada">${ICONE_WHATS}Avisar</button>
-      ${soExternos(a.alunos) ? "" : `<button class="act" type="button" data-w="confirmar">${ICONE_WHATS}Pedir confirmação</button>`}
+      <button class="act" type="button" data-w="confirmar">${ICONE_WHATS}Pedir confirmação</button>
       <button class="act" type="button" data-w="link">${ICONE_WHATS}Enviar link</button>
     </div>` : ""}
     <dl class="item-info">
