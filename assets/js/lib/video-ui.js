@@ -15,10 +15,13 @@ const ERROS = {
 };
 
 async function liberado() {
-  try { const c = sessionStorage.getItem(KOK); if (c !== null) return c === "1"; } catch {}
+  // guarda só o "sim" (um "não" antigo não pode esconder o botão depois de liberar)
+  try { if (sessionStorage.getItem(KOK) === "1") return true; } catch {}
   let ok = false;
-  try { ok = !!(await chamarFuncao("videoLiberado")).ok; } catch { return false; }
-  try { sessionStorage.setItem(KOK, ok ? "1" : "0"); } catch {}
+  for (let i = 0; i < 2 && !ok; i++) {
+    try { ok = !!(await chamarFuncao("videoLiberado")).ok; break; } catch { await new Promise((r) => setTimeout(r, 1500)); }
+  }
+  try { if (ok) sessionStorage.setItem(KOK, "1"); } catch {}
   return ok;
 }
 

@@ -5,7 +5,7 @@
 // ============================================================
 import { renderAvatar, toast } from "./core.js";
 import { esc, icon } from "./questoes.js";
-import { mensagens, linkDaAula, lerSala, numeroWhats } from "./rotina-api.js";
+import { mensagens, linkDaAula, lerSala } from "./rotina-api.js";
 
 /** Abre o WhatsApp com a mensagem pronta e deixa a professora escolher a conversa (aluno ou grupo). */
 const linkEscolher = (texto) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
@@ -27,7 +27,7 @@ function montar() {
       <span class="lbl">Mensagem</span>
       <p class="whats-previa wd-previa"></p>
       <div class="whats-lista wd-lista" style="margin-top:14px"></div>
-      <p class="hint wd-dica" style="margin-top:12px">“Abrir conversa” abre o WhatsApp do aluno com a mensagem pronta (sem telefone no cadastro: “Escolher conversa”). É só apertar enviar. “Copiar” copia o texto para colar onde quiser.</p>
+      <p class="hint wd-dica" style="margin-top:12px">“Escolher conversa” abre o WhatsApp com a mensagem pronta: escolha o grupo ou a pessoa e aperte enviar. “Copiar” copia o texto para colar onde quiser.</p>
     </div>`;
   document.body.appendChild(dlg);
   dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
@@ -53,15 +53,14 @@ export async function abrirWhats(aula, alunos, tipo = "agendada") {
   d.querySelector(".wd-title").textContent = TITULOS[tipo];
   d.querySelector(".wd-previa").textContent = texto(quem[0]);
   d.querySelector(".wd-lista").innerHTML = quem.map((a) => {
-    const num = numeroWhats(a.telefone);
-    const url = num ? `https://wa.me/${num}?text=${encodeURIComponent(texto(a))}` : linkEscolher(texto(a));
+    const url = linkEscolher(texto(a)); // sempre escolher a conversa: a teacher manda nos grupos
     const conf = aula.confirmacoes?.[a.id];
     return `<div class="whats-row">
       <span class="avatar sm" data-av="${esc(a.id)}"></span>
-      <span class="nome"><b>${esc(a.nome)}</b><small>${conf ? (conf === "confirmada" ? "confirmou ✓" : "pediu para remarcar") : num ? esc(a.telefone) : "sem telefone: escolha a conversa"}</small></span>
+      <span class="nome"><b>${esc(a.nome)}</b><small>${conf ? (conf === "confirmada" ? "confirmou ✓" : "pediu para remarcar") : "mensagem com o nome do aluno"}</small></span>
       <span class="whats-acoes">
         <button class="act" type="button" data-copiar="${esc(a.id)}">${icon("copy")}Copiar</button>
-        <a class="btn-whats" href="${esc(url)}" target="_blank" rel="noopener">${ICONE_WHATS}${num ? "Abrir conversa" : "Escolher conversa"}</a>
+        <a class="btn-whats" href="${esc(url)}" target="_blank" rel="noopener">${ICONE_WHATS}Escolher conversa</a>
       </span>
     </div>`;
   }).join("");
