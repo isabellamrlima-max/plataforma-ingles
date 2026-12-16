@@ -77,12 +77,13 @@ const salvarPref = (d) => {
   } catch {}
 };
 const modo = () => (matchMedia("(max-width: 899px), (pointer: coarse)").matches ? "topo" : "lado");
-const LIM = { lado: [240, 640, 340], topo: [120, 0.6, 0.34] }; // mín, máx, padrão (topo: máx/padrão em fração da altura)
+const LIM = { lado: [240, 0, 340], topo: [120, 0.8, 0.34] }; // mín, (máx), padrão — topo: máx/padrão em fração da altura
+const SOBRA_BOARD = 300; // no computador o painel pode crescer até deixar só isto para o Board (ex.: tela compartilhada)
 const RECOLHIDO = { lado: 52, topo: 48 };
 
 function limitar(m, v) {
   const [mn, mx] = LIM[m];
-  const max = m === "topo" ? Math.round(innerHeight * mx) : Math.min(mx, Math.round(innerWidth * 0.5));
+  const max = m === "topo" ? Math.round(innerHeight * mx) : Math.max(mn, innerWidth - SOBRA_BOARD);
   return Math.max(mn, Math.min(max, Math.round(v)));
 }
 /** Reserva o espaço do painel no Board (o conteúdo anda para o lado / para baixo). */
