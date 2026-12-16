@@ -73,7 +73,7 @@ export async function marcarVisto(ids) {
 
 export async function calcularPendencias() {
   const hoje = hojeTexto();
-  const [agenda, consumidas, aulas, folhas, fin, feitos, corrigir, atrasados] = await Promise.all([
+  let [agenda, consumidas, aulas, folhas, fin, feitos, corrigir, atrasados] = await Promise.all([
     listarPeriodo(somarDias(hoje, -60), somarDias(hoje, 30)),
     aulasConsumidas(),
     listarAulas(),
@@ -84,6 +84,10 @@ export async function calcularPendencias() {
     enviosAtrasados(hoje).catch(() => []),
   ]);
   const temTema = new Set(aulas.map((a) => a.id));
+  // aulas só de alunos sem app (empresa): acontecem fora do app — não geram pendência
+  const soExternos = (g) => (g.alunos || []).length > 0 && g.alunos.every((u) => String(u).startsWith("ext_"));
+  agenda = agenda.filter((g) => !soExternos(g));
+  consumidas = consumidas.filter((g) => !soExternos(g));
   const porAluno = fin.porAluno;
   const grupos = {
     // aula que já passou e ninguém marcou como dada ou falta

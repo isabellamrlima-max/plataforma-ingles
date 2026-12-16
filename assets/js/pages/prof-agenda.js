@@ -133,7 +133,7 @@ function renderGrade(hoje) {
           <span class="ag-aula-hora">${a.hora} – ${horaFim(a.hora, a.duracao)}</span>
           ${tagDaAula(a)}
         </button>
-        ${a.status === "agendada" ? `<button type="button" class="ag-ok" data-ok="${a.id}" aria-label="Marcar aula das ${a.hora} como dada" title="Marcar como dada">${icon("check")}</button>` : ""}
+        ${a.status === "agendada" && !soExternos(a.alunos) ? `<button type="button" class="ag-ok" data-ok="${a.id}" aria-label="Marcar aula das ${a.hora} como dada" title="Marcar como dada">${icon("check")}</button>` : ""}
       </div>`;
     }).join("");
   }).join("");
@@ -217,6 +217,7 @@ function abrirForm(item = null, dia = null, hora = "") {
   $("g-local").value = item?.local || "";
   $("g-obs").value = item?.obs || "";
   $("g-tema").value = item?.tema || "";
+  setTimeout(temaSoParaApp, 0);
   $("g-alert").className = "alert";
   avisosOk.clear();
   seletor.set(item?.alunos || []);
@@ -252,7 +253,7 @@ function conflito(dados) {
 
 $("f-ag").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const dados = { id: editando, data: $("g-data").value, hora: $("g-hora").value, duracao: Number($("g-dur").value), alunos: seletor.get(), local: $("g-local").value, obs: $("g-obs").value, tema: $("g-tema").value };
+  const dados = { id: editando, data: $("g-data").value, hora: $("g-hora").value, duracao: Number($("g-dur").value), alunos: seletor.get(), local: $("g-local").value, obs: $("g-obs").value, tema: soExternos(seletor.get()) ? "" : $("g-tema").value };
   // o aviso fica no fim do formulário: rola até ele e leva o cursor ao campo com problema
   const say = (m, campo = null) => {
     $("g-alert").className = "alert err show"; $("g-alert").textContent = m;
@@ -319,6 +320,13 @@ function avisoWhats(aula) {
   setTimeout(() => bar.remove(), 15000);
 }
 
+// Aula só com alunos sem app: acontece fora do app — sem tema, Board, encerrar ou confirmação pelo app
+const soExternos = (uids) => uids.length > 0 && uids.every(ehExterno);
+function temaSoParaApp() {
+  const campo = $("g-tema")?.closest(".field");
+  if (campo) campo.hidden = soExternos(seletor?.get?.() || []);
+}
+
 // ---------- Detalhes de uma aula ----------
 const dlgItem = $("dlg-item");
 function abrirItem(id) {
@@ -332,7 +340,7 @@ function abrirItem(id) {
     <ul class="item-people">${quem.map((s) => `<li><span class="avatar sm" data-av="${esc(s.id)}"></span>${esc(s.nome)}${a.confirmacoes?.[s.id] === "confirmada" ? ` <span class="tag pub">confirmou</span>` : a.confirmacoes?.[s.id] === "remarcar" ? ` <span class="tag warn">pediu para remarcar</span>` : ""}</li>`).join("")}</ul>
     ${a.status === "agendada" ? `<div class="item-whats">
       <button class="act" type="button" data-w="agendada">${ICONE_WHATS}Avisar</button>
-      <button class="act" type="button" data-w="confirmar">${ICONE_WHATS}Pedir confirmação</button>
+      ${soExternos(a.alunos) ? "" : `<button class="act" type="button" data-w="confirmar">${ICONE_WHATS}Pedir confirmação</button>`}
       <button class="act" type="button" data-w="link">${ICONE_WHATS}Enviar link</button>
     </div>` : ""}
     <dl class="item-info">
@@ -397,6 +405,15 @@ function abrirItem(id) {
         ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Minhas Aulas</a>`
         : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar tema</a>`}`,
   };
+  if (soExternos(a.alunos)) {
+    acts.agendada = `
+      <button class="act" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
+      <button class="act" type="button" data-do="cancelar">Cancelar aula</button>
+      <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
+      <p class="hint item-rule">Aluno sem app: a aula acontece fora do app (sem tema, Board ou encerrar). Ela fica só na agenda e no Google Agenda.</p>`;
+    acts.realizada = acts.realizada.replace(/<a class="btn btn-primary"[\s\S]*$/, "");
+    acts.falta = acts.falta.replace(/<a class="btn btn-primary"[\s\S]*$/, "");
+  }
   $("i-actions").innerHTML = acts[a.status];
   // aluno sem app: sem homework nem Board
   if (a.alunos.every(ehExterno)) $("i-actions").querySelectorAll("[data-do=enviarhw]").forEach((b) => b.remove());
@@ -441,7 +458,7 @@ if (p) {
   $("logout").addEventListener("click", logout);
   try { alunos = await listarParaAgenda(); } catch (err) { toast(friendlyError(err)); }
   mapa = Object.fromEntries(alunos.map((a) => [a.id, a]));
-  seletor = criarSeletor("gpick", alunos);
+  seletor = criarSeletor("gpick", alunos, { aoMudar: temaSoParaApp });
   const pedidoItem = new URLSearchParams(location.search).get("item");
   if (pedidoItem) segunda = segundaDe(new URLSearchParams(location.search).get("dia") || hojeTexto());
   await carregar();

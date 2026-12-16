@@ -211,7 +211,8 @@ async function carregar() {
   try { folhas = await todasAsFolhas(); } catch { folhas = []; }
   try {
     const [dadas, deHoje] = await Promise.all([aulasConsumidas(), listarPeriodo(hoje(), hoje())]);
-    const semTema = (g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id);
+    const soExternos = (g) => (g.alunos || []).length > 0 && g.alunos.every((u) => String(u).startsWith("ext_"));
+    const semTema = (g) => !soExternos(g) && (!g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));
     const hojeAgendadas = deHoje.filter((g) => g.status === "agendada");
     pendentes = dadas.filter(semTema)
       .concat(hojeAgendadas.filter(semTema)); // aula de hoje: dá para adiantar o tema (fica como planejamento)

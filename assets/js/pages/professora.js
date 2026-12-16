@@ -75,6 +75,7 @@ if (p) {
         const unico = a.alunos.length === 1 ? alunos.find((x) => x.id === a.alunos[0]) : null;
         const link = linkDaAula(a, unico?.sala || sala);
         const aberta = a.status === "agendada";
+        const soExt = a.alunos.length > 0 && a.alunos.every((u) => String(u).startsWith("ext_")); // fora do app: sem confirmar/encerrar
         return `<article class="hoje-aula ${aberta ? "" : "is-feita"}" data-item="${esc(a.id)}" data-dia="${esc(a.data)}" tabindex="0" role="link" aria-label="Ver detalhes da aula das ${esc(a.hora)}">
           <div class="hoje-top"><strong>${a.hora}<small>–${horaFim(a.hora, a.duracao)}</small></strong>${selo(a)}</div>
           ${a.tema ? `<div class="hoje-tema">${esc(a.tema)}</div>` : ""}
@@ -84,9 +85,9 @@ if (p) {
             ${bs.length ? bs.map((f) => `<a class="act primary" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${bs.length < 2 ? "Abrir Board" : new Set(bs.map((x) => x.aluno)).size === bs.length ? `Board · ${esc(firstName(f.aluno_nome))}` : esc(f.titulo.length > 28 ? f.titulo.slice(0, 26) + "…" : f.titulo)}</a>`).join("")
               : aberta && a.alunos.some((u) => !String(u).startsWith("ext_")) ? `<a class="act primary" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar Board</a>` : ""}
             ${link && aberta ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
-            ${aberta ? `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>
+            ${aberta ? `${soExt ? "" : `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>`}
               <button class="act" type="button" data-whats="link" data-id="${esc(a.id)}">${ICONE_WHATS}Enviar link</button>` : ""}
-            <button class="act ${aberta ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Ver registro"}</button>
+            ${soExt ? `<span class="hint">Aluno sem app · aula fora do app</span>` : `<button class="act ${aberta ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Ver registro"}</button>`}
           </div>
         </article>`;
       }).join("") : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui, com o Board, o WhatsApp e “Encerrar aula”.</div>`;
