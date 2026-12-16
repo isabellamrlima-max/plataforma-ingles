@@ -247,3 +247,63 @@ export const tip = onRequest(comConta({ maxInstances: 3, memory: "256MiB", invok
 <body style="font-family:sans-serif;padding:24px"><p>Abrindo a Tip no app ISpeak… <a href="${escH(destino)}">toque aqui</a> se não abrir.</p>
 <script>location.replace(${JSON.stringify(destino)})</script></body></html>`);
 });
+
+// ---------- Vídeo da aula (Daily) — teste só para a teacher e os e-mails de VIDEO_BETA ----------
+// Sala privada por Board e por dia; só entra quem recebe um token daqui.
+const DAILY = "https://api.daily.co/v1";
+const betaEmails = () => String(process.env.VIDEO_BETA || "").toLowerCase().split(/[,\s;]+/).filter(Boolean);
+async function podeVideo(uid) {
+  if (!uid || !process.env.DAILY_API_KEY) return { ok: false };
+  const p = (await db.collection("perfis").doc(uid).get()).data() || {};
+  if (p.papel === "professora") return { ok: true, perfil: p, teacher: true };
+  return { ok: betaEmails().includes(String(p.email || "").toLowerCase()), perfil: p, teacher: false };
+}
+async function daily(metodo, caminho, corpo) {
+  const r = await fetch(DAILY + caminho, {
+    method: metodo,
+    headers: { Authorization: `Bearer ${process.env.DAILY_API_KEY}`, "Content-Type": "application/json" },
+    ...(corpo ? { body: JSON.stringify(corpo) } : {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, j };
+}
+
+/** O botão de vídeo aparece? (sem custo: não cria sala) */
+export const videoLiberado = onCall(comConta({ maxInstances: 2 }), async (req) => {
+  const r = await podeVideo(req.auth?.uid);
+  return { ok: r.ok };
+});
+
+/** Entra no vídeo do Board de hoje: cria (ou reaproveita) a sala e devolve o endereço com o token. */
+export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Entre no app de novo.");
+  const acesso = await podeVideo(uid);
+  if (!acesso.ok) throw new HttpsError("permission-denied", "O vídeo ainda está em teste e não está liberado para esta conta.");
+  const folhaId = String(req.data?.folha || "");
+  if (!/^[\w-]{4,60}$/.test(folhaId)) throw new HttpsError("invalid-argument", "Board inválido.");
+  const f = (await db.collection("folhas").doc(folhaId).get()).data();
+  if (!f) throw new HttpsError("not-found", "Board não encontrado.");
+  if (!acesso.teacher && f.aluno !== uid) throw new HttpsError("permission-denied", "Este Board é de outro aluno.");
+  const hoje = hojeSP();
+  if (!acesso.teacher && f.data !== hoje) throw new HttpsError("failed-precondition", "O vídeo abre no dia da aula.");
+  // uma sala por Board e por dia
+  const sala = `ispeak-${folhaId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24)}-${hoje.replace(/-/g, "")}`;
+  const agora = Math.floor(Date.now() / 1000);
+  let r = await daily("GET", `/rooms/${sala}`);
+  if (!r.ok) {
+    r = await daily("POST", "/rooms", { name: sala, privacy: "private", properties: {
+      exp: agora + 6 * 3600, eject_at_room_exp: true, max_participants: 4, enable_chat: true, enable_screenshare: true,
+      enable_knocking: false, enable_prejoin_ui: true, start_video_off: false, start_audio_off: false,
+    } });
+    if (!r.ok) { logger.error("Daily: criar sala", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
+  }
+  const nome = String(acesso.perfil?.nome || (acesso.teacher ? "Teacher" : "Aluno")).trim().split(/\s+/)[0];
+  const t = await daily("POST", "/meeting-tokens", { properties: {
+    room_name: sala, user_id: uid, user_name: acesso.teacher ? `Teacher ${nome}` : nome,
+    is_owner: acesso.teacher, exp: agora + 4 * 3600,
+  } });
+  if (!t.ok || !t.j.token) { logger.error("Daily: token", t.status, t.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
+  logger.info(`vídeo: ${acesso.teacher ? "teacher" : "aluno"} ${uid} → ${sala}`);
+  return { url: `${r.j.url || `https://ispeak.daily.co/${sala}`}?t=${encodeURIComponent(t.j.token)}`, sala };
+});

@@ -67,6 +67,8 @@ if (p) {
     $("info").textContent = prof ? `Board de ${folha.aluno_nome || "aluno"} · aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}` : `Aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}`;
     $("status-box").hidden = false;
     $("bar").hidden = false;
+    // vídeo da aula (em teste: só quem está liberado no servidor vê o botão)
+    import("../lib/video-ui.js").then((v) => v.instalarVideo(folha, { prof, hoje: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()) })).catch(() => {});
     $("zona-prof").hidden = !prof;
 
     // ---------- sincronização ----------

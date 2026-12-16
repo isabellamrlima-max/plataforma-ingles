@@ -1802,3 +1802,26 @@ button.btn-whats { border: 0; cursor: pointer; }
 .ag-aula.is-ext.st-agendada, .ag-leg.st-ext { --ag-bg: #e4d8f4; --ag-tag: #d1bfec; --ag-ink: #1e1b1b; }
 .slot-wrap.is-ext.st-agendada { background: #efe7fa; border-left-color: #7b5ea7; }
 .slot-wrap.is-ext.st-agendada:hover { background: #e4d8f4; }
+/* ---------- Vídeo da aula (teste) ---------- */
+.btn-video { display: inline-flex; align-items: center; gap: 8px; background: #1c1917; color: #faf7f2; border: 0; border-radius: 999px; padding: 7px 16px; font: 600 .86rem var(--sans); cursor: pointer; }
+.btn-video svg { width: 18px; height: 18px; }
+.btn-video small { font-weight: 500; font-size: .7rem; opacity: .7; border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; }
+.btn-video:disabled { opacity: .7; cursor: wait; }
+.video-dock { position: fixed; right: 16px; bottom: 16px; z-index: 80; width: min(380px, calc(100vw - 24px)); background: #1c1917; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.28); display: grid; grid-template-rows: auto 1fr; }
+.video-dock.is-grande { width: min(720px, calc(100vw - 24px)); }
+.vd-bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; color: #faf7f2; cursor: grab; touch-action: none; user-select: none; }
+.vd-bar:active { cursor: grabbing; }
+.vd-tit { flex: 1; display: inline-flex; align-items: center; gap: 8px; font: 600 .82rem var(--sans); }
+.vd-tit .pulso { width: 8px; height: 8px; border-radius: 50%; background: #2e9d5b; box-shadow: 0 0 0 3px rgba(46,157,91,.25); }
+.vd-b { width: 30px; height: 30px; border: 0; border-radius: 8px; background: rgba(255,255,255,.1); color: #faf7f2; font: 600 1rem var(--sans); cursor: pointer; }
+.vd-b:hover { background: rgba(255,255,255,.2); }
+.vd-sair:hover { background: #b3261e; }
+.vd-frame { width: 100%; aspect-ratio: 4 / 3; border: 0; display: block; background: #000; }
+.video-dock.is-min { width: 220px; }
+.video-dock.is-min .vd-frame { height: 0; aspect-ratio: auto; }
+.video-dock.is-min .vd-b[data-vd="tam"] { display: none; }
+@media (max-width: 640px) {
+  .video-dock { right: 8px; bottom: 8px; width: calc(100vw - 16px); }
+  .video-dock.is-grande { width: calc(100vw - 16px); }
+  .vd-frame { aspect-ratio: 16 / 11; max-height: 46vh; }
+}

@@ -46,6 +46,8 @@ jobs:
       - name: Região (a mesma do banco)
         env:
           RESEND: ${{ secrets.RESEND_API_KEY }}
+          DAILY: ${{ secrets.DAILY_API_KEY }}
+          BETA: ${{ secrets.VIDEO_BETA }}
         run: |
           LOC=$(gcloud firestore databases describe --database="(default)" --project "$PROJETO" --format="value(locationId)" 2>/dev/null || true)
           case "$LOC" in
@@ -59,6 +61,9 @@ jobs:
           echo "CONTA_SERVICO=$(jq -r .client_email "$RUNNER_TEMP/conta.json")" >> functions/.env
           # chave do Resend (e-mails); sem ela as funções só registram que não enviaram
           if [ -n "$RESEND" ]; then echo "RESEND_API_KEY=$RESEND" >> functions/.env; fi
+          # vídeo (Daily): chave e lista de e-mails de alunos no teste
+          if [ -n "$DAILY" ]; then echo "DAILY_API_KEY=$DAILY" >> functions/.env; fi
+          if [ -n "$BETA" ]; then echo "VIDEO_BETA=$BETA" >> functions/.env; fi
           echo "REGIAO=$REG" >> "$GITHUB_ENV"
 
       - name: Instalar e testar
