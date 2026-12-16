@@ -69,6 +69,7 @@ function montar(url, { prof = false, folha = "" } = {}) {
     <header class="vd-bar">
       <span class="vd-tit"><i class="pulso"></i>Vídeo da aula</span>
       <button type="button" class="vd-b" data-vd="tam" title="Aumentar / diminuir" aria-label="Aumentar ou diminuir">⤢</button>
+      <button type="button" class="vd-b vd-fora" data-vd="fora" title="Abrir em janela separada: use o app à vontade sem sair do vídeo" aria-label="Janela separada">⧉</button>
       <button type="button" class="vd-b" data-vd="min" title="Minimizar (continua a chamada)" aria-label="Minimizar">–</button>
       ${prof ? `<button type="button" class="vd-b vd-fim" data-vd="fim" title="Encerrar o vídeo para todos" aria-label="Encerrar para todos">⏹</button>` : ""}
       <button type="button" class="vd-b vd-sair" data-vd="sair" title="Sair do vídeo" aria-label="Sair do vídeo">✕</button>
@@ -86,6 +87,14 @@ function montar(url, { prof = false, folha = "" } = {}) {
     if (a === "min") { d.classList.toggle("is-min"); caber(d); }
     else if (a === "tam") { d.classList.toggle("is-grande"); caber(d); salvarPos(d); }
     else if (a === "sair") { if (confirm("Sair do vídeo da aula?")) d.remove(); }
+    else if (a === "fora") {
+      // janela própria do vídeo: continua aberta enquanto a pessoa navega pelo app
+      const w = Math.min(560, screen.availWidth - 40), h = Math.min(460, screen.availHeight - 80);
+      const jan = window.open(url, "ispeak-video", `popup=yes,width=${w},height=${h},left=${screen.availWidth - w - 20},top=${screen.availHeight - h - 60}`);
+      if (!jan) { toast("O navegador bloqueou a janela. Permita pop-ups para ispeakbyisabella.com.br e tente de novo."); return; }
+      d.remove(); // sai daqui para não ficar duas vezes na chamada
+      toast("Vídeo aberto em outra janela. Pode navegar pelo app à vontade.");
+    }
     else if (a === "fim") {
       if (!confirm("Encerrar o vídeo para todos? O aluno sai da chamada na hora.")) return;
       try { await chamarFuncao("encerrarVideo", { folha }); d.remove(); toast("Vídeo encerrado para todos."); }

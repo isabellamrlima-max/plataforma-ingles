@@ -302,19 +302,24 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   // uma sala por Board e por dia
   const sala = nomeSala(folhaId, hoje);
   const agora = Math.floor(Date.now() / 1000);
+  const props = { enable_chat: true, enable_screenshare: true, enable_knocking: true, enable_prejoin_ui: true,
+    start_video_off: false, start_audio_off: false, lang: "pt-BR" };
   let r = await daily("GET", `/rooms/${sala}`);
   if (!r.ok) {
     r = await daily("POST", "/rooms", { name: sala, privacy: "private", properties: {
-      exp: agora + 6 * 3600, eject_at_room_exp: true, max_participants: 4, enable_chat: true, enable_screenshare: true,
-      enable_knocking: false, enable_prejoin_ui: true, start_video_off: false, start_audio_off: false,
+      ...props, exp: agora + 6 * 3600, eject_at_room_exp: true, max_participants: 4,
     } });
     if (!r.ok) { logger.error("Daily: criar sala", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
+  } else if (!r.j?.config?.enable_knocking) {
+    await daily("POST", `/rooms/${sala}`, { properties: props }); // sala criada antes: passa a ter sala de espera
   }
   const nome = String(acesso.perfil?.nome || (acesso.teacher ? "Teacher" : "Aluno")).trim().split(/\s+/)[0];
   const t = await daily("POST", "/meeting-tokens", { properties: {
     room_name: sala, user_id: uid, user_name: acesso.teacher ? `Teacher ${nome}` : nome,
     is_owner: acesso.teacher, exp: agora + 4 * 3600,
     lang: "pt-BR", start_video_off: false, start_audio_off: false,
+    // aluno espera na porta até a teacher aprovar; a teacher (dona da sala) entra direto e aprova
+    ...(acesso.teacher ? {} : { knocking: true }),
   } });
   if (!t.ok || !t.j.token) { logger.error("Daily: token", t.status, t.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
   logger.info(`vídeo: ${acesso.teacher ? "teacher" : "aluno"} ${uid} → ${sala}`);

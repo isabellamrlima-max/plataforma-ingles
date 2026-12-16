@@ -1836,3 +1836,4 @@ button.btn-whats { border: 0; cursor: pointer; }
 .whats-previa { overflow-wrap: anywhere; }
 .whats-dlg .pv-body { min-width: 0; }
 .vd-fim:hover { background: #b3261e; }
+@media (max-width: 899px), (pointer: coarse) { .vd-fora { display: none; } }
