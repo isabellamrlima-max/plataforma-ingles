@@ -1,7 +1,7 @@
 // ============================================================
 // VÍDEO DA AULA (Daily) — em teste: só a teacher e os alunos liberados no servidor.
-// Botão "Vídeo da aula" no Board; abre uma janelinha flutuante (arrastável,
-// minimizável) que continua visível na tela cheia do Board.
+// Botão "Vídeo da aula" no Board; abre um painel embutido no Board (coluna à direita no
+// computador, faixa no topo no celular), redimensionável, recolhível e com janela flutuante.
 // ============================================================
 import { chamarFuncao } from "./firebase.js";
 import { toast } from "./core.js";
@@ -62,17 +62,45 @@ async function mostrarBotao(folha, { prof = false } = {}) {
 
 function abrir() {
   const d = document.getElementById("video-dock");
-  if (d) { d.classList.remove("is-min"); caber(d); }
+  if (d) { d.classList.remove("is-recolhido"); aplicarEspaco(d); salvarPref(d); }
 }
 
-const KPOS = "ispeak-video-dock"; // tamanho e lugar escolhidos (por aparelho)
-const lerPos = () => { try { return JSON.parse(localStorage.getItem(KPOS)) || {}; } catch { return {}; } };
-const salvarPos = (d) => {
+// Painel do vídeo embutido no Board: coluna à direita (computador) ou faixa no topo (celular).
+// O Board encolhe para dar lugar a ele — nada fica tapado. Tamanho e "recolhido" ficam salvos.
+const KPREF = "ispeak-video-painel";
+const lerPref = () => { try { return JSON.parse(localStorage.getItem(KPREF)) || {}; } catch { return {}; } };
+const salvarPref = (d) => {
   try {
-    localStorage.setItem(KPOS, JSON.stringify({ grande: d.classList.contains("is-grande"),
-      left: d.style.left || "", top: d.style.top || "" }));
+    const p = lerPref();
+    p[modo()] = { tam: Number(d.dataset.tam) || undefined, recolhido: d.classList.contains("is-recolhido") };
+    localStorage.setItem(KPREF, JSON.stringify(p));
   } catch {}
 };
+const modo = () => (matchMedia("(max-width: 899px), (pointer: coarse)").matches ? "topo" : "lado");
+const LIM = { lado: [240, 640, 340], topo: [120, 0.6, 0.34] }; // mín, máx, padrão (topo: máx/padrão em fração da altura)
+const RECOLHIDO = { lado: 52, topo: 48 };
+
+function limitar(m, v) {
+  const [mn, mx] = LIM[m];
+  const max = m === "topo" ? Math.round(innerHeight * mx) : Math.min(mx, Math.round(innerWidth * 0.5));
+  return Math.max(mn, Math.min(max, Math.round(v)));
+}
+/** Reserva o espaço do painel no Board (o conteúdo anda para o lado / para baixo). */
+function aplicarEspaco(d) {
+  const m = modo(), b = document.body;
+  b.classList.toggle("vd-lado", m === "lado"); b.classList.toggle("vd-topo", m === "topo");
+  d.classList.toggle("is-lado", m === "lado"); d.classList.toggle("is-topo", m === "topo");
+  const padrao = m === "topo" ? innerHeight * LIM.topo[2] : LIM.lado[2];
+  const tam = limitar(m, Number(d.dataset.tam) || padrao);
+  d.dataset.tam = tam;
+  const ocupado = d.classList.contains("is-recolhido") ? RECOLHIDO[m] : tam;
+  b.style.setProperty("--vd-w", m === "lado" ? `${ocupado}px` : "0px");
+  b.style.setProperty("--vd-h", m === "topo" ? `${ocupado}px` : "0px");
+}
+function tirarEspaco() {
+  const b = document.body;
+  b.classList.remove("vd-lado", "vd-topo"); b.style.removeProperty("--vd-w"); b.style.removeProperty("--vd-h");
+}
 
 // cores do app na tela do Daily
 export const TEMA = { colors: {
@@ -100,6 +128,7 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   }
   const call = D.createFrame(caixa, {
     showLeaveButton: true, showFullscreenButton: true, lang: "pt-BR", theme: TEMA,
+    activeSpeakerMode: false, // grade: só os rostos, sem o palco vazio em cima
     iframeStyle: { width: "100%", height: "100%", border: "0", display: "block", background: "#2b2626" },
   });
   call.iframe().classList.add("vd-frame");
@@ -123,6 +152,7 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   });
   call.on("error", () => { if (!prof) fim(true); });
   await call.join({ url: u.toString(), token });
+  try { call.setActiveSpeakerMode(false); } catch {}
   return {
     sair: async () => { try { await call.leave(); } catch {} await fim(); },
     soltar: async () => { soltando = true; try { await call.leave(); } catch {} try { await call.destroy(); } catch {} }, // sai sem encerrar (janela separada)
@@ -132,80 +162,97 @@ async function encerrar(folha) {
   try { await chamarFuncao("encerrarVideo", { folha }); } catch {}
 }
 
+const PIP_OK = () => typeof window !== "undefined" && "documentPictureInPicture" in window;
+
 function montar(url, { prof = false, folha = "" } = {}) {
   const pai = document.getElementById("apres") || document.body; // dentro do Board: aparece também na tela cheia
   const d = document.createElement("section");
-  d.id = "video-dock"; d.className = "video-dock"; d.setAttribute("aria-label", "Vídeo da aula");
+  d.id = "video-dock"; d.className = "video-dock video-painel"; d.setAttribute("aria-label", "Vídeo da aula");
   d.innerHTML = `
+    <div class="vd-alca" title="Arraste para aumentar ou diminuir" aria-hidden="true"><i></i></div>
     <header class="vd-bar">
-      <span class="vd-tit"><i class="pulso"></i>Vídeo da aula</span>
-      <button type="button" class="vd-b" data-vd="tam" title="Aumentar / diminuir" aria-label="Aumentar ou diminuir">⤢</button>
-      <button type="button" class="vd-b vd-fora" data-vd="fora" title="Abrir em janela separada: use o app à vontade sem sair do vídeo" aria-label="Janela separada">⧉</button>
-      <button type="button" class="vd-b" data-vd="min" title="Minimizar (continua a chamada)" aria-label="Minimizar">–</button>
+      <button type="button" class="vd-tit" data-vd="abrir" title="Abrir o vídeo"><i class="pulso"></i><span>Vídeo da aula</span></button>
+      ${PIP_OK() ? `<button type="button" class="vd-b" data-vd="pip" title="Janela flutuante: fica por cima de tudo, até da tela cheia" aria-label="Janela flutuante"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg></button>` : ""}
+      <button type="button" class="vd-b" data-vd="rec" title="Recolher (a chamada continua)" aria-label="Recolher"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="vd-seta" d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="vd-b vd-sair" data-vd="sair" title="${prof ? "Sair e encerrar para todos" : "Sair do vídeo"}" aria-label="Sair do vídeo">✕</button>
     </header>
-    <div class="vd-caixa"></div>`;
+    <div class="vd-caixa"></div>
+    <div class="vd-fora-aviso" hidden><p>O vídeo está na janela flutuante.</p><button type="button" class="btn btn-soft" data-vd="voltar">Trazer de volta para cá</button></div>`;
   pai.append(d);
-  // volta ao tamanho e ao lugar que a pessoa deixou da última vez
-  const pos = lerPos();
-  if (pos.grande) d.classList.add("is-grande");
-  if (pos.left && pos.top) Object.assign(d.style, { left: pos.left, top: pos.top, right: "auto", bottom: "auto" });
-  requestAnimationFrame(() => caber(d));
-  let chamada = null;
-  ligarChamada(d.querySelector(".vd-caixa"), url, { prof, folha, aoFim: () => d.remove() })
+  const pref = lerPref()[modo()] || {};
+  if (pref.tam) d.dataset.tam = pref.tam;
+  if (pref.recolhido) d.classList.add("is-recolhido");
+  aplicarEspaco(d);
+  const caixa = d.querySelector(".vd-caixa");
+  let chamada = null, pip = null, fechado = false;
+  const fechar = () => { fechado = true; try { pip?.close(); } catch {} d.remove(); tirarEspaco(); removeEventListener("resize", aoRedimensionar); };
+  const ligar = () => ligarChamada(caixa, url, { prof, folha, aoFim: () => { if (!pip) fechar(); } })
     .then((c) => { chamada = c; })
-    .catch(() => { toast("Não foi possível abrir o vídeo."); d.remove(); });
-  d.querySelector(".vd-bar").addEventListener("click", async (e) => {
+    .catch(() => { toast("Não foi possível abrir o vídeo."); fechar(); });
+  ligar();
+
+  // janela flutuante do sistema (Chrome/Edge no computador): fica por cima de tudo
+  const abrirPip = async () => {
+    if (pip || !PIP_OK()) return;
+    try {
+      pip = await window.documentPictureInPicture.requestWindow({ width: 360, height: 520 });
+    } catch { toast("Não foi possível abrir a janela flutuante."); pip = null; return; }
+    try { await chamada?.soltar(); } catch {} // sai daqui sem encerrar, para não ficar duas vezes na chamada
+    chamada = null; caixa.innerHTML = "";
+    const doc = pip.document;
+    doc.title = "Vídeo da aula · ISpeak";
+    doc.body.style.cssText = "margin:0;background:#2b2626;height:100vh;overflow:hidden";
+    const f = doc.createElement("iframe");
+    f.src = url; f.title = "Vídeo da aula";
+    f.allow = "camera; microphone; fullscreen; speaker; display-capture; autoplay; clipboard-write";
+    f.style.cssText = "width:100%;height:100%;border:0;display:block";
+    doc.body.append(f);
+    d.classList.add("is-fora");
+    d.querySelector(".vd-fora-aviso").hidden = false;
+    pip.addEventListener("pagehide", () => {
+      pip = null;
+      if (fechado) return;
+      d.classList.remove("is-fora"); d.querySelector(".vd-fora-aviso").hidden = true;
+      ligar(); // volta para o painel
+    }, { once: true });
+  };
+
+  d.addEventListener("click", async (e) => {
     const a = e.target.closest("[data-vd]")?.dataset.vd;
-    if (a === "min") { d.classList.toggle("is-min"); caber(d); }
-    else if (a === "tam") { d.classList.toggle("is-grande"); caber(d); salvarPos(d); }
+    if (!a) return;
+    if (a === "rec") { d.classList.toggle("is-recolhido"); aplicarEspaco(d); salvarPref(d); }
+    else if (a === "abrir") { if (d.classList.contains("is-recolhido")) abrir(); }
+    else if (a === "pip") abrirPip();
+    else if (a === "voltar") { try { pip?.close(); } catch {} }
     else if (a === "sair") {
       if (!confirm(prof ? "Sair do vídeo? A aula por vídeo termina para todos." : "Sair do vídeo da aula?")) return;
-      if (chamada) await chamada.sair(); else { if (prof) await encerrar(folha); d.remove(); }
+      if (chamada) await chamada.sair(); else if (prof) await encerrar(folha);
+      fechar();
       if (prof) toast("Vídeo encerrado para todos.");
     }
-    else if (a === "fora") {
-      // janela própria do vídeo: continua aberta enquanto a pessoa navega pelo app
-      const w = Math.min(600, screen.availWidth - 40), h = Math.min(480, screen.availHeight - 80);
-      const jan = window.open(`video.html?folha=${encodeURIComponent(folha)}`, "ispeak-video", `popup=yes,width=${w},height=${h},left=${screen.availWidth - w - 20},top=${screen.availHeight - h - 60}`);
-      if (!jan) { toast("O navegador bloqueou a janela. Permita pop-ups para ispeakbyisabella.com.br e tente de novo."); return; }
-      // sai daqui (sem encerrar a sala) para não ficar duas vezes na chamada
-      try { await chamada?.soltar(); } catch {}
-      d.remove();
-      toast("Vídeo aberto em outra janela. Pode navegar pelo app à vontade.");
-    }
-    else if (d.classList.contains("is-min")) { d.classList.remove("is-min"); caber(d); }
   });
-  arrastar(d);
-  addEventListener("resize", () => caber(d));
+  redimensionar(d);
+  const aoRedimensionar = () => { if (d.isConnected) aplicarEspaco(d); };
+  addEventListener("resize", aoRedimensionar);
 }
 
-/** Depois de mudar de tamanho (ou girar o celular), a janelinha continua inteira na tela. */
-function caber(d) {
-  if (!d.isConnected || !d.style.left) return; // ainda no canto padrão: o CSS cuida
-  const r = d.getBoundingClientRect();
-  const l = Math.max(8, Math.min(r.left, innerWidth - r.width - 8));
-  const t = Math.max(8, Math.min(r.top, innerHeight - r.height - 8));
-  Object.assign(d.style, { left: `${l}px`, top: `${t}px` });
-}
-
-/** Arrasta a janelinha pela barra (mouse, dedo ou caneta). */
-function arrastar(d) {
-  const bar = d.querySelector(".vd-bar");
+/** Arrastar a borda do painel (esquerda no computador, de baixo no celular) muda o tamanho. */
+function redimensionar(d) {
+  const alca = d.querySelector(".vd-alca");
   let ini = null;
-  bar.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("button")) return;
-    const r = d.getBoundingClientRect();
-    ini = { x: e.clientX, y: e.clientY, l: r.left, t: r.top };
-    bar.setPointerCapture(e.pointerId);
+  alca.addEventListener("pointerdown", (e) => {
+    if (d.classList.contains("is-recolhido")) return;
+    e.preventDefault();
+    ini = { x: e.clientX, y: e.clientY, tam: Number(d.dataset.tam) };
+    alca.setPointerCapture(e.pointerId); d.classList.add("is-arrastando");
   });
-  bar.addEventListener("pointermove", (e) => {
+  alca.addEventListener("pointermove", (e) => {
     if (!ini) return;
-    const r = d.getBoundingClientRect();
-    const l = Math.min(Math.max(8, ini.l + e.clientX - ini.x), innerWidth - r.width - 8);
-    const t = Math.min(Math.max(8, ini.t + e.clientY - ini.y), innerHeight - r.height - 8);
-    Object.assign(d.style, { left: `${l}px`, top: `${t}px`, right: "auto", bottom: "auto" });
+    const m = modo();
+    d.dataset.tam = limitar(m, m === "lado" ? ini.tam + (ini.x - e.clientX) : ini.tam + (e.clientY - ini.y));
+    aplicarEspaco(d);
   });
-  const fim = () => { if (ini) salvarPos(d); ini = null; };
-  bar.addEventListener("pointerup", fim); bar.addEventListener("pointercancel", fim);
+  const fim = () => { if (!ini) return; ini = null; d.classList.remove("is-arrastando"); salvarPref(d); };
+  alca.addEventListener("pointerup", fim); alca.addEventListener("pointercancel", fim);
+  alca.addEventListener("dblclick", () => { delete d.dataset.tam; aplicarEspaco(d); salvarPref(d); }); // volta ao tamanho padrão
 }
