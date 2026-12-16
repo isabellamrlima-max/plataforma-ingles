@@ -127,3 +127,26 @@ export function deveCortar(msg) {
   const custo = Number(msg?.costAmount), orc = Number(msg?.budgetAmount);
   return Number.isFinite(custo) && Number.isFinite(orc) && orc > 0 && custo >= orc;
 }
+
+// ---------- Google Agenda: como cada aula vira evento (igual ao app: assets/js/lib/gcal.js) ----------
+const FUSO = "America/Sao_Paulo";
+const somarMin = (data, hora, min) => {
+  const [y, m, d] = data.split("-").map(Number), [h, mi] = hora.split(":").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d, h, mi + Number(min || 60)));
+  return `${t.toISOString().slice(0, 10)}T${t.toISOString().slice(11, 16)}:00`;
+};
+const ehLinkG = (s) => /^https?:\/\//i.test(String(s || "").trim());
+export function eventoGoogle(a, nomeDe, linkDe) {
+  const alunos = a.alunos || [];
+  const nomes = alunos.map(nomeDe).filter(Boolean);
+  const prefixo = a.status === "falta" ? "Faltou · " : a.status === "realizada" ? "✓ " : "";
+  const link = ehLinkG(a.local) ? a.local.trim() : alunos.length === 1 ? linkDe(alunos[0]) : linkDe(null);
+  const desc = [a.tema ? `Tema: ${a.tema}` : "", link ? `Link da aula: ${link}` : "", a.obs ? `Obs.: ${a.obs}` : "", "— ISpeak"].filter(Boolean).join("\n");
+  return {
+    summary: `${prefixo}${nomes.join(", ") || "Aula"}`, description: desc, location: link || (a.local || ""),
+    start: { dateTime: `${a.data}T${a.hora}:00`, timeZone: FUSO }, end: { dateTime: somarMin(a.data, a.hora, a.duracao), timeZone: FUSO },
+    extendedProperties: { private: { ispeak: a.id } }, reminders: { useDefault: true },
+  };
+}
+export const eventoChave = (ev) => JSON.stringify([ev.summary, ev.description, ev.location, ev.start.dateTime, ev.end.dateTime]);
+export const eventoDoGoogle = (g) => JSON.stringify([g.summary || "", g.description || "", g.location || "", (g.start?.dateTime || "").slice(0, 19), (g.end?.dateTime || "").slice(0, 19)]);

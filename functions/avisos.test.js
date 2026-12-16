@@ -102,3 +102,9 @@ test("Pix no e-mail: código válido com valor e txid do app", () => {
   assert.match(m.html, /R\$\s?480,00/); assert.ok(m.html.includes(c.replace(/&/g, "&amp;"))); assert.match(m.html, /pix\.html#/);
   assert.match(m.texto, /Pix Copia e Cola:\n000201/);
 });
+test("Google Agenda: evento da aula", () => {
+  const ev = R.eventoGoogle({ id: "a1", data: "2026-12-16", hora: "23:30", duracao: 60, alunos: ["u"], status: "realizada", tema: "Past", local: "" }, () => "Ana", () => "https://teams/x");
+  assert.equal(ev.summary, "✓ Ana"); assert.equal(ev.end.dateTime, "2026-12-17T00:30:00"); assert.match(ev.description, /Link da aula: https:\/\/teams\/x/);
+  const g = { summary: ev.summary, description: ev.description, location: ev.location, start: { dateTime: "2026-12-16T23:30:00-03:00" }, end: { dateTime: "2026-12-17T00:30:00-03:00" } };
+  assert.equal(R.eventoDoGoogle(g), R.eventoChave(ev));
+});

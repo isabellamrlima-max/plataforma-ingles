@@ -48,6 +48,7 @@ jobs:
           RESEND: ${{ secrets.RESEND_API_KEY }}
           DAILY: ${{ secrets.DAILY_API_KEY }}
           BETA: ${{ secrets.VIDEO_BETA }}
+          GSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           LOC=$(gcloud firestore databases describe --database="(default)" --project "$PROJETO" --format="value(locationId)" 2>/dev/null || true)
           case "$LOC" in
@@ -64,6 +65,8 @@ jobs:
           # vídeo (Daily): chave e lista de e-mails de alunos no teste
           if [ -n "$DAILY" ]; then echo "DAILY_API_KEY=$DAILY" >> functions/.env; fi
           if [ -n "$BETA" ]; then echo "VIDEO_BETA=$BETA" >> functions/.env; fi
+          # Google Agenda automático: chave secreta do cliente OAuth do Google
+          if [ -n "$GSECRET" ]; then echo "GOOGLE_CLIENT_SECRET=$GSECRET" >> functions/.env; fi
           echo "REGIAO=$REG" >> "$GITHUB_ENV"
 
       - name: Instalar e testar

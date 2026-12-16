@@ -517,8 +517,8 @@ if (p) {
 
   // ---------- Google Agenda ----------
   const gcTexto = () => {
-    $("gcal-txt").textContent = !gcal.ligado() ? "Google Agenda" : gcal.temToken() ? "Google Agenda ✓" : "Google Agenda · atualizar";
-    $("btn-gcal").classList.toggle("gc-atencao", gcal.ligado() && !gcal.temToken());
+    $("gcal-txt").textContent = gcal.automatico() ? "Google Agenda ✓" : !gcal.ligado() ? "Google Agenda" : gcal.temToken() ? "Google Agenda ✓" : "Google Agenda · atualizar";
+    $("btn-gcal").classList.toggle("gc-atencao", !gcal.automatico() && gcal.ligado() && !gcal.temToken());
   };
   const gcStatus = (t, erro = false) => { $("gc-alert").className = erro ? "alert err show" : "alert"; $("gc-alert").textContent = erro ? t : ""; if (!erro) $("gc-status").textContent = t; };
   const pintarGcal = () => {
@@ -526,6 +526,8 @@ if (p) {
     $("gc-sair").hidden = !gcal.ligado();
     if (!gcal.configurado()) { $("gc-status").innerHTML = "<b>Falta configurar.</b> Siga o passo a passo do Google Cloud e me envie o “ID do cliente”."; $("gc-ok").hidden = true; return; }
     $("gc-ok").hidden = false;
+    $("gc-auto").hidden = gcal.automatico();
+    if (gcal.automatico()) { $("gc-status").innerHTML = "<b>Automático ✓</b> O servidor envia cada aula para o Google na hora em que você agenda, muda ou cancela — mesmo com o app fechado."; $("gc-ok").textContent = "Conferir tudo agora"; $("gc-sair").hidden = true; return; }
     if (!gcal.ligado()) { $("gc-status").textContent = "Não conectado."; $("gc-ok").textContent = "Conectar com Google"; }
     else if (!gcal.temToken()) { $("gc-status").textContent = "Conectado, mas o Google pede para confirmar de novo (vale por cerca de 1 hora por vez)."; $("gc-ok").textContent = "Confirmar e sincronizar"; }
     else { $("gc-status").textContent = "Conectado. As aulas são enviadas sempre que a Agenda muda."; $("gc-ok").textContent = "Sincronizar agora"; }
@@ -543,11 +545,26 @@ if (p) {
   agendaMudou = () => { clearTimeout(gcTimer); gcTimer = setTimeout(() => sincronizarGcal(false), 1200); };
   $("btn-gcal").addEventListener("click", () => {
     $("gc-alert").className = "alert"; pintarGcal();
+    gcal.statusAutomatico().then(() => { pintarGcal(); gcTexto(); });
     // conectado e com permissão válida: sincroniza direto (sem abrir janela)
     $("dlg-gcal").showModal();
   });
   $("dlg-gcal").querySelector("[data-close]").addEventListener("click", () => $("dlg-gcal").close());
+  $("gc-auto").addEventListener("click", async () => {
+    $("gc-auto").disabled = true; gcStatus("Abrindo o Google…");
+    try {
+      const r = await gcal.ligarAutomatico();
+      gcStatus(`Automático ligado ✓ ${r?.aulas ? `· ${r.aulas} aula(s) conferidas no Google` : ""}`);
+      toast("Google Agenda automático ligado.");
+    } catch (err) { gcStatus(err?.message || "Não foi possível ligar o automático.", true); }
+    $("gc-auto").disabled = false; pintarGcal(); gcTexto();
+  });
   $("gc-ok").addEventListener("click", async () => {
+    if (gcal.automatico()) { // pede ao servidor uma conferência completa (reconectar não é preciso)
+      $("gc-ok").disabled = true;
+      try { const { chamarFuncao } = await import("../lib/firebase.js"); const r = await chamarFuncao("gcalConectar", {}); gcStatus(`Tudo conferido ✓ · ${r?.aulas || 0} aula(s) no Google`); } catch (err) { gcStatus(err?.message || "Não deu para conferir agora.", true); }
+      $("gc-ok").disabled = false; return;
+    }
     $("gc-ok").disabled = true;
     try {
       if (!gcal.temToken()) await gcal.conectar(); // abre a janelinha do Google (precisa do toque)
@@ -565,6 +582,7 @@ if (p) {
   gcTexto();
   gcal.instalarAviso();
   document.addEventListener("gcal-pendente", gcTexto);
+  gcal.statusAutomatico().then(gcTexto).catch(() => {});
   sincronizarGcal(false);
 
   // ---------- Alunos sem app ----------

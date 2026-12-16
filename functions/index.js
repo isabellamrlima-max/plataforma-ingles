@@ -336,3 +336,127 @@ export const encerrarVideo = onCall(comConta({ maxInstances: 2 }), async (req) =
   if (!r.ok && r.status !== 404) { logger.error("Daily: encerrar", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível encerrar agora."); }
   return { ok: true };
 });
+
+// ---------- Google Agenda automático (o servidor sincroniza; não depende do app aberto) ----------
+// A teacher autoriza uma vez (código do Google) → o servidor guarda a "chave de renovação" em privado/gcal
+// (fora do alcance do app) e, a cada mudança na Agenda, cria/atualiza/apaga o evento na agenda "ISpeak".
+const G_TOKEN = "https://oauth2.googleapis.com/token";
+const G_API = "https://www.googleapis.com/calendar/v3";
+const G_CLIENT = process.env.GOOGLE_CLIENT_ID || "1029280543684-77p80dol9473dnj71e3sehbcdn25ph0v.apps.googleusercontent.com";
+const privGcal = () => db.collection("privado").doc("gcal");
+let gAcesso = { v: null, exp: 0 };
+
+async function tokenGoogle() {
+  if (gAcesso.v && gAcesso.exp > Date.now() + 60e3) return gAcesso.v;
+  const p = (await privGcal().get()).data();
+  if (!p?.refresh_token || !process.env.GOOGLE_CLIENT_SECRET) return null;
+  const r = await fetch(G_TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: G_CLIENT, client_secret: process.env.GOOGLE_CLIENT_SECRET, refresh_token: p.refresh_token, grant_type: "refresh_token" }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) {
+    await privGcal().set({ erro: j.error || `http ${r.status}`, erro_em: FieldValue.serverTimestamp() }, { merge: true });
+    logger.error("Google: renovar token", r.status, j.error);
+    return null;
+  }
+  gAcesso = { v: j.access_token, exp: Date.now() + (j.expires_in || 3500) * 1000 };
+  return gAcesso.v;
+}
+async function gapi(metodo, caminho, corpo) {
+  const t = await tokenGoogle(); if (!t) throw new Error("sem-google");
+  const r = await fetch(G_API + caminho, { method: metodo, headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
+  if (r.status === 204) return null;
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j?.error?.message || `Google ${r.status}`); e.status = r.status; throw e; }
+  return j;
+}
+async function agendaGoogle() {
+  const ref = db.collection("config").doc("gcal");
+  const id = (await ref.get()).data()?.calendar_id;
+  if (id) { try { await gapi("GET", `/calendars/${encodeURIComponent(id)}`); return id; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } }
+  const cal = await gapi("POST", "/calendars", { summary: "ISpeak", description: "Aulas da Agenda do app ISpeak", timeZone: "America/Sao_Paulo" });
+  await ref.set({ calendar_id: cal.id, atualizado_em: FieldValue.serverTimestamp() });
+  return cal.id;
+}
+// nomes (alunos do app e sem app) e links das salas
+async function contextoAgenda() {
+  const [perf, ext, salas, cfg] = await Promise.all([
+    db.collection("perfis").get(), db.collection("externos").get(), db.collection("salas").get(), db.collection("config").doc("aulas").get(),
+  ]);
+  const nomes = {}; perf.forEach((d) => { nomes[d.id] = d.data().nome || ""; }); ext.forEach((d) => { nomes[d.id] = d.data().nome || ""; });
+  const sala = {}; salas.forEach((d) => { sala[d.id] = d.data().link || ""; });
+  const geral = cfg.exists ? cfg.data().link_sala || "" : "";
+  return { nomeDe: (u) => nomes[u] || "", linkDe: (u) => (u && sala[u]) || geral };
+}
+async function sincronizarAula(id, aula, ctx, cal) {
+  const q = new URLSearchParams({ privateExtendedProperty: `ispeak=${id}`, showDeleted: "false", maxResults: "10" });
+  const achados = (await gapi("GET", `/calendars/${encodeURIComponent(cal)}/events?${q}`))?.items || [];
+  const quer = aula && aula.status !== "cancelada" && aula.hora && aula.data;
+  if (!quer) { for (const g of achados) await gapi("DELETE", `/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(g.id)}`); return achados.length ? "apagada" : "nada"; }
+  const ev = R.eventoGoogle({ id, ...aula }, ctx.nomeDe, ctx.linkDe);
+  const [g, ...repetidos] = achados;
+  for (const x of repetidos) await gapi("DELETE", `/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(x.id)}`);
+  if (!g) { await gapi("POST", `/calendars/${encodeURIComponent(cal)}/events`, ev); return "criada"; }
+  if (R.eventoDoGoogle(g) !== R.eventoChave(ev)) { await gapi("PUT", `/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(g.id)}`, ev); return "mudada"; }
+  return "igual";
+}
+const gcalAtivo = async () => !!process.env.GOOGLE_CLIENT_SECRET && !!(await privGcal().get()).data()?.refresh_token;
+
+export const gcalAula = onDocumentWritten(comConta({ document: "agenda/{id}", maxInstances: 1 }), async (ev) => {
+  if (!(await gcalAtivo())) return;
+  try {
+    const ctx = await contextoAgenda(); const cal = await agendaGoogle();
+    const r = await sincronizarAula(ev.params.id, dados(ev.data.after), ctx, cal);
+    logger.info(`Google Agenda: aula ${ev.params.id} ${r}`);
+    await privGcal().set({ ultimo_ok: FieldValue.serverTimestamp(), erro: null }, { merge: true });
+  } catch (err) { logger.error("Google Agenda: aula", ev.params.id, err.message); }
+});
+
+/** Uma vez por dia: confere a janela inteira (7 dias atrás → 60 à frente) e corrige o que tiver escapado. */
+export const gcalDiario = onSchedule(comConta({ schedule: "every day 05:40", timeZone: "America/Sao_Paulo", maxInstances: 1 }), async () => {
+  if (!(await gcalAtivo())) return;
+  const hoje = hojeSP(), de = somarDias(hoje, -7), ate = somarDias(hoje, 60);
+  const [s, ctx, cal] = await Promise.all([db.collection("agenda").where("data", ">=", de).where("data", "<=", ate).get(), contextoAgenda(), agendaGoogle()]);
+  const q = new URLSearchParams({ timeMin: `${de}T00:00:00-03:00`, timeMax: `${ate}T23:59:59-03:00`, singleEvents: "true", maxResults: "2500", showDeleted: "false" });
+  const noGoogle = (await gapi("GET", `/calendars/${encodeURIComponent(cal)}/events?${q}`))?.items || [];
+  const ids = new Set(s.docs.map((d) => d.id));
+  const n = { aulas: 0, sobras: 0 };
+  for (const d of s.docs) { await sincronizarAula(d.id, d.data(), ctx, cal).catch((e) => logger.warn(d.id, e.message)); n.aulas++; }
+  for (const g of noGoogle) {
+    const dono = g.extendedProperties?.private?.ispeak;
+    if (!dono || !ids.has(dono)) { const a = dono ? (await db.collection("agenda").doc(dono).get()).data() : null; if (!a) { await gapi("DELETE", `/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(g.id)}`).catch(() => {}); n.sobras++; } }
+  }
+  await privGcal().set({ ultimo_ok: FieldValue.serverTimestamp(), erro: null }, { merge: true });
+  logger.info("Google Agenda diário", n);
+});
+
+/** Teacher: liga o automático (troca o código do Google pela chave de renovação) e já sincroniza tudo. */
+export const gcalConectar = onCall(comConta({ maxInstances: 1, timeoutSeconds: 120 }), async (req) => {
+  const uid = req.auth?.uid;
+  if ((await db.collection("perfis").doc(uid || "-").get()).data()?.papel !== "professora") throw new HttpsError("permission-denied", "Só a teacher conecta o Google Agenda.");
+  if (!process.env.GOOGLE_CLIENT_SECRET) throw new HttpsError("failed-precondition", "Falta configurar a chave do Google no servidor.");
+  const code = String(req.data?.code || "");
+  const conferirSo = !code && (await gcalAtivo()); // sem código: só confere tudo (já conectado)
+  if (!code && !conferirSo) throw new HttpsError("invalid-argument", "Código do Google ausente.");
+  if (!conferirSo) {
+  const r = await fetch(G_TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: G_CLIENT, client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: "postmessage", grant_type: "authorization_code" }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { logger.error("Google: trocar código", r.status, j); throw new HttpsError("failed-precondition", "O Google não aceitou a autorização. Tente de novo."); }
+  if (!j.refresh_token) throw new HttpsError("failed-precondition", "O Google não liberou o acesso contínuo. Remova o acesso do ISpeak em myaccount.google.com/permissions e conecte de novo.");
+  await privGcal().set({ refresh_token: j.refresh_token, conectado_em: FieldValue.serverTimestamp(), por: uid, erro: null });
+  gAcesso = { v: j.access_token, exp: Date.now() + (j.expires_in || 3500) * 1000 };
+  }
+  // sincronização completa da janela
+  const hoje = hojeSP(), de = somarDias(hoje, -7), ate = somarDias(hoje, 60);
+  const [s, ctx, cal] = await Promise.all([db.collection("agenda").where("data", ">=", de).where("data", "<=", ate).get(), contextoAgenda(), agendaGoogle()]);
+  let n = 0; for (const d of s.docs) { await sincronizarAula(d.id, d.data(), ctx, cal).catch(() => {}); n++; }
+  return { ok: true, aulas: n };
+});
+
+/** Teacher: o automático está ligado? */
+export const gcalStatus = onCall(comConta({ maxInstances: 2 }), async (req) => {
+  if ((await db.collection("perfis").doc(req.auth?.uid || "-").get()).data()?.papel !== "professora") return { ativo: false };
+  const p = (await privGcal().get()).data() || {};
+  const iso = (t) => (t?.toDate ? t.toDate().toISOString() : null);
+  return { ativo: !!p.refresh_token && !!process.env.GOOGLE_CLIENT_SECRET, configurado: !!process.env.GOOGLE_CLIENT_SECRET, ultimo_ok: iso(p.ultimo_ok), erro: p.erro || null };
+});

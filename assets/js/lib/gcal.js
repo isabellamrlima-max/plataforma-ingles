@@ -21,6 +21,39 @@ const KLIGADO = "ispeak-gcal-ligado";
 const KPEND = "ispeak-gcal-pendente"; // a Agenda mudou e ainda não foi para o Google
 
 export const configurado = () => !!GOOGLE_CLIENT_ID && !DEMO;
+
+// ---------- envio automático pelo servidor (não precisa do app aberto nem de confirmar) ----------
+const KAUTO = "ispeak-gcal-auto";
+export const automatico = () => { try { return localStorage.getItem(KAUTO) === "1"; } catch { return false; } };
+/** Pergunta ao servidor se o automático está ligado (guarda a resposta neste aparelho). */
+export async function statusAutomatico() {
+  if (!configurado()) return { ativo: false };
+  try {
+    const { chamarFuncao } = await import("./firebase.js");
+    const r = await chamarFuncao("gcalStatus");
+    try { localStorage.setItem(KAUTO, r?.ativo ? "1" : "0"); } catch {}
+    if (r?.ativo) { try { localStorage.removeItem(KPEND); } catch {} document.dispatchEvent(new Event("gcal-pendente")); }
+    return r || { ativo: false };
+  } catch { return { ativo: automatico() }; }
+}
+/** Liga o automático: a Isabella autoriza uma vez (toque) e o servidor passa a enviar sozinho. */
+export async function ligarAutomatico() {
+  if (!configurado()) throw new Error("O Google Agenda ainda não foi configurado no app.");
+  await carregarGis();
+  const code = await new Promise((ok, erro) => {
+    const cli = google.accounts.oauth2.initCodeClient({
+      client_id: GOOGLE_CLIENT_ID, scope: ESCOPO, ux_mode: "popup", select_account: true,
+      callback: (r) => (r.error ? erro(new Error("O Google não autorizou: " + r.error)) : r.code ? ok(r.code) : erro(new Error("O Google não devolveu a autorização."))),
+      error_callback: (e) => erro(new Error(e?.type === "popup_closed" ? "A janela do Google foi fechada." : "O Google não abriu a janela. Libere pop-ups para este site.")),
+    });
+    cli.requestCode();
+  });
+  const { chamarFuncao } = await import("./firebase.js");
+  const r = await chamarFuncao("gcalConectar", { code });
+  try { localStorage.setItem(KAUTO, "1"); localStorage.setItem(KLIGADO, "1"); localStorage.removeItem(KPEND); } catch {}
+  document.dispatchEvent(new Event("gcal-pendente"));
+  return r;
+}
 export const ligado = () => { try { return localStorage.getItem(KLIGADO) === "1"; } catch { return false; } };
 
 // ---------- token (vale ~1 hora; fica só nesta aba/aparelho) ----------
@@ -172,6 +205,7 @@ const somarDiasTxt = (s, n) => { const d = new Date(s + "T12:00"); d.setDate(d.g
  * Não abre janela nenhuma (isso só com um toque, em conectar()). Devolve o resumo ou null.
  */
 export async function sincronizarJanela() {
+  if (automatico()) return null; // o servidor já envia
   if (!configurado() || !ligado() || !temToken()) return null;
   if (rodando) { deNovo = true; return rodando; }
   rodando = (async () => {
@@ -203,7 +237,7 @@ export const pendente = () => { try { return localStorage.getItem(KPEND) === "1"
 let timerMudou = null;
 /** Chamado a cada mudança na Agenda: envia na hora se puder; senão, marca como pendente e mostra o aviso. */
 export function agendaMudou() {
-  if (!configurado() || !ligado()) return;
+  if (automatico() || !configurado() || !ligado()) return;
   try { localStorage.setItem(KPEND, "1"); } catch {}
   document.dispatchEvent(new Event("gcal-pendente"));
   clearTimeout(timerMudou);
@@ -234,7 +268,7 @@ export function instalarAviso() {
     });
   }
   const pintar = () => {
-    const mostrar = ligado() && pendente() && !temToken();
+    const mostrar = !automatico() && ligado() && pendente() && !temToken();
     faixa.hidden = !mostrar;
     if (mostrar) faixa.querySelector("span").innerHTML = "📅 Há aulas que ainda não foram para o <b>Google Agenda</b>.";
   };
