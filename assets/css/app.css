@@ -1837,3 +1837,5 @@ button.btn-whats { border: 0; cursor: pointer; }
 .whats-dlg .pv-body { min-width: 0; }
 .vd-fim:hover { background: #b3261e; }
 @media (max-width: 899px), (pointer: coarse) { .vd-fora { display: none; } }
+.legal h2 { font-family: var(--serif); font-weight: 500; font-size: 1.3rem; margin: 22px 0 6px; }
+.legal p { line-height: 1.6; color: var(--ink-2); margin: 0 0 10px; }
