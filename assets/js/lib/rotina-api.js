@@ -85,11 +85,24 @@ const diaLongo = (data) => {
 // "T052 - Luiz Souza" (código da empresa) → "Luiz"
 const primeiro = (nome) => String(nome || "").trim().replace(/^[A-Za-z]{0,3}\d+\s*[-–—:]\s*/, "").split(/\s+/)[0] || "";
 const quandoCurto = (data) => (data === hojeTexto() ? "hoje" : deTexto(data).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }));
+// em inglês, para a confirmação: "today" / "tomorrow" / "on Monday (12/21)"; 19:00 → "7 o’clock", 19:30 → "7:30"
+const quandoEn = (data) => {
+  if (data === hojeTexto()) return "today";
+  if (data === somarDias(hojeTexto(), 1)) return "tomorrow";
+  const d = deTexto(data);
+  return `on ${d.toLocaleDateString("en-US", { weekday: "long" })} (${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")})`;
+};
+const horaEn = (hora) => {
+  const [h, m] = String(hora || "").split(":").map(Number);
+  if (!Number.isFinite(h)) return hora;
+  const h12 = h % 12 || 12;
+  return m ? `${h12}:${String(m).padStart(2, "0")}` : `${h12} o’clock`;
+};
 export const urlConfirmar = (aulaId) => new URL(`confirmar.html?id=${encodeURIComponent(aulaId)}`, location.href).href;
 
 export const mensagens = {
   agendada: (aluno, aula) => `Olá, ${primeiro(aluno.nome)}! Sua aula de inglês ficou marcada para ${diaLongo(aula.data)}, às ${aula.hora}. Até lá! — Teacher Isabella`,
-  confirmar: (aluno, aula) => `Olá, ${primeiro(aluno.nome)}! Confirma nossa aula ${aula.data === hojeTexto() ? "de hoje" : `de ${diaLongo(aula.data)}`} às ${aula.hora}? Toque para confirmar: ${urlConfirmar(aula.id)}`,
+  confirmar: (aluno, aula) => `Hello, we have a class ${quandoEn(aula.data)} at ${horaEn(aula.hora)}. Click here to confirm: ${urlConfirmar(aula.id)}`,
   link: (aluno, aula, link) => `Hello! See you at ${aula.hora}: ${link}`,
   // aluno sem app: confirma respondendo na própria conversa — sem link e sem nada do ISpeak
   // Board do aluno (a cópia dele), logo antes da aula
