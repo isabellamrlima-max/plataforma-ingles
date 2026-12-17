@@ -447,8 +447,14 @@ $("i-actions").addEventListener("click", async (e) => {
     } else if (acao === "reativar") {
       await definirStatus(a.id, "agendada"); toast("Aula reativada.");
     } else if (acao === "excluir") {
-      if (!confirm("Excluir esta aula da agenda? Ela some também para os alunos.")) return;
-      await excluirItem(a.id); toast("Aula excluída.");
+      // Boards desta aula: os não concluídos vão junto (senão ficam "em andamento" para o aluno);
+      // Board que veio de uma aula anterior volta para ela; concluído fica guardado no histórico
+      let boards = [];
+      try { boards = (await todasAsFolhas()).filter((f) => daAula(f, a.id) && !f.importado); } catch {}
+      const vaoJunto = boards.filter((f) => !f.concluida || (f.aulas || []).some((x) => x !== a.id));
+      if (!confirm(`Excluir esta aula da agenda? Ela some também para os alunos.${vaoJunto.length ? `\n\n${vaoJunto.length === 1 ? "O Board desta aula também será tirado" : `Os ${vaoJunto.length} Boards desta aula também serão tirados`} (o Board original continua em Boards).` : ""}`)) return;
+      for (const f of vaoJunto) { try { await tirarDaAula(f, a.id); } catch {} }
+      await excluirItem(a.id); toast(vaoJunto.length ? "Aula e Boards excluídos." : "Aula excluída.");
     }
     dlgItem.close();
     await carregar();
