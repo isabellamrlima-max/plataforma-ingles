@@ -6,8 +6,61 @@ const CORES = ["#f2b84b", "#e9728a", "#9b7be0", "#4aa3e0", "#4fbf8a", "#f28c4b"]
 const ESTRELA = (cor) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${cor}" d="M12 1.8l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 16.9l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg>`;
 const r = (a, b) => a + Math.random() * (b - a);
 
+// ---------- som (gerado na hora, sem arquivos) ----------
+let ctx = null;
+function audio() {
+  try {
+    ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return ctx;
+  } catch { return null; }
+}
+// o navegador só deixa tocar som depois de um toque na página: libera no primeiro toque
+addEventListener("pointerdown", () => audio(), { once: true, capture: true });
+addEventListener("keydown", () => audio(), { once: true, capture: true });
+
+function nota(a, freq, t, dur, { tipo = "triangle", vol = 0.18, saida } = {}) {
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(saida); o.start(t); o.stop(t + dur + 0.05);
+}
+function palma(a, t, ruido, vol, saida) {
+  const src = a.createBufferSource(); src.buffer = ruido;
+  const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 900 + Math.random() * 1600; bp.Q.value = 0.9;
+  const g = a.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07 + Math.random() * 0.05);
+  src.connect(bp).connect(g).connect(saida); src.start(t); src.stop(t + 0.15);
+}
+/** Musiquinha: palmas = aplausos + "ta-da!"; estrelas = brilhinho mágico subindo. */
+export function tocar(tipo) {
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + 0.03;
+  const saida = a.createGain(); saida.gain.value = tipo === "palmas" ? 0.9 : 1.3; saida.connect(a.destination);
+  if (tipo === "palmas") {
+    // "ta-da!" (dó-mi-sol… DÓ)
+    [[523.25, 0], [659.25, 0.09], [783.99, 0.18]].forEach(([f, d]) => nota(a, f, t0 + d, 0.18, { vol: 0.16, saida }));
+    [1046.5, 783.99, 659.25].forEach((f) => nota(a, f, t0 + 0.3, 0.9, { vol: 0.12, saida }));
+    // aplausos
+    const ruido = a.createBuffer(1, Math.round(a.sampleRate * 0.15), a.sampleRate);
+    const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (let i = 0; i < 46; i++) {
+      const t = t0 + 0.25 + Math.pow(Math.random(), 1.4) * 1.6;
+      palma(a, t, ruido, 0.25 + Math.random() * 0.35, saida);
+    }
+  } else {
+    // brilho mágico: notas agudas subindo (pentatônica) + "plins" aleatórios
+    const sobe = [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02];
+    sobe.forEach((f, i) => { nota(a, f, t0 + i * 0.065, 0.7, { tipo: "sine", vol: 0.11, saida }); nota(a, f * 2.01, t0 + i * 0.065, 0.35, { tipo: "sine", vol: 0.03, saida }); });
+    for (let i = 0; i < 10; i++) nota(a, 2093 + Math.random() * 2500, t0 + 0.55 + Math.random() * 0.9, 0.45, { tipo: "sine", vol: 0.04, saida });
+  }
+}
+
 /** tipo: "palmas" | "estrelas" */
 export function celebrar(tipo) {
+  try { tocar(tipo); } catch {}
   const pai = document.getElementById("apres")?.classList.contains("is-apresentacao") ? document.getElementById("apres") : document.body;
   const box = document.createElement("div");
   box.className = "celebrar"; box.setAttribute("aria-hidden", "true");
