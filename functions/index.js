@@ -230,6 +230,34 @@ export const tip = onRequest(comConta({ maxInstances: 3, memory: "256MiB", invok
     res.set("Cache-Control", "no-store").redirect(302, num ? `https://wa.me/${num}?text=${encodeURIComponent(texto)}` : SITE);
     return;
   }
+  // board.ispeakbyisabella.com.br/<id>: Board do aluno (prévia com a capa) → abre no app
+  const hostB = String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim();
+  if (/^board\./i.test(hostB)) {
+    const idB = partes[0] || "";
+    if (!/^[\w-]{4,60}$/.test(idB)) { res.redirect(302, SITE); return; }
+    const destinoB = `${SITE}folha.html?id=${encodeURIComponent(idB)}`;
+    const fb = (await db.collection("folhas").doc(idB).get().catch(() => null))?.data();
+    if (!fb) { res.redirect(302, SITE); return; }
+    const mB = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(String(fb.capa || ""));
+    if (/\.(jpe?g|png|webp)$/i.test(partes[partes.length - 1] || "")) {
+      if (!mB) { res.status(404).send("sem foto"); return; }
+      res.set("Content-Type", mB[1]).set("Cache-Control", "public, max-age=86400").send(Buffer.from(mB[2], "base64"));
+      return;
+    }
+    const urlB = `https://${hostB}/${idB}`;
+    const fotoB = mB ? `${urlB}/foto.jpg` : `${SITE}assets/img/og-ispeak.jpg`;
+    const tituloB = `Board da aula: ${fb.titulo || "ISpeak"}`;
+    res.set("Cache-Control", "public, max-age=300").send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>${escH(tituloB)} · ISpeak</title>
+<meta property="og:type" content="website"><meta property="og:site_name" content="ISpeak by Isabella">
+<meta property="og:title" content="${escH(tituloB)}"><meta property="og:description" content="Toque para abrir o Board no app ISpeak.">
+<meta property="og:image" content="${escH(fotoB)}"><meta property="og:url" content="${escH(urlB)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="0;url=${escH(destinoB)}"></head>
+<body style="font-family:sans-serif;padding:24px"><p>Abrindo o Board no app ISpeak… <a href="${escH(destinoB)}">toque aqui</a> se não abrir.</p>
+<script>location.replace(${JSON.stringify(destinoB)})</script></body></html>`);
+    return;
+  }
   const idTip = (partes[0] === "tip" ? partes[1] : partes[0]) || String(req.query.id || "");
   const pedeFoto = /\.(jpe?g|png|webp)$/i.test(partes[partes.length - 1] || "");
   if (!/^[\w-]{4,60}$/.test(idTip)) { res.redirect(302, SITE + "aluno-tips.html"); return; }

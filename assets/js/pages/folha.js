@@ -159,6 +159,7 @@ if (p) {
       $("aviso-trava").hidden = !trava || prof;
       $("bar").hidden = trava && !prof;
       $("btn-concluir").hidden = !prof;
+      $("btn-enviar-board").hidden = !(prof && folha.aluno && !folha.concluida) || AO_VIVO;
       $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : prep ? "Iniciar aula" : "Concluir aula";
       $("btn-concluir").classList.toggle("is-iniciar", prep);
       $("btn-lib").hidden = !(prof && trava) || !!folha.reabrir;
@@ -393,6 +394,13 @@ if (p) {
       finally { $("c-save").disabled = false; }
     });
     $("btn-lib").addEventListener("click", () => abrirConcluir(true));
+    // enviar o link do Board (a cópia deste aluno) pelo WhatsApp
+    const enviarBoard = () => import("../lib/whats-ui.js").then((m) => m.abrirBoardWhats([folha]));
+    $("btn-enviar-board").addEventListener("click", enviarBoard);
+    if (prof && new URLSearchParams(location.search).get("enviar") === "1") {
+      history.replaceState(null, "", `folha.html?id=${encodeURIComponent(folha.id)}`);
+      if (folha.aluno && !folha.concluida) setTimeout(enviarBoard, 400);
+    }
     $("btn-concluir").addEventListener("click", async () => {
       if (folha.reabrir || (!folha.concluida && folha.preparada)) {
         $("btn-concluir").disabled = true;

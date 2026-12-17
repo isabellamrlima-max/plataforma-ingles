@@ -29,3 +29,5 @@ export const GOOGLE_CLIENT_ID = "1029280543684-77p80dol9473dnj71e3sehbcdn25ph0v.
 
 // Endereço curto das Tips para o WhatsApp (prévia com a foto). Vazio = usa o endereço do servidor.
 export const LINK_TIPS = "https://tips.ispeakbyisabella.com.br";
+// Endereço curto dos Boards para o WhatsApp (board.ispeakbyisabella.com.br/<id> → abre o Board do aluno no app).
+export const LINK_BOARD = "https://board.ispeakbyisabella.com.br";

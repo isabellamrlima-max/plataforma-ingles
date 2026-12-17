@@ -92,6 +92,8 @@ export const mensagens = {
   confirmar: (aluno, aula) => `Olá, ${primeiro(aluno.nome)}! Confirma nossa aula ${aula.data === hojeTexto() ? "de hoje" : `de ${diaLongo(aula.data)}`} às ${aula.hora}? Toque para confirmar: ${urlConfirmar(aula.id)}`,
   link: (aluno, aula, link) => `Hello! See you at ${aula.hora}: ${link}`,
   // aluno sem app: confirma respondendo na própria conversa — sem link e sem nada do ISpeak
+  // Board do aluno (a cópia dele), logo antes da aula
+  board: (f, link) => `Hello, ${primeiro(f.aluno_nome)}! 👋\nAqui está o Board da nossa aula${f.data ? ` ${quandoCurto(f.data)}${f.hora ? ` às ${f.hora}` : ""}` : ""}: *${f.titulo}*\n${link}\nDeixe aberto que já vamos começar. See you soon! 😊`,
   confirmarWhats: (aluno, aula) => `Hello, ${primeiro(aluno.nome)}! 👋\nTemos aula ${quandoCurto(aula.data)} às ${aula.hora}. Posso confirmar?\nResponda *Sim* ou *Não* 🙂`,
 
 

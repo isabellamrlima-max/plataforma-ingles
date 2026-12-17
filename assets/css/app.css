@@ -1957,3 +1957,10 @@ body.aula-moldura.vd-lado, body.aula-moldura.vd-topo { padding: 0; }
 /* Board dentro da aula ao vivo: sem topo/rodapé do app */
 body.aovivo .topbar, body.aovivo .foot, body.aovivo #btn-video { display: none !important; }
 body.aovivo .shell { padding-top: 14px; }
+
+/* ---------- enviar o Board pelo WhatsApp ---------- */
+.btn-whats-sm { display: inline-flex; align-items: center; gap: 7px; background: #1f8f4e; color: #fff; border: 0; border-radius: 999px; padding: 7px 14px; font: 600 .84rem var(--sans); cursor: pointer; }
+.btn-whats-sm svg { width: 17px; height: 17px; }
+.btn-whats-sm:hover { background: #18773f; }
+.btn-whats-sm[hidden] { display: none; }
+.item-boards .btn-whats-sm { margin: 4px 0; }

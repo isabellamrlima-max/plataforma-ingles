@@ -357,7 +357,9 @@ function abrirItem(id) {
     el.innerHTML = `<span class="lesson-hws-label">Boards desta aula</span>
       ${l.map((f) => `<span class="board-linha"><a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}${f.aula !== a.id ? " · continuou depois" : f.aulas?.length ? " · continuação" : ""}</a>
         <button type="button" class="board-x" data-tirar="${esc(f.id)}" title="Tirar este Board da aula" aria-label="Tirar o Board ${esc(f.titulo)} desta aula">${icon("trash")}</button></span>`).join("")}
+      ${l.some((f) => !f.concluida) ? `<button type="button" class="btn-whats-sm" id="i-enviar-boards" title="Enviar o link do Board de cada aluno pelo WhatsApp">${ICONE_WHATS}Enviar ${l.filter((f) => !f.concluida).length > 1 ? "os Boards" : "o Board"} pelo WhatsApp</button>` : ""}
       ${a.status === "cancelada" || a.alunos.every(ehExterno) ? "" : `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar um Board nesta aula</a>`}`;
+    el.querySelector("#i-enviar-boards")?.addEventListener("click", () => import("../lib/whats-ui.js").then((m) => m.abrirBoardWhats(l.filter((f) => !f.concluida))));
     el.querySelectorAll("[data-tirar]").forEach((b) => b.addEventListener("click", async () => {
       const f = l.find((x) => x.id === b.dataset.tirar);
       const volta = f.aulas?.length && f.aula === a.id;

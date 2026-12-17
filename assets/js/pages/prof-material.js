@@ -207,9 +207,15 @@ if (p && mat) {
       for (const f of continuar) await continuarFolha(f, aula);
       const ids = [...continuar.map((f) => f.id), ...(embranco.length ? await criarFolhas(mat, embranco.map((u) => ({ id: u, nome: nomeDe(u) })), aula) : [])];
       dlg.close();
-      if (ids.length === 1 && !ja.length) { location.href = `folha.html?id=${encodeURIComponent(ids[0])}`; return; }
+      if (ids.length === 1 && !ja.length) { location.href = `folha.html?id=${encodeURIComponent(ids[0])}&enviar=1`; return; }
       toast(`${ids.length} Board(s) ligado(s) à aula.`);
       await carregarFolhas();
+      // já oferece mandar o link de cada cópia pelo WhatsApp
+      try {
+        const { carregarFolha } = await import("../lib/folhas-api.js");
+        const fs = (await Promise.all(ids.map((id) => carregarFolha(id).catch(() => null)))).filter(Boolean);
+        (await import("../lib/whats-ui.js")).abrirBoardWhats(fs);
+      } catch {}
       $("sec-folhas").scrollIntoView({ behavior: "smooth" });
     } catch (err) { alerta(esc(friendlyError(err))); }
     finally { $("u-save").disabled = false; }

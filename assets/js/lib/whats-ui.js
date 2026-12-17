@@ -6,6 +6,10 @@
 import { renderAvatar, toast } from "./core.js";
 import { esc, icon } from "./questoes.js";
 import { mensagens, linkDaAula, lerSala } from "./rotina-api.js";
+import { LINK_BOARD } from "../config.js";
+
+/** Link curto do Board do aluno (com prévia no WhatsApp); sem o domínio, o endereço do próprio app. */
+export const linkBoard = (id) => LINK_BOARD ? `${LINK_BOARD.replace(/\/$/, "")}/${encodeURIComponent(id)}` : new URL(`folha.html?id=${encodeURIComponent(id)}`, location.href).href;
 
 /** Abre o WhatsApp com a mensagem pronta e deixa a professora escolher a conversa (aluno ou grupo). */
 const linkEscolher = (texto) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
@@ -68,6 +72,31 @@ export async function abrirWhats(aula, alunos, tipo = "agendada") {
   d.querySelectorAll("[data-copiar]").forEach((b) => b.addEventListener("click", async () => {
     const a = quem.find((x) => x.id === b.dataset.copiar);
     try { await navigator.clipboard.writeText(texto(a)); toast("Mensagem copiada. Cole no grupo ou na conversa."); }
+    catch { toast("Não deu para copiar. Use “Escolher conversa”."); }
+  }));
+  d.showModal();
+}
+
+/** Envia o Board de cada aluno (a cópia dele) pelo WhatsApp. folhas = Boards dos alunos (um por linha). */
+export function abrirBoardWhats(folhas) {
+  const d = montar();
+  const lista = (folhas || []).filter((f) => f && f.aluno);
+  if (!lista.length) { toast("Nenhum Board de aluno para enviar."); return; }
+  const texto = (f) => mensagens.board(f, linkBoard(f.id));
+  d.querySelector(".wd-title").textContent = lista.length > 1 ? "Enviar os Boards" : "Enviar o Board";
+  d.querySelector(".wd-previa").textContent = texto(lista[0]);
+  d.querySelector(".wd-lista").innerHTML = lista.map((f) => `<div class="whats-row">
+      <span class="avatar sm" data-av="${esc(f.aluno)}"></span>
+      <span class="nome"><b>${esc(f.aluno_nome || "Aluno")}</b><small>${esc(f.titulo)}</small></span>
+      <span class="whats-acoes">
+        <button class="act" type="button" data-copiar="${esc(f.id)}">${icon("copy")}Copiar</button>
+        <a class="btn-whats" href="${esc(linkEscolher(texto(f)))}" target="_blank" rel="noopener">${ICONE_WHATS}Escolher conversa</a>
+      </span>
+    </div>`).join("");
+  d.querySelectorAll("[data-av]").forEach((el) => { const f = lista.find((x) => x.aluno === el.dataset.av); if (f) renderAvatar(el, { id: f.aluno, nome: f.aluno_nome || "Aluno" }); });
+  d.querySelectorAll("[data-copiar]").forEach((b) => b.addEventListener("click", async () => {
+    const f = lista.find((x) => x.id === b.dataset.copiar);
+    try { await navigator.clipboard.writeText(texto(f)); toast("Mensagem copiada. Cole no grupo ou na conversa."); }
     catch { toast("Não deu para copiar. Use “Escolher conversa”."); }
   }));
   d.showModal();
