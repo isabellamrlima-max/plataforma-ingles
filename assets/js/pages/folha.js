@@ -3,7 +3,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, reagirProf, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -276,6 +276,25 @@ if (p) {
       setInterval(() => { pintarGuiar(); if (document.visibilityState === "visible") avisar(true); }, 25000);
       document.addEventListener("visibilitychange", () => avisar(true));
       addEventListener("pagehide", () => { if (emAula()) marcarPresencaProf(folha.id, lousa.paginaVisivel(), false, guiar).catch(() => {}); });
+      // reações: palminhas e estrelinhas na tela (aparece para o aluno também)
+      const tools = $("tools");
+      if (tools && !$("reagir")) {
+        const g = document.createElement("span");
+        g.className = "reagir"; g.id = "reagir"; g.setAttribute("role", "group"); g.setAttribute("aria-label", "Reagir");
+        g.innerHTML = `<span class="tool-sep"></span>
+          <button type="button" class="tool tool-reagir" data-r="palmas" title="Palminhas na tela (o aluno vê)" aria-label="Palminhas"><span class="cel-emoji">👏</span></button>
+          <button type="button" class="tool tool-reagir" data-r="estrelas" title="Estrelinhas na tela (o aluno vê)" aria-label="Estrelinhas"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2b84b" d="M12 1.8l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 16.9l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg></button>`;
+        const nav = tools.querySelector(".apres-nav"); if (nav) nav.before(g); else tools.append(g);
+        const pintarReagir = () => { g.hidden = !emAula(); };
+        pintarReagir(); document.addEventListener("folha-mudou", pintarReagir);
+        g.addEventListener("click", async (e) => {
+          const tipo = e.target.closest("[data-r]")?.dataset.r;
+          if (!tipo) return;
+          (await import("../lib/celebrar.js")).celebrar(tipo);
+          avisar(true);
+          reagirProf(folha.id, tipo).catch(() => {});
+        });
+      }
     }
     if (!prof && folha.aluno === p.id) {
       let guia = null, atual = null;
@@ -294,7 +313,14 @@ if (p) {
         if (n !== atual) { atual = n; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
         document.dispatchEvent(new Event("pagina-guia")); // número da página na barra
       };
-      await ouvirPresenca(folha.id, (x) => { guia = x; aplicar(); }, "professora");
+      let ultimaReacao; // a primeira leitura só marca (não repete reação antiga ao abrir o Board)
+      await ouvirPresenca(folha.id, (x) => {
+        guia = x; aplicar();
+        const r = x?.reacao;
+        if (ultimaReacao !== undefined && r?.id && r.id !== ultimaReacao && emAula())
+          import("../lib/celebrar.js").then((m) => m.celebrar(r.tipo)).catch(() => {});
+        ultimaReacao = r?.id || null;
+      }, "professora");
       setInterval(aplicar, 10000);
       document.addEventListener("folha-mudou", aplicar);
     }

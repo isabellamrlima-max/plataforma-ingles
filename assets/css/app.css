@@ -1902,3 +1902,15 @@ body:has(.video-painel.is-arrastando) { user-select: none; }
 .vd-fora-aviso { position: absolute; left: 0; right: 0; bottom: 0; top: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; color: var(--ink-2); font-size: .92rem; }
 .vd-fora-aviso[hidden] { display: none; }
 @media print { .video-painel { display: none; } body.vd-lado { padding-right: 0; } body.vd-topo { padding-top: 0; } }
+
+/* ---------- reações (palminhas e estrelinhas) ---------- */
+.celebrar { position: fixed; inset: 0; z-index: 95; pointer-events: none; overflow: hidden; }
+.celebrar > span { position: absolute; display: block; line-height: 1; will-change: transform, opacity; }
+.celebrar svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 4px rgba(30,27,27,.18)); }
+.cel-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.cel-big { left: 50%; top: 45%; }
+.cel-big.cel-emoji { font-size: clamp(110px, 22vw, 200px); }
+.cel-big.cel-estrela { width: clamp(130px, 26vw, 230px); height: clamp(130px, 26vw, 230px); }
+.reagir { display: inline-flex; gap: 5px; align-items: center; }
+.tool.tool-reagir { font-size: 1.15rem; line-height: 1; }
+.tool.tool-reagir svg { width: 20px; height: 20px; }

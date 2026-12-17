@@ -232,6 +232,13 @@ export async function marcarPresenca(id, pagina, ativo = true, quem = "aluno", e
 }
 /** Professora: em qual página está e se o aluno deve segui-la (guiar). */
 export const marcarPresencaProf = (id, pagina, ativo, guiar) => marcarPresenca(id, pagina, ativo, "professora", { guiar: !!guiar });
+/** Professora: palminhas ou estrelinhas na tela do aluno (ele vê ao vivo). */
+export async function reagirProf(id, tipo) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "folhas", id, "presenca", "professora"),
+    { reacao: { tipo, id: `${Date.now()}` }, em: F.serverTimestamp() });
+}
 /** Professora: aoMudar({ pagina, ativo, em }) a cada mudança. */
 export async function ouvirPresenca(id, aoMudar, quem = "aluno") {
   if (DEMO) return () => {};
@@ -239,7 +246,7 @@ export async function ouvirPresenca(id, aoMudar, quem = "aluno") {
   return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", quem), (d) => {
     if (!d.exists()) return aoMudar(null);
     const a = d.data();
-    aoMudar({ pagina: a.pagina, ativo: !!a.ativo, guiar: !!a.guiar, em: iso(a.em) || new Date().toISOString() });
+    aoMudar({ pagina: a.pagina, ativo: !!a.ativo, guiar: !!a.guiar, reacao: a.reacao || null, em: iso(a.em) || new Date().toISOString() });
   }, () => aoMudar(null));
 }
 

@@ -169,11 +169,11 @@ const PIP_OK = () => typeof window !== "undefined" && "documentPictureInPicture"
 function montar(url, { prof = false, folha = "" } = {}) {
   const pai = document.getElementById("apres") || document.body; // dentro do Board: aparece também na tela cheia
   const d = document.createElement("section");
-  d.id = "video-dock"; d.className = "video-dock video-painel"; d.setAttribute("aria-label", "Vídeo da aula");
+  d.id = "video-dock"; d.className = "video-dock video-painel"; d.setAttribute("aria-label", "Aula ao vivo");
   d.innerHTML = `
     <div class="vd-alca" title="Arraste para aumentar ou diminuir" aria-hidden="true"><i></i></div>
     <header class="vd-bar">
-      <button type="button" class="vd-tit" data-vd="abrir" title="Abrir o vídeo"><i class="pulso"></i><span>Vídeo da aula</span></button>
+      <button type="button" class="vd-tit" data-vd="abrir" title="Abrir o vídeo"><i class="pulso"></i><span>Aula ao vivo</span></button>
       ${PIP_OK() ? `<button type="button" class="vd-b" data-vd="pip" title="Janela flutuante: fica por cima de tudo, até da tela cheia" aria-label="Janela flutuante"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg></button>` : ""}
       <button type="button" class="vd-b" data-vd="rec" title="Recolher (a chamada continua)" aria-label="Recolher"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="vd-seta" d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="vd-b vd-sair" data-vd="sair" title="${prof ? "Sair e encerrar para todos" : "Sair do vídeo"}" aria-label="Sair do vídeo">✕</button>
