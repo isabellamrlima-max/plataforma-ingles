@@ -1933,3 +1933,13 @@ body:has(.video-painel.is-arrastando) { user-select: none; }
 @media (pointer: coarse) { .formas-menu small { display: none; } }
 .reagir-menu { grid-template-columns: repeat(2, 86px); }
 .tool-reagir { position: relative; }
+
+/* ---------- cores num botão só ---------- */
+.cores-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+.cores-wrap:has(> .cores[hidden]) { display: none; }
+.tool.tool-cor { position: relative; }
+.cor-atual { width: 22px; height: 22px; border-radius: 50%; background: var(--c, #c0392b); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--line); }
+.cor-atual.is-branco { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--ink-3, #999); }
+.cores-wrap .cores { display: none; }
+.cores-wrap.aberto .cores:not([hidden]) { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 45; display: grid; grid-template-columns: repeat(4, 34px); gap: 8px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 34px -14px rgba(30,27,27,.35); }
+.tools .cores-wrap .cor, .cores-wrap .cor { width: 34px; height: 34px; }

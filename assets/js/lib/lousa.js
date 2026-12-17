@@ -67,6 +67,27 @@ const SVG_SELO = {
   errado: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/></svg>`,
 };
 
+/** Cores num botão só: mostra a cor atual; tocar abre as opções, escolher fecha. */
+export function ligarCores(wrap) {
+  if (!wrap) return;
+  const btn = wrap.querySelector(".tool-cor"), menu = wrap.querySelector(".cores"), bola = wrap.querySelector(".cor-atual");
+  const abrir = (sim) => { wrap.classList.toggle("aberto", sim); btn.setAttribute("aria-expanded", String(sim)); };
+  const sync = () => {
+    const sel = menu.querySelector('[data-cor][aria-pressed="true"]') || menu.querySelector("[data-cor]");
+    if (!sel) return;
+    bola.style.setProperty("--c", sel.dataset.cor);
+    bola.classList.toggle("is-branco", /^#f{3,6}$/i.test(sel.dataset.cor));
+    btn.title = `Cor: ${sel.title || ""}`.trim();
+  };
+  new MutationObserver(sync).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+  sync();
+  btn.addEventListener("pointerdown", (e) => e.preventDefault()); // não tira o cursor do texto
+  btn.addEventListener("click", () => abrir(!wrap.classList.contains("aberto")));
+  menu.addEventListener("click", (e) => { if (e.target.closest("[data-cor]")) setTimeout(() => abrir(false), 0); });
+  document.addEventListener("pointerdown", (e) => { if (wrap.classList.contains("aberto") && !wrap.contains(e.target)) abrir(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") abrir(false); });
+}
+
 /** Botão "Formas" da barra: escolhe círculo / retângulo / triângulo num menuzinho (a escolha fica lembrada). */
 export function ligarFormas(lousa, wrap) {
   if (!wrap) return;

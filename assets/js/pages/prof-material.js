@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
 import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas, ligarCores } from "../lib/lousa.js";
 import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha, daAula, continuarFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
@@ -96,6 +96,7 @@ if (p && mat) {
   });
   // tamanho da letra (texto livre e ✓/✗)
   ligarTamanho(lousa, { menor: $("menor"), maior: $("maior"), sel: $("tam-val") });
+  ligarCores(document.querySelector(".cores-wrap"));
   ligarFormas(lousa, document.querySelector(".formas-wrap"));
   $("undo").addEventListener("click", () => { if (!lousa.desfazer()) toast("Nada para desfazer."); });
   $("limpar").addEventListener("click", () => {

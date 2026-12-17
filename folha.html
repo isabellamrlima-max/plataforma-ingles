@@ -71,7 +71,10 @@
       <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
       <button type="button" class="tool" id="btn-img" title="Colar imagem (Ctrl+V) ou escolher do aparelho" hidden><svg aria-hidden="true"><use href="assets/icons/sprite.svg#image"/></svg></button>
       <input type="file" id="img-file" accept="image/*" hidden>
-      <span class="cores" id="cores" hidden></span>
+      <span class="cores-wrap">
+        <button type="button" class="tool tool-cor" aria-haspopup="menu" aria-expanded="false" title="Cor"><span class="cor-atual"></span><i class="forma-caret" aria-hidden="true"></i></button>
+        <span class="cores" id="cores" role="menu" aria-label="Cores" hidden></span>
+      </span>
       <span class="tool-sep"></span>
       <button type="button" class="tool" id="undo" title="Desfazer">↶</button>
       <button type="button" class="tool" id="limpar" title="Limpar esta página"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg></button>

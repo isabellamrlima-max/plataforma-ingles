@@ -79,7 +79,10 @@
       <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço, texto, ✓/✗ ou imagem para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#eraser"/></svg></button>
       <button type="button" class="tool tool-certo" data-tool="certo" aria-pressed="false" title="Marcar certo (✓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
-      <span class="cores" id="cores" hidden></span>
+      <span class="cores-wrap">
+        <button type="button" class="tool tool-cor" aria-haspopup="menu" aria-expanded="false" title="Cor"><span class="cor-atual"></span><i class="forma-caret" aria-hidden="true"></i></button>
+        <span class="cores" id="cores" role="menu" aria-label="Cores" hidden></span>
+      </span>
       <span class="tool-sep"></span>
       <button type="button" class="tool" id="undo" title="Desfazer">↶</button>
       <button type="button" class="tool" id="limpar" title="Limpar esta página"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg></button>

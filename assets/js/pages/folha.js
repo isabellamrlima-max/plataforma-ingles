@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho, ligarFormas } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho, ligarFormas, ligarCores } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
 import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, reagirProf, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
@@ -168,6 +168,7 @@ if (p) {
 
     // ---------- tamanho da letra ----------
     ligarTamanho(lousa, { menor: $("menor"), maior: $("maior"), sel: $("tam-val") });
+    ligarCores(document.querySelector(".cores-wrap"));
     // formas (círculo, retângulo, triângulo): só a teacher
     if (prof) ligarFormas(lousa, document.querySelector(".formas-wrap")); else document.querySelector(".formas-wrap")?.remove();
 
