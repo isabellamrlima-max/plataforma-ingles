@@ -1943,3 +1943,17 @@ body:has(.video-painel.is-arrastando) { user-select: none; }
 .cores-wrap .cores { display: none; }
 .cores-wrap.aberto .cores:not([hidden]) { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 45; display: grid; grid-template-columns: repeat(4, 34px); gap: 8px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 34px -14px rgba(30,27,27,.35); }
 .tools .cores-wrap .cor, .cores-wrap .cor { width: 34px; height: 34px; }
+
+/* ---------- aula ao vivo: moldura (vídeo fixo + Board por dentro) ---------- */
+body.aula-moldura { margin: 0; height: 100dvh; overflow: hidden; background: var(--ivory); }
+.aula-board { position: fixed; top: var(--vd-h, 0px); left: 0; width: calc(100vw - var(--vd-w, 0px)); height: calc(100dvh - var(--vd-h, 0px)); border: 0; display: block; background: var(--ivory); }
+body.aula-moldura.vd-lado, body.aula-moldura.vd-topo { padding: 0; }
+.aula-msg { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; color: var(--ink-2); padding: 24px; margin: 0; }
+.aula-msg[hidden] { display: none; }
+.aula-boards { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--card); font-size: .85rem; color: var(--ink-2); }
+.aula-boards[hidden] { display: none; }
+.aula-boards select { flex: 1; min-width: 0; height: 38px; padding: 0 10px; font-size: .9rem; }
+.video-painel.is-recolhido .aula-boards { display: none; }
+/* Board dentro da aula ao vivo: sem topo/rodapé do app */
+body.aovivo .topbar, body.aovivo .foot, body.aovivo #btn-video { display: none !important; }
+body.aovivo .shell { padding-top: 14px; }

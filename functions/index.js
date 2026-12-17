@@ -286,7 +286,7 @@ async function daily(metodo, caminho, corpo) {
   return { ok: r.ok, status: r.status, j };
 }
 
-const nomeSala = (folhaId, dia) => `ispeak-${folhaId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24)}-${dia.replace(/-/g, "")}`;
+const nomeSala = (chave, dia) => `ispeak-${chave.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24)}-${dia.replace(/-/g, "")}`;
 
 /** O botão de vídeo aparece? (sem custo: não cria sala) */
 export const videoLiberado = onCall(comConta({ maxInstances: 2 }), async (req) => {
@@ -313,7 +313,8 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
     if (!pr?.ativo || Date.now() - em > 15 * 60e3) throw new HttpsError("failed-precondition", "O vídeo abre no dia da aula, ou quando a teacher está com o Board aberto.");
   }
   // uma sala por Board e por dia
-  const sala = nomeSala(folhaId, f.data || hoje); // a sala é do Board e do dia da aula dele (não muda à meia-noite)
+  // a sala é da AULA (todos os Boards dela usam a mesma chamada) e do dia dela (não muda à meia-noite)
+  const sala = nomeSala(f.aula || folhaId, f.data || hoje);
   const agora = Math.floor(Date.now() / 1000);
   const props = { enable_chat: true, enable_screenshare: true, enable_knocking: true, enable_prejoin_ui: true,
     start_video_off: false, start_audio_off: false, lang: "pt-BR" };
@@ -358,7 +359,7 @@ export const encerrarVideo = onCall(comConta({ maxInstances: 2 }), async (req) =
   const folhaId = String(req.data?.folha || "");
   if (!/^[\w-]{4,60}$/.test(folhaId)) throw new HttpsError("invalid-argument", "Board inválido.");
   const f = (await db.collection("folhas").doc(folhaId).get()).data();
-  const r = await daily("DELETE", `/rooms/${nomeSala(folhaId, f?.data || hojeSP())}`);
+  const r = await daily("DELETE", `/rooms/${nomeSala(f?.aula || folhaId, f?.data || hojeSP())}`);
   if (!r.ok && r.status !== 404) { logger.error("Daily: encerrar", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível encerrar agora."); }
   return { ok: true };
 });

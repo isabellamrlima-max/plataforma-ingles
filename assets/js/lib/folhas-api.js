@@ -232,6 +232,20 @@ export async function marcarPresenca(id, pagina, ativo = true, quem = "aluno", e
 }
 /** Professora: em qual página está e se o aluno deve segui-la (guiar). */
 export const marcarPresencaProf = (id, pagina, ativo, guiar) => marcarPresenca(id, pagina, ativo, "professora", { guiar: !!guiar });
+/** Aula ao vivo: a teacher passou para outro Board da aula (o aluno vai junto). */
+export async function irParaBoard(id, novo) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "aula"), { foiPara: novo, em: F.serverTimestamp() });
+}
+export async function ouvirTrocaBoard(id, aoMudar) {
+  if (DEMO) return () => {};
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "aula"), (d) => {
+    const a = d.exists() ? d.data() : null;
+    aoMudar(a?.foiPara ? { foiPara: a.foiPara, em: iso(a.em) || new Date().toISOString() } : null);
+  }, () => {});
+}
 /** Professora: palminhas ou estrelinhas na tela do aluno (ele vê ao vivo). */
 export async function reagirProf(id, tipo) {
   if (DEMO) return;

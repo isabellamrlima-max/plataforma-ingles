@@ -573,6 +573,11 @@ service cloud.firestore {
             && request.resource.data.reacao.keys().hasOnly(['tipo', 'id'])
             && request.resource.data.reacao.tipo in ['palmas', 'estrelas']
             && request.resource.data.reacao.id is string && request.resource.data.reacao.id.size() <= 20));
+        // aula ao vivo: a teacher passou para outro Board da mesma aula (o aluno vai junto)
+        allow create, update: if quem == 'aula' && professora()
+          && request.resource.data.keys().hasOnly(['foiPara', 'em'])
+          && request.resource.data.foiPara is string && request.resource.data.foiPara.size() <= 60
+          && request.resource.data.em == request.time;
         allow delete: if professora();
       }
     }

@@ -7,7 +7,7 @@ import { chamarFuncao } from "./firebase.js";
 import { toast } from "./core.js";
 
 const KOK = "ispeak-video-ok";
-const ERROS = {
+export const ERROS = {
   "functions/permission-denied": "O vídeo ainda está em teste e não está liberado para esta conta.",
   "functions/failed-precondition": "O vídeo abre no dia da aula.",
   "functions/unavailable": "Não foi possível abrir a sala de vídeo agora. Tente de novo.",
@@ -42,6 +42,7 @@ export async function instalarVideo(folha, { prof = false, hoje = "" } = {}) {
 }
 
 async function mostrarBotao(folha, { prof = false } = {}) {
+  if (window.top !== window) return; // já dentro da aula ao vivo
   if (!(await liberado())) return;
   const box = document.getElementById("status-box");
   if (!box || document.getElementById("btn-video")) return;
@@ -49,14 +50,11 @@ async function mostrarBotao(folha, { prof = false } = {}) {
   b.type = "button"; b.id = "btn-video"; b.className = "btn-video";
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5zM16 10l5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Aula ao vivo <small>beta</small>`;
   box.prepend(b);
+  // a aula ao vivo abre numa "moldura" (aula.html): o vídeo fica fixo e os Boards trocam por dentro, sem a chamada cair
   b.addEventListener("click", async () => {
-    if (document.getElementById("video-dock")) { abrir(); return; }
-    b.disabled = true; const txt = b.innerHTML; b.innerHTML = `<span class="spin"></span>Abrindo a sala…`;
-    try {
-      const r = await chamarFuncao("entrarNaAula", { folha: folha.id });
-      montar(r.url, { prof, folha: folha.id });
-    } catch (err) { toast(ERROS[err?.code] || err?.message || "Não foi possível abrir o vídeo."); }
-    b.disabled = false; b.innerHTML = txt;
+    b.disabled = true; b.innerHTML = `<span class="spin"></span>Abrindo a aula…`;
+    try { await window.ispeakAntesDeSair?.(); } catch {}
+    location.href = `aula.html?folha=${encodeURIComponent(folha.id)}`;
   });
 }
 
@@ -166,8 +164,11 @@ async function encerrar(folha) {
 
 const PIP_OK = () => typeof window !== "undefined" && "documentPictureInPicture" in window;
 
-function montar(url, { prof = false, folha = "" } = {}) {
-  const pai = document.getElementById("apres") || document.body; // dentro do Board: aparece também na tela cheia
+/** Abre o painel do vídeo. Na moldura da aula: pai = body, topo = seletor de Boards, aoFechar = sair da moldura. */
+export function abrirPainel(url, opts) { return montar(url, opts); }
+
+function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFechar = null } = {}) {
+  pai ||= document.getElementById("apres") || document.body; // dentro do Board: aparece também na tela cheia
   const d = document.createElement("section");
   d.id = "video-dock"; d.className = "video-dock video-painel"; d.setAttribute("aria-label", "Aula ao vivo");
   d.innerHTML = `
@@ -187,7 +188,8 @@ function montar(url, { prof = false, folha = "" } = {}) {
   aplicarEspaco(d);
   const caixa = d.querySelector(".vd-caixa");
   let chamada = null, pip = null, fechado = false;
-  const fechar = () => { fechado = true; try { pip?.close(); } catch {} d.remove(); tirarEspaco(); removeEventListener("resize", aoRedimensionar); };
+  const fechar = () => { fechado = true; try { pip?.close(); } catch {} d.remove(); tirarEspaco(); removeEventListener("resize", aoRedimensionar); aoFechar?.(); };
+  if (topo) d.querySelector(".vd-bar").after(topo);
   // pede um endereço de reentrada (sem tela de entrar e sem esperar aprovação) — só funciona enquanto a pessoa está na chamada
   const reentrar = async () => { try { return (await chamarFuncao("entrarNaAula", { folha, reentrar: true })).url; } catch { return null; } };
   let urlVolta = null;

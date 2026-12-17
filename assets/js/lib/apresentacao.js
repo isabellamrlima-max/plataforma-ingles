@@ -51,7 +51,8 @@ export function ligarApresentacao(lousa) {
     const n = lousa.paginaVisivel();
     box.classList.add("is-apresentacao");
     document.body.classList.add("em-apresentacao");
-    box.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {}); // iPhone não deixa: fica em tela cheia "por dentro" da página
+    if (document.body.classList.contains("aovivo")) window.parent.postMessage({ ispeak: "tela", on: true }, location.origin); // aula ao vivo: a moldura (vídeo + Board) vai para a tela cheia
+    else box.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {}); // iPhone não deixa: fica em tela cheia "por dentro" da página
     requestAnimationFrame(() => { irPara(n, false); numero(); });
   }
   function sair() {
@@ -59,11 +60,13 @@ export function ligarApresentacao(lousa) {
     const n = lousa.paginaVisivel();
     box.classList.remove("is-apresentacao");
     document.body.classList.remove("em-apresentacao");
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (document.body.classList.contains("aovivo")) window.parent.postMessage({ ispeak: "tela", on: false }, location.origin);
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     requestAnimationFrame(() => irPara(n, false));
   }
 
   $("btn-tela").addEventListener("click", entrar);
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.ispeak === "tela-saiu") sair(); });
   $("btn-sair-tela").addEventListener("click", sair);
   // digitar a página e apertar Enter (funciona na tela cheia e fora dela)
   const ir = $("pg-ir");

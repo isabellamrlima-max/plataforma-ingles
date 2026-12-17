@@ -10,6 +10,17 @@ registerSW();
 
 const $ = (id) => document.getElementById(id);
 const p = await requireRole(null);
+// dentro da aula ao vivo (moldura aula.html): sem topo do app; "Voltar" e tela cheia passam pela moldura
+const AO_VIVO = window.top !== window && new URLSearchParams(location.search).get("aovivo") === "1";
+const moldura = (m) => { try { window.parent.postMessage({ ispeak: m.ispeak, ...m }, location.origin); } catch {} };
+if (AO_VIVO) {
+  document.body.classList.add("aovivo");
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (!a || a.target === "_blank") return;
+    e.preventDefault(); moldura({ ispeak: "sair" });
+  }, true);
+}
 const id = new URLSearchParams(location.search).get("id");
 const dataBr = (s) => (s ? s.split("-").reverse().join("/") : "");
 
@@ -377,6 +388,7 @@ if (p) {
         Object.assign(folha, { concluida: true, liberado_ate: liberado });
         aplicarTrava(); dlgC.close();
         toast(soAlterar ? "Páginas liberadas atualizadas." : aulaParaDar ? "Aula concluída e marcada como dada." : "Aula concluída. Board guardado.");
+        if (AO_VIVO && !soAlterar) moldura({ ispeak: "concluiu" });
       } catch (err) { toast(friendlyError(err)); }
       finally { $("c-save").disabled = false; }
     });
@@ -424,6 +436,8 @@ if (p) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.closest("input, [contenteditable]")) { e.preventDefault(); lousa.desfazer(); }
     });
     addEventListener("beforeunload", (e) => { if (gravando || Object.keys(timers).length) { e.preventDefault(); e.returnValue = ""; } });
+    // antes de ir para a aula ao vivo: espera terminar de gravar (até ~5 s), para não perguntar "sair da página?"
+    window.ispeakAntesDeSair = async () => { for (let i = 0; i < 50 && (gravando || Object.keys(timers).length); i++) await new Promise((r) => setTimeout(r, 100)); };
 
     $("btn-del").addEventListener("click", async () => {
       if (!confirm(`Excluir o Board de ${folha.aluno_nome || "aluno"} (${dataBr(folha.data)})? O que foi feito nela será apagado.`)) return;
