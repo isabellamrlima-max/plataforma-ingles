@@ -1914,3 +1914,22 @@ body:has(.video-painel.is-arrastando) { user-select: none; }
 .reagir { display: inline-flex; gap: 5px; align-items: center; }
 .tool.tool-reagir { font-size: 1.15rem; line-height: 1; }
 .tool.tool-reagir svg { width: 20px; height: 20px; }
+
+/* ---------- formas (círculo, retângulo, triângulo) ---------- */
+.lousa[data-ferramenta="forma"] .lousa-stage { touch-action: none; cursor: crosshair; }
+.lousa[data-ferramenta="forma"] .lousa-layer > * { pointer-events: none; }
+.formas-wrap, .reagir { position: relative; display: inline-flex; flex-shrink: 0; }
+.tool.tool-formas { position: relative; }
+.tool-formas .forma-ico { display: grid; place-items: center; }
+.tool-formas .forma-ico svg { width: 18px; height: 18px; }
+.forma-caret { position: absolute; right: 4px; bottom: 4px; width: 0; height: 0; border-left: 6px solid transparent; border-bottom: 6px solid currentColor; opacity: .45; }
+:is(.formas-menu, .reagir-menu) { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 45; display: grid; grid-template-columns: repeat(3, 76px); gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 34px -14px rgba(30,27,27,.35); }
+:is(.formas-menu, .reagir-menu)[hidden] { display: none; }
+:is(.formas-menu, .reagir-menu) button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: 500 .74rem var(--sans); cursor: pointer; }
+:is(.formas-menu, .reagir-menu) button svg { width: 26px; height: 26px; }
+:is(.formas-menu, .reagir-menu) button:hover { background: var(--blush-soft); }
+:is(.formas-menu, .reagir-menu) button[aria-checked="true"] { background: var(--blush-soft); border-color: var(--blush); }
+.formas-menu small { grid-column: 1 / -1; text-align: center; color: var(--ink-2); font-size: .7rem; }
+@media (pointer: coarse) { .formas-menu small { display: none; } }
+.reagir-menu { grid-template-columns: repeat(2, 86px); }
+.tool-reagir { position: relative; }

@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
 import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, ligarTamanho } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas } from "../lib/lousa.js";
 import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha, daAula, continuarFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
@@ -29,7 +29,7 @@ function info() {
 function pintarCores() {
   const marca = ferramenta === "marca";
   const lista = marca ? CORES_MARCA : CORES;
-  $("cores").hidden = !(ferramenta === "caneta" || marca);
+  $("cores").hidden = !(ferramenta === "caneta" || ferramenta === "forma" || marca);
   $("pen-hint").hidden = !((ferramenta === "caneta" || marca) && matchMedia("(pointer: coarse)").matches);
   $("cores").innerHTML = Object.entries(lista).map(([nome, c], i) =>
     `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${i === 0}"></button>`).join("");
@@ -96,6 +96,7 @@ if (p && mat) {
   });
   // tamanho da letra (texto livre e ✓/✗)
   ligarTamanho(lousa, { menor: $("menor"), maior: $("maior"), sel: $("tam-val") });
+  ligarFormas(lousa, document.querySelector(".formas-wrap"));
   $("undo").addEventListener("click", () => { if (!lousa.desfazer()) toast("Nada para desfazer."); });
   $("limpar").addEventListener("click", () => {
     const n = lousa.paginaVisivel();

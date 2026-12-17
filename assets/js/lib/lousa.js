@@ -67,11 +67,39 @@ const SVG_SELO = {
   errado: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/></svg>`,
 };
 
+/** Botão "Formas" da barra: escolhe círculo / retângulo / triângulo num menuzinho (a escolha fica lembrada). */
+export function ligarFormas(lousa, wrap) {
+  if (!wrap) return;
+  const btn = wrap.querySelector('[data-tool="forma"]'), menu = wrap.querySelector(".formas-menu");
+  const KF = "ispeak-forma";
+  const escolher = (f) => {
+    lousa.setForma(f);
+    try { localStorage.setItem(KF, f); } catch {}
+    const it = menu.querySelector(`[data-forma="${f}"]`);
+    if (it) wrap.querySelector(".forma-ico").innerHTML = it.querySelector("svg").outerHTML;
+    menu.querySelectorAll("[data-forma]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.forma === f)));
+  };
+  let f0 = "retangulo"; try { f0 = localStorage.getItem(KF) || f0; } catch {}
+  escolher(f0);
+  const abrir = (sim) => { menu.hidden = !sim; btn.setAttribute("aria-expanded", String(sim)); };
+  btn.addEventListener("click", () => abrir(menu.hidden)); // a barra já seleciona a ferramenta; aqui abre/fecha o menu
+  menu.addEventListener("click", (e) => {
+    const it = e.target.closest("[data-forma]");
+    if (!it) return;
+    e.stopPropagation();
+    escolher(it.dataset.forma); abrir(false);
+    if (btn.getAttribute("aria-pressed") !== "true") { btn.click(); abrir(false); }
+  });
+  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !wrap.contains(e.target)) abrir(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) abrir(false); });
+}
+
 export function montarLousa(raiz, paginas, opcoes = {}) {
   const { aoMudar, aoMudarCampos, aoMudarImagem, pedirLink, somenteLeitura = false, podeImagens = false } = opcoes;
   let ajusteTipo = "campo";                    // no modo ajustar: desenhar "campo" ou "link"
   let modo = opcoes.modo || "testar";          // "testar" | "ajustar"
-  let ferramenta = "digitar";                  // mover | digitar | texto | caneta | marca | borracha | certo | errado
+  let ferramenta = "digitar";                  // mover | digitar | texto | caneta | marca | forma | borracha | certo | errado
+  let forma = "retangulo";                     // com a ferramenta "forma": retangulo | circulo | triangulo
   let selecionado = null;                      // { tipo: "texto"|"selo"|"traco", id } com a setinha
   let imgSel = null;                           // imagem clicada: só ela mostra mover / tamanho / apagar
   let cor = CORES.vermelho;
@@ -276,18 +304,19 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       return;
     }
     if (ferramenta === "texto") return; // o texto nasce no "click" (depois de soltar o botão)
-    if (ferramenta !== "caneta" && ferramenta !== "marca") return;
+    if (ferramenta !== "caneta" && ferramenta !== "marca" && ferramenta !== "forma") return;
     ev.preventDefault();
     try { st.setPointerCapture?.(ev.pointerId); } catch {}
     const f = fracao(ev, st);
     const H = altVB(n);
     const svg = st.querySelector(".lousa-ink");
     const path = document.createElementNS(NS, "path");
-    path.setAttribute("class", ferramenta === "marca" ? "tr-marca" : "tr-caneta");
-    path.setAttribute("stroke", ferramenta === "marca" ? corMarca : cor);
-    path.style.strokeWidth = espessura(ferramenta, tamanho);
+    const tipo = ferramenta === "marca" ? "marca" : "caneta"; // forma = traço de caneta (mesma cor, tamanho, borracha, setinha)
+    path.setAttribute("class", tipo === "marca" ? "tr-marca" : "tr-caneta");
+    path.setAttribute("stroke", tipo === "marca" ? corMarca : cor);
+    path.style.strokeWidth = espessura(tipo, tamanho);
     svg.appendChild(path);
-    riscando = { st, n, H, path, pts: [[f.x * 1000, f.y * H]], tipo: ferramenta };
+    riscando = { st, n, H, path, pts: [[f.x * 1000, f.y * H]], tipo, forma: ferramenta === "forma" ? forma : null };
     path.setAttribute("d", `M${riscando.pts[0][0].toFixed(1)} ${riscando.pts[0][1].toFixed(1)}`);
   });
   // texto livre: cria no clique já terminado, para o navegador não roubar o foco ao soltar o botão
@@ -308,6 +337,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (!riscando) return;
     const f = fracao(ev, riscando.st);
     const p = [f.x * 1000, f.y * riscando.H];
+    if (riscando.forma) { riscando.d = desenharForma(riscando.forma, riscando.pts[0], p, ev.shiftKey); riscando.path.setAttribute("d", riscando.d); return; }
     const u = riscando.pts[riscando.pts.length - 1];
     if (Math.hypot(p[0] - u[0], p[1] - u[1]) < 1.5) return;
     riscando.pts.push(p);
@@ -316,15 +346,43 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   const terminar = () => {
     if (!riscando) return;
     const r = riscando; riscando = null;
+    if (r.forma && !r.d) { r.path.remove(); return; } // forma: só um toque, sem arrastar → não desenha nada
     if (r.pts.length === 1) r.pts.push([r.pts[0][0] + 0.5, r.pts[0][1] + 0.5]); // um toque vira um ponto
     guardar();
-    const tr = { id: rid(), n: r.n, tipo: r.tipo, cor: r.path.getAttribute("stroke"), d: caminho(r.pts, r.tipo) };
+    const tr = { id: rid(), n: r.n, tipo: r.tipo, cor: r.path.getAttribute("stroke"), d: r.forma ? r.d : caminho(r.pts, r.tipo) };
     if (tamanho !== 1) tr.s = tamanho;
     estado.tracos.push(tr);
     pintarPagina(r.n); avisar();
   };
   raiz.addEventListener("pointerup", terminar);
   raiz.addEventListener("pointercancel", terminar);
+
+  /**
+   * Formas arrastando de um canto ao outro. Só M, L, C e Z (pares x y): a setinha consegue mover.
+   * Shift (computador) = quadrado / círculo / triângulo equilátero.
+   */
+  function desenharForma(tipo, a, b, igual) {
+    let [x0, y0] = a, [x1, y1] = b;
+    if (Math.abs(x1 - x0) < 4 && Math.abs(y1 - y0) < 4) return null; // pequeno demais
+    if (igual) {
+      const lado = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      x1 = x0 + Math.sign(x1 - x0 || 1) * lado;
+      y1 = y0 + Math.sign(y1 - y0 || 1) * (tipo === "triangulo" ? lado * 0.866 : lado);
+    }
+    const f = (v) => v.toFixed(1);
+    if (tipo === "circulo") {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2, k = 0.5523;
+      return `M${f(cx + rx)} ${f(cy)} C${f(cx + rx)} ${f(cy + k * ry)} ${f(cx + k * rx)} ${f(cy + ry)} ${f(cx)} ${f(cy + ry)}`
+        + ` C${f(cx - k * rx)} ${f(cy + ry)} ${f(cx - rx)} ${f(cy + k * ry)} ${f(cx - rx)} ${f(cy)}`
+        + ` C${f(cx - rx)} ${f(cy - k * ry)} ${f(cx - k * rx)} ${f(cy - ry)} ${f(cx)} ${f(cy - ry)}`
+        + ` C${f(cx + k * rx)} ${f(cy - ry)} ${f(cx + rx)} ${f(cy - k * ry)} ${f(cx + rx)} ${f(cy)} Z`;
+    }
+    if (tipo === "triangulo") {
+      const topo = Math.min(y0, y1), base = Math.max(y0, y1);
+      return `M${f((x0 + x1) / 2)} ${f(topo)} L${f(Math.max(x0, x1))} ${f(base)} L${f(Math.min(x0, x1))} ${f(base)} Z`;
+    }
+    return `M${f(x0)} ${f(y0)} L${f(x1)} ${f(y0)} L${f(x1)} ${f(y1)} L${f(x0)} ${f(y1)} Z`;
+  }
 
   /** Pontos → caminho suave (marca-texto: reta horizontal-ish, como um marcador). */
   function caminho(pts, tipo) {
@@ -637,6 +695,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       if (imgSel && !["mover", "digitar", "texto"].includes(t)) soltarImagem();
       aplicarClasses();
     },
+    setForma(f) { forma = f; },
     setCor(c) { cor = c; },
     /** Cor da parte escrita: vale para o que for escrito agora e para o texto/campo em que o cursor está. */
     setCorTexto(c, aplicar = true) {

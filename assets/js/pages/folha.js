@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho, ligarFormas } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
 import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, reagirProf, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
@@ -18,7 +18,7 @@ let ferramenta = "digitar";
 
 // cor escolhida em cada grupo de ferramenta (fica lembrada ao trocar de ferramenta)
 const corEscolhida = { caneta: CORES.vermelho, marca: CORES_MARCA.amarelo, texto: CORES_TEXTO.vermelho };
-const grupoCor = () => (ferramenta === "marca" ? "marca" : ferramenta === "caneta" ? "caneta" : ["digitar", "texto"].includes(ferramenta) ? "texto" : null);
+const grupoCor = () => (ferramenta === "marca" ? "marca" : ferramenta === "caneta" || ferramenta === "forma" ? "caneta" : ["digitar", "texto"].includes(ferramenta) ? "texto" : null);
 function pintarCores() {
   const g = grupoCor();
   const lista = g === "marca" ? CORES_MARCA : g === "caneta" ? CORES : CORES_TEXTO;
@@ -168,6 +168,8 @@ if (p) {
 
     // ---------- tamanho da letra ----------
     ligarTamanho(lousa, { menor: $("menor"), maior: $("maior"), sel: $("tam-val") });
+    // formas (círculo, retângulo, triângulo): só a teacher
+    if (prof) ligarFormas(lousa, document.querySelector(".formas-wrap")); else document.querySelector(".formas-wrap")?.remove();
 
     // ---------- colar imagem (professora) ----------
     if (prof) {
@@ -281,15 +283,22 @@ if (p) {
       if (tools && !$("reagir")) {
         const g = document.createElement("span");
         g.className = "reagir"; g.id = "reagir"; g.setAttribute("role", "group"); g.setAttribute("aria-label", "Reagir");
-        g.innerHTML = `<span class="tool-sep"></span>
-          <button type="button" class="tool tool-reagir" data-r="palmas" title="Palminhas na tela (o aluno vê)" aria-label="Palminhas"><span class="cel-emoji">👏</span></button>
-          <button type="button" class="tool tool-reagir" data-r="estrelas" title="Estrelinhas na tela (o aluno vê)" aria-label="Estrelinhas"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2b84b" d="M12 1.8l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 16.9l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg></button>`;
+        g.innerHTML = `<button type="button" class="tool tool-reagir" id="btn-reagir" aria-haspopup="menu" aria-expanded="false" title="Reagir: palminhas ou estrelinhas na tela (o aluno vê)"><span class="cel-emoji">👏</span><i class="forma-caret" aria-hidden="true"></i></button>
+          <span class="reagir-menu" role="menu" aria-label="Reagir" hidden>
+            <button type="button" role="menuitem" data-r="palmas"><span class="cel-emoji" style="font-size:26px;line-height:1">👏</span><span>Palminhas</span></button>
+            <button type="button" role="menuitem" data-r="estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2b84b" d="M12 1.8l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 16.9l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg><span>Estrelinhas</span></button>
+          </span>`;
         const nav = tools.querySelector(".apres-nav"); if (nav) nav.before(g); else tools.append(g);
+        const menuR = g.querySelector(".reagir-menu"), btnR = g.querySelector("#btn-reagir");
+        const abrirR = (sim) => { menuR.hidden = !sim; btnR.setAttribute("aria-expanded", String(sim)); };
+        btnR.addEventListener("click", () => abrirR(menuR.hidden));
+        document.addEventListener("pointerdown", (e) => { if (!menuR.hidden && !g.contains(e.target)) abrirR(false); });
         const pintarReagir = () => { g.hidden = !emAula(); };
         pintarReagir(); document.addEventListener("folha-mudou", pintarReagir);
-        g.addEventListener("click", async (e) => {
+        menuR.addEventListener("click", async (e) => {
           const tipo = e.target.closest("[data-r]")?.dataset.r;
           if (!tipo) return;
+          abrirR(false);
           (await import("../lib/celebrar.js")).celebrar(tipo);
           avisar(true);
           reagirProf(folha.id, tipo).catch(() => {});

@@ -61,6 +61,15 @@
       <button type="button" class="tool" data-tool="digitar" aria-pressed="true" title="Digitar nos campos">Aa</button>
       <button type="button" class="tool" data-tool="texto" aria-pressed="false" title="Texto livre: toque na página para escrever">T</button>
       <button type="button" class="tool" data-tool="caneta" aria-pressed="false" title="Caneta"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></button>
+      <span class="formas-wrap">
+        <button type="button" class="tool tool-formas" data-tool="forma" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" title="Formas: círculo, retângulo e triângulo (arraste na página)"><span class="forma-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></span><i class="forma-caret" aria-hidden="true"></i></button>
+        <span class="formas-menu" role="menu" aria-label="Escolha a forma" hidden>
+          <button type="button" role="menuitemradio" data-forma="circulo" title="Círculo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg><span>Círculo</span></button>
+          <button type="button" role="menuitemradio" data-forma="retangulo" title="Retângulo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg><span>Retângulo</span></button>
+          <button type="button" role="menuitemradio" data-forma="triangulo" title="Triângulo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 4.5 20.5 19h-17z"/></svg><span>Triângulo</span></button>
+          <small>Shift: forma perfeita</small>
+        </span>
+      </span>
       <span class="tam" role="group" aria-label="Tamanho da letra e do traço">
         <button type="button" class="tool tool-tam" id="menor" title="Menor (letra, traço, ✓ e ✗)"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4M18 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <select class="tam-sel" id="tam-val" aria-label="Tamanho da letra" title="Tamanho da letra (clique para escolher)"></select>
