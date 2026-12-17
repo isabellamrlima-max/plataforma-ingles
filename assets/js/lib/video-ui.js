@@ -18,8 +18,9 @@ async function liberado() {
   // guarda só o "sim" (um "não" antigo não pode esconder o botão depois de liberar)
   try { if (sessionStorage.getItem(KOK) === "1") return true; } catch {}
   let ok = false;
-  for (let i = 0; i < 2 && !ok; i++) {
-    try { ok = !!(await chamarFuncao("videoLiberado")).ok; break; } catch { await new Promise((r) => setTimeout(r, 1500)); }
+  // a função pode estar "dormindo" (primeira chamada lenta ou com erro): tenta mais vezes antes de desistir
+  for (let i = 0; i < 4 && !ok; i++) {
+    try { ok = !!(await chamarFuncao("videoLiberado")).ok; break; } catch { await new Promise((r) => setTimeout(r, 1500 * (i + 1))); }
   }
   try { if (ok) sessionStorage.setItem(KOK, "1"); } catch {}
   return ok;
@@ -30,6 +31,7 @@ export async function instalarVideo(folha, { prof = false, hoje = "" } = {}) {
   if (!folha || folha.concluida || folha.importado) return;
   // aluno: no dia da aula, ou quando a teacher está com este Board aberto agora (aula que passou da meia-noite, remarcada…)
   if (!prof && folha.data !== hoje) {
+    liberado(); // já pergunta ao servidor enquanto espera a teacher (o botão aparece na hora em que ela entra)
     const { ouvirPresenca } = await import("./folhas-api.js");
     let parar = null, feito = false;
     parar = await ouvirPresenca(folha.id, (pr) => {
@@ -43,7 +45,8 @@ export async function instalarVideo(folha, { prof = false, hoje = "" } = {}) {
 
 async function mostrarBotao(folha, { prof = false } = {}) {
   if (window.top !== window) return; // já dentro da aula ao vivo
-  if (!(await liberado())) return;
+  // a teacher sempre pode (o servidor confere de novo ao entrar) — não espera a função "acordar"
+  if (!prof && !(await liberado())) return;
   const box = document.getElementById("status-box");
   if (!box || document.getElementById("btn-video")) return;
   const b = document.createElement("button");

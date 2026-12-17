@@ -98,7 +98,7 @@ export async function calcularPendencias() {
     semTema: consumidas.filter((g) => g.status !== "falta" && (!g.conteudo_id || !temTema.has(g.conteudo_id))),
     // Board aberto de aula que já passou (vale a data atual da aula na Agenda: remarcada não conta)
     boards: folhas.filter((f) => {
-      if (f.concluida || f.importado) return false;
+      if (f.concluida || f.importado || f.preparada) return false; // só separado (nunca iniciado na aula) não é pendência
       const g = f.aula && agenda.find((x) => x.id === f.aula);
       return (g ? g.data : f.data) < hoje && !(g && g.status === "cancelada");
     }),

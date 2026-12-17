@@ -29,22 +29,39 @@ if (p) {
       atual = id;
       frame.src = `folha.html?id=${encodeURIComponent(id)}&aovivo=1`;
       history.replaceState(null, "", `aula.html?folha=${encodeURIComponent(id)}`);
-      sel && (sel.value = id);
+      if (sel) { sel.value = id; sel.dispatchEvent(new Event("pintar")); }
       seguir();
     };
     // ---------- teacher: Boards desta aula ----------
     let sel = null, topo = null;
     if (prof && folha.aluno) {
-      topo = document.createElement("label");
+      topo = document.createElement("div");
       topo.className = "aula-boards";
-      topo.innerHTML = `<span>Board</span><select class="input" id="aula-sel" aria-label="Board desta aula"></select>`;
+      topo.innerHTML = `<button type="button" class="ab-nav" data-d="-1" aria-label="Board anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="ab-meio"><span class="ab-cont" id="aula-cont"></span><select class="input" id="aula-sel" aria-label="Board desta aula"></select></div>
+        <button type="button" class="ab-nav" data-d="1" aria-label="Próximo Board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
       sel = topo.querySelector("select");
+      const cont = topo.querySelector(".ab-cont");
+      const navs = topo.querySelectorAll(".ab-nav");
+      const pintarNav = () => {
+        const i = sel.selectedIndex, n = sel.options.length;
+        cont.textContent = `Boards da aula · ${i + 1} de ${n}`;
+        navs[0].disabled = i <= 0; navs[1].disabled = i >= n - 1;
+      };
+      sel.addEventListener("pintar", pintarNav);
+      navs.forEach((b) => b.addEventListener("click", () => {
+        const i = sel.selectedIndex + Number(b.dataset.d);
+        if (i < 0 || i >= sel.options.length) return;
+        sel.selectedIndex = i;
+        sel.dispatchEvent(new Event("change"));
+      }));
       const daAula = (b) => folha.aula ? (b.aula === folha.aula || (b.aulas || []).includes(folha.aula)) : b.id === folha.id;
       ouvirFolhasDoAluno(folha.aluno, (lista) => {
         const l = lista.filter(daAula);
         if (!l.some((b) => b.id === atual)) l.unshift({ id: atual, titulo: folha.titulo });
         sel.innerHTML = l.map((b) => `<option value="${b.id}">${(b.titulo || "Board").replace(/</g, "&lt;")}${b.concluida ? " · concluído" : ""}</option>`).join("");
         sel.value = atual;
+        pintarNav();
         topo.hidden = l.length < 2;
       });
       sel.addEventListener("change", () => {

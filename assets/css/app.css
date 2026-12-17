@@ -1950,9 +1950,15 @@ body.aula-moldura { margin: 0; height: 100dvh; overflow: hidden; background: var
 body.aula-moldura.vd-lado, body.aula-moldura.vd-topo { padding: 0; }
 .aula-msg { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; color: var(--ink-2); padding: 24px; margin: 0; }
 .aula-msg[hidden] { display: none; }
-.aula-boards { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--card); font-size: .85rem; color: var(--ink-2); }
+.aula-boards { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--card); }
 .aula-boards[hidden] { display: none; }
-.aula-boards select { flex: 1; min-width: 0; height: 38px; padding: 0 10px; font-size: .9rem; }
+.aula-boards .ab-meio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.aula-boards .ab-cont { font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding-left: 2px; }
+.aula-boards select.input { width: 100%; min-width: 0; height: 36px; padding: 0 34px 0 10px; font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; }
+.aula-boards .ab-nav { flex: none; width: 34px; height: 34px; align-self: flex-end; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--bg, #f5f1eb); color: var(--ink); cursor: pointer; padding: 0; }
+.aula-boards .ab-nav svg { width: 16px; height: 16px; }
+.aula-boards .ab-nav:hover:not(:disabled) { background: #ebc6c0; border-color: #ebc6c0; }
+.aula-boards .ab-nav:disabled { opacity: .35; cursor: default; }
 .video-painel.is-recolhido .aula-boards { display: none; }
 /* Board dentro da aula ao vivo: sem topo/rodapé do app */
 body.aovivo .topbar, body.aovivo .foot, body.aovivo #btn-video { display: none !important; }
