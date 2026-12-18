@@ -105,7 +105,7 @@ export async function calcularPendencias() {
     pix: Object.entries(porAluno).filter(([, r]) => r.emAnalise?.length).map(([uid, r]) => ({ uid, r })),
     pagamentos: Object.entries(porAluno).filter(([, r]) => r.pendente && !r.emAnalise?.length).map(([uid, r]) => ({ uid, r })),
     renovar: Object.entries(porAluno).filter(([, r]) => !r.mensal && !r.pendente
-      && (r.situacao === "acabou" || (r.atual && r.atual.restantes <= 1 && r.atual.restantes < r.atual.aulas))).map(([uid, r]) => ({ uid, r })),
+      && r.situacao === "acabou").map(([uid, r]) => ({ uid, r })), // só quando o pacote acabou de fato
     corrigir,
     atrasados,
     feitos,
