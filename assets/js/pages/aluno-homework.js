@@ -3,6 +3,7 @@ import { NIVEIS, listarPublicados, niveisPermitidos } from "../lib/homework-api.
 import { esc, icon } from "../lib/questoes.js";
 import { listaComBusca } from "../lib/lista-ui.js";
 import { meusEnvios, entregasPorAlunoHw, situacao } from "../lib/envios-api.js";
+import { minhasAulas } from "../lib/aulas-api.js";
 
 setTitle("Homework");
 registerSW();
@@ -50,6 +51,30 @@ function render() {
   listaComBusca($("list"), { item: ":scope > .hw-card", placeholder: "Buscar homework pelo nome" });
 }
 
+// ---------- Passados na aula (Minhas Aulas) e ainda não feitos: em destaque no topo ----------
+async function renderDaAula() {
+  let aulas = [], ent = {};
+  try { [aulas, ent] = await Promise.all([minhasAulas(p.id), entregasPorAlunoHw([p.id])]); } catch { return; }
+  const limite = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10); // aulas dos últimos 3 meses
+  const vistos = new Set(), itens = [];
+  for (const a of aulas.filter((x) => (x.data || "") >= limite).sort((x, y) => y.data.localeCompare(x.data))) {
+    for (const h of a.homeworks || []) {
+      if (!h?.id || vistos.has(h.id)) continue;
+      vistos.add(h.id);
+      // feito = entregou depois da aula em que foi passado
+      const feito = (ent[`${p.id}:${h.id}`] || []).some((x) => x.em && x.em.slice(0, 10) >= a.data);
+      if (!feito) itens.push({ h, a });
+    }
+  }
+  const ddmm = (s) => s.split("-").reverse().slice(0, 2).join("/");
+  $("da-aula").hidden = !itens.length;
+  $("da-aula-lista").innerHTML = itens.map(({ h, a }) => `<a class="hw-destaque" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">
+      <span class="hwd-ic">${icon("homework")}</span>
+      <span class="hwd-txt"><b>${esc(h.titulo || "Homework")}</b><small>Aula de ${ddmm(a.data)}${a.tema ? ` · ${esc(a.tema)}` : ""}</small></span>
+      <span class="tag warn">A fazer</span>${icon("chev", "chev")}
+    </a>`).join("");
+}
+
 // ---------- Enviados pela teacher (fora da aula) ----------
 async function renderEnviados() {
   let l = [], ent = {};
@@ -75,6 +100,7 @@ async function renderEnviados() {
 
 if (p) {
   $("logout").addEventListener("click", logout);
+  renderDaAula();
   renderEnviados();
   try { all = await listarPublicados(p.nivel); } catch (err) { toast(friendlyError(err)); }
 

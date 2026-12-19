@@ -23,13 +23,20 @@ if (p) {
   $("logout").addEventListener("click", logout);
   let todas = [];
   try { todas = await minhaAgenda(p.id, { todas: true }); } catch (err) { toast(friendlyError(err)); }
-  let boards = [], sala = "";
+  let todosBoards = [], sala = "";
   try {
     let propria = "";
-    [boards, sala, propria] = await Promise.all([folhasDoAluno(p.id).then(visiveisAoAluno), lerSala().catch(() => ""), minhaSala(p.id)]);
+    [todosBoards, sala, propria] = await Promise.all([folhasDoAluno(p.id), lerSala().catch(() => ""), minhaSala(p.id)]);
     sala = propria || sala; // o link próprio do aluno vale mais que o geral
   } catch {}
-  const boardsDe = (a) => boards.filter((f) => daAula(f, a.id))
+  const boards = visiveisAoAluno(todosBoards);
+  // a aula acontece no Board (vídeo ao vivo lá dentro): "Entrar na aula" leva ao Board dela —
+  // mesmo antes de a teacher iniciar (o aluno espera lá e entra sozinho); sem Board, o link antigo da sala
+  const entrarEm = (a) => {
+    const f = todosBoards.filter((x) => daAula(x, a.id) && !x.concluida && !x.importado).sort((x, y) => (y.aula === a.id) - (x.aula === a.id))[0];
+    return f ? `folha.html?id=${encodeURIComponent(f.id)}` : linkDaAula(a, sala);
+  };
+  const boardsDe = (a) => (entrarEm(a).startsWith("folha.html") ? [] : boards.filter((f) => daAula(f, a.id)))
     .map((f) => `<a class="btn btn-soft" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}Abrir meu Board</a>`).join("");
   const aulas = todas.filter((a) => !CONSOME.includes(a.status) && a.data >= hojeTexto());
   const dadas = todas.filter((a) => CONSOME.includes(a.status)).reverse();
@@ -54,7 +61,7 @@ if (p) {
             : a.confirmacoes?.[p.id] === "remarcar" ? `<a class="tag warn" href="confirmar.html?id=${encodeURIComponent(a.id)}">Pediu para remarcar</a>`
             : `<a class="btn btn-soft" href="confirmar.html?id=${encodeURIComponent(a.id)}">${icon("check")}Confirmar presença</a>`}
           ${boardsDe(a)}
-          ${linkDaAula(a, sala) ? `<a class="btn btn-primary" href="${esc(linkDaAula(a, sala))}" target="_blank" rel="noopener">Entrar na aula</a>` : ""}
+          ${entrarEm(a) ? `<a class="btn btn-primary" href="${esc(entrarEm(a))}"${entrarEm(a).startsWith("folha.html") ? "" : ` target="_blank" rel="noopener"`}>Entrar na aula</a>` : ""}
           <a class="act" href="${linkGoogleAgenda(a)}" target="_blank" rel="noopener">${icon("calendar")}Google Agenda</a>
           <button class="act" type="button" data-ics="${esc(a.id)}">${icon("calendar")}Salvar no celular</button>
         </div>`}

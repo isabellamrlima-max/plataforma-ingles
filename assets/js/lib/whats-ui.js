@@ -46,13 +46,26 @@ export async function abrirWhats(aula, alunos, tipo = "agendada") {
   // link: o da aula ("Local ou link") > o link próprio do aluno > o link geral
   let geral = "";
   const linkDe = (a) => linkDaAula(aula, a.sala || geral);
-  if (tipo === "link") {
-    geral = await lerSala().catch(() => "");
-    if (quem.some((a) => !linkDe(a))) { toast("Cadastre o link do Teams do aluno (ou o link geral) na Agenda, em “Sala Teams”."); return; }
-  }
   // aluno sem app confirma pelo próprio WhatsApp (Sim / Não), sem link do app
   const ext = (a) => String(a.id).startsWith("ext_");
-  const texto = (a) => (tipo === "link" ? mensagens.link(a, aula, linkDe(a))
+  // link da aula: aluno do app recebe o link do Board dele (lá ele entra na aula ao vivo);
+  // aluno sem app continua recebendo o link do Teams
+  const boardDe = {};
+  if (tipo === "link") {
+    if (quem.some((a) => !ext(a))) {
+      const { todasAsFolhas, daAula } = await import("./folhas-api.js");
+      const fs = (await todasAsFolhas().catch(() => [])).filter((f) => daAula(f, aula.id) && !f.concluida && !f.importado)
+        .sort((x, y) => (y.aula === aula.id) - (x.aula === aula.id)); // o Board desta aula antes do que veio de outra
+      for (const a of quem) if (!ext(a)) boardDe[a.id] = fs.find((f) => f.aluno === a.id) || null;
+      const sem = quem.filter((a) => !ext(a) && !boardDe[a.id]);
+      if (sem.length) { toast(`Escolha o Board desta aula primeiro (“Usar Board”): o link enviado é o do Board${sem.length < quem.length ? ` (falta para ${sem.map((a) => a.nome.split(" ")[0]).join(", ")})` : ""}.`); return; }
+    }
+    if (quem.some(ext)) {
+      geral = await lerSala().catch(() => "");
+      if (quem.some((a) => ext(a) && !linkDe(a))) { toast("Cadastre o link do Teams do aluno (ou o link geral) na Agenda, em “Sala Teams”."); return; }
+    }
+  }
+  const texto = (a) => (tipo === "link" ? (boardDe[a.id] ? mensagens.board(boardDe[a.id], linkBoard(boardDe[a.id].id)) : mensagens.link(a, aula, linkDe(a)))
     : tipo === "confirmar" && ext(a) ? mensagens.confirmarWhats(a, aula) : mensagens[tipo](a, aula));
   d.querySelector(".wd-title").textContent = TITULOS[tipo];
   d.querySelector(".wd-previa").textContent = texto(quem[0]);

@@ -294,15 +294,15 @@ export const tip = onRequest(comConta({ maxInstances: 3, memory: "256MiB", invok
 <script>location.replace(${JSON.stringify(destino)})</script></body></html>`);
 });
 
-// ---------- Vídeo da aula (Daily) — teste só para a teacher e os e-mails de VIDEO_BETA ----------
+// ---------- Vídeo da aula (Daily) — a teacher e todos os alunos do app ----------
 // Sala privada por Board e por dia; só entra quem recebe um token daqui.
 const DAILY = "https://api.daily.co/v1";
-const betaEmails = () => String(process.env.VIDEO_BETA || "").toLowerCase().split(/[,\s;]+/).filter(Boolean);
 async function podeVideo(uid) {
   if (!uid || !process.env.DAILY_API_KEY) return { ok: false };
   const p = (await db.collection("perfis").doc(uid).get()).data() || {};
   if (p.papel === "professora") return { ok: true, perfil: p, teacher: true };
-  return { ok: betaEmails().includes(String(p.email || "").toLowerCase()), perfil: p, teacher: false };
+  // aberto para todos os alunos com conta no app (o VIDEO_BETA não é mais usado)
+  return { ok: p.papel === "aluno", perfil: p, teacher: false };
 }
 async function daily(metodo, caminho, corpo) {
   const r = await fetch(DAILY + caminho, {
@@ -350,7 +350,7 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   if (r.ok && r.j?.config?.exp && r.j.config.exp < agora + 600) { await daily("DELETE", `/rooms/${sala}`); r = { ok: false }; } // vencida: cria de novo
   if (!r.ok) {
     r = await daily("POST", "/rooms", { name: sala, privacy: "private", properties: {
-      ...props, exp: agora + 6 * 3600, eject_at_room_exp: true, max_participants: 4,
+      ...props, exp: agora + 6 * 3600, eject_at_room_exp: true, max_participants: 8,
     } });
     if (!r.ok) { logger.error("Daily: criar sala", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
   } else if (!r.j?.config?.enable_knocking) {

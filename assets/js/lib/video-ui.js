@@ -51,7 +51,7 @@ async function mostrarBotao(folha, { prof = false } = {}) {
   if (!box || document.getElementById("btn-video")) return;
   const b = document.createElement("button");
   b.type = "button"; b.id = "btn-video"; b.className = "btn-video";
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5zM16 10l5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Aula ao vivo <small>beta</small>`;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5zM16 10l5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Aula ao vivo`;
   box.prepend(b);
   // a aula ao vivo abre numa "moldura" (aula.html): o vídeo fica fixo e os Boards trocam por dentro, sem a chamada cair
   b.addEventListener("click", async () => {
@@ -81,6 +81,7 @@ const modo = () => (matchMedia("(max-width: 899px), (pointer: coarse)").matches 
 const LIM = { lado: [240, 0, 340], topo: [120, 0.8, 0.34] }; // mín, (máx), padrão — topo: máx/padrão em fração da altura
 const SOBRA_BOARD = 300; // no computador o painel pode crescer até deixar só isto para o Board (ex.: tela compartilhada)
 const RECOLHIDO = { lado: 52, topo: 48 };
+const ENTRADA_TOPO = 0.86; // celular: altura do painel enquanto a pessoa ainda está entrando na chamada
 
 function limitar(m, v) {
   const [mn, mx] = LIM[m];
@@ -95,7 +96,9 @@ function aplicarEspaco(d) {
   const padrao = m === "topo" ? innerHeight * LIM.topo[2] : LIM.lado[2];
   const tam = limitar(m, Number(d.dataset.tam) || padrao);
   d.dataset.tam = tam;
-  const ocupado = d.classList.contains("is-recolhido") ? RECOLHIDO[m] : tam;
+  // celular, tela de entrar na chamada: o painel abre alto para nada ficar cortado; depois de entrar, volta ao tamanho de sempre
+  const entrando = m === "topo" && d.classList.contains("is-entrando");
+  const ocupado = entrando ? Math.round(innerHeight * ENTRADA_TOPO) : d.classList.contains("is-recolhido") ? RECOLHIDO[m] : tam;
   b.style.setProperty("--vd-w", m === "lado" ? `${ocupado}px` : "0px");
   b.style.setProperty("--vd-h", m === "topo" ? `${ocupado}px` : "0px");
 }
@@ -117,7 +120,7 @@ const DAILY_JS = "../vendor/daily-iframe.js"; // biblioteca oficial do Daily, gu
  * (teacher saiu → encerra para todos; aluno: sai junto). Sem ela (bloqueada): um quadro simples.
  * aoFim() é chamado quando a chamada termina para quem está aqui.
  */
-export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {} } = {}) {
+export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {}, aoEntrar = () => {} } = {}) {
   const u = new URL(url);
   const token = u.searchParams.get("t") || undefined;
   u.searchParams.delete("t");
@@ -126,6 +129,7 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   if (!D) {
     caixa.innerHTML = `<iframe class="vd-frame" src="${url.replace(/"/g, "&quot;")}" title="Vídeo da aula"
       allow="camera; microphone; fullscreen; speaker; display-capture; autoplay; clipboard-write"></iframe>`;
+    setTimeout(aoEntrar, 20000); // sem a biblioteca não dá para saber quando entrou
     return { sair: async () => { if (prof) await encerrar(folha); caixa.innerHTML = ""; aoFim(); }, soltar: async () => { caixa.innerHTML = ""; } };
   }
   const call = D.createFrame(caixa, {
@@ -143,6 +147,7 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
     try { await call.destroy(); } catch {}
     aoFim();
   };
+  call.on("joined-meeting", () => aoEntrar());
   call.on("left-meeting", () => fim());
   // aluno: a teacher (dona da sala) saiu e não voltou em 20 s (ex.: não foi só a internet) → sai junto.
   // Quando ela encerra de propósito, a sala é apagada e o Daily já tira todo mundo na hora.
@@ -188,7 +193,17 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
   const pref = lerPref()[modo()] || {};
   if (pref.tam) d.dataset.tam = pref.tam;
   if (pref.recolhido) d.classList.add("is-recolhido");
+  // entrando: no celular o painel abre alto (e aberto, mesmo se ficou recolhido da última vez) até a pessoa entrar
+  const recolherDepois = modo() === "topo" && d.classList.contains("is-recolhido");
+  if (recolherDepois) d.classList.remove("is-recolhido");
+  d.classList.add("is-entrando");
   aplicarEspaco(d);
+  const entrou = () => {
+    if (!d.classList.contains("is-entrando")) return;
+    d.classList.remove("is-entrando");
+    if (recolherDepois) d.classList.add("is-recolhido");
+    aplicarEspaco(d);
+  };
   const caixa = d.querySelector(".vd-caixa");
   let chamada = null, pip = null, fechado = false;
   const fechar = () => { fechado = true; try { pip?.close(); } catch {} d.remove(); tirarEspaco(); removeEventListener("resize", aoRedimensionar); aoFechar?.(); };
@@ -196,7 +211,7 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
   // pede um endereço de reentrada (sem tela de entrar e sem esperar aprovação) — só funciona enquanto a pessoa está na chamada
   const reentrar = async () => { try { return (await chamarFuncao("entrarNaAula", { folha, reentrar: true })).url; } catch { return null; } };
   let urlVolta = null;
-  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); } })
+  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); }, aoEntrar: entrou })
     .then((c) => { chamada = c; })
     .catch((err) => {
       if (tentativa < 1 && !fechado) { caixa.innerHTML = ""; setTimeout(() => ligar(u, 1), 1200); return; }
@@ -240,7 +255,7 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
   d.addEventListener("click", async (e) => {
     const a = e.target.closest("[data-vd]")?.dataset.vd;
     if (!a) return;
-    if (a === "rec") { d.classList.toggle("is-recolhido"); aplicarEspaco(d); salvarPref(d); }
+    if (a === "rec") { d.classList.remove("is-entrando"); d.classList.toggle("is-recolhido"); aplicarEspaco(d); salvarPref(d); }
     else if (a === "abrir") { if (d.classList.contains("is-recolhido")) abrir(); }
     else if (a === "pip") abrirPip();
     else if (a === "voltar") { try { pip?.close(); } catch {} }
@@ -263,6 +278,9 @@ function redimensionar(d) {
   alca.addEventListener("pointerdown", (e) => {
     if (d.classList.contains("is-recolhido")) return;
     e.preventDefault();
+    if (d.classList.contains("is-entrando")) { // a pessoa mesma ajustou: vale o tamanho dela daqui em diante
+      d.dataset.tam = limitar("topo", innerHeight * ENTRADA_TOPO); d.classList.remove("is-entrando"); aplicarEspaco(d);
+    }
     ini = { x: e.clientX, y: e.clientY, tam: Number(d.dataset.tam) };
     alca.setPointerCapture(e.pointerId); d.classList.add("is-arrastando");
   });

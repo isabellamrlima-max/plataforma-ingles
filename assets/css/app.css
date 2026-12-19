@@ -1743,6 +1743,15 @@ body.em-apresentacao { overflow: hidden; }
 .envio-go .hw-go { justify-content: flex-start; gap: 10px; }
 .envio-go .hw-go > span:not(.tag) { flex: 1; text-align: left; }
 .envio-card.is-feito { opacity: .8; }
+.da-aula .envios { display: grid; gap: 10px; }
+.hw-destaque { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(135deg, #f6e1dc, #fbf3ef); border: 1.5px solid #e9c3bd; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.hw-destaque:hover { border-color: #96726a; }
+.hw-destaque .hwd-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff; display: grid; place-items: center; color: #96726a; }
+.hw-destaque .hwd-ic svg { width: 20px; height: 20px; }
+.hw-destaque .hwd-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.hw-destaque .hwd-txt b { font-family: var(--serif, "Bodoni Moda", serif); font-size: 1.08rem; font-weight: 500; line-height: 1.2; }
+.hw-destaque .hwd-txt small { color: var(--ink-2); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-destaque .chev { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 .enviados .envio-card:not(.is-feito) { border-color: #e9c9a8; box-shadow: var(--shadow); }
 .ea-enviados { background: var(--ivory); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
 .ea-enviados small { color: var(--ink-3); }

@@ -84,7 +84,7 @@ if (p) {
           <div class="hoje-acoes">
             ${bs.length ? bs.map((f) => `<a class="act primary" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${bs.length < 2 ? "Abrir Board" : new Set(bs.map((x) => x.aluno)).size === bs.length ? `Board · ${esc(firstName(f.aluno_nome))}` : esc(f.titulo.length > 28 ? f.titulo.slice(0, 26) + "…" : f.titulo)}</a>`).join("")
               : aberta && a.alunos.some((u) => !String(u).startsWith("ext_")) ? `<a class="act primary" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Usar Board</a>` : ""}
-            ${link && aberta ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
+            ${link && aberta && a.alunos.some((u) => String(u).startsWith("ext_")) ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
             ${aberta ? `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>
               <button class="act" type="button" data-whats="link" data-id="${esc(a.id)}">${ICONE_WHATS}Enviar link</button>` : ""}
             ${soExt ? `<span class="hint">Aluno sem app · aula fora do app</span>` : `<button class="act ${aberta ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Ver registro"}</button>`}

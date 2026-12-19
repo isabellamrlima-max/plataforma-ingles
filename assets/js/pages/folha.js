@@ -79,7 +79,10 @@ if (p) {
     $("status-box").hidden = false;
     $("bar").hidden = false;
     // vídeo da aula (em teste: só quem está liberado no servidor vê o botão)
-    import("../lib/video-ui.js").then((v) => v.instalarVideo(folha, { prof, hoje: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()) })).catch(() => {});
+    // (de novo quando a teacher inicia/reabre um Board que estava concluído — ex.: continuação de outra aula)
+    const ligarVideo = () => import("../lib/video-ui.js").then((v) => v.instalarVideo(folha, { prof, hoje: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()) })).catch(() => {});
+    window.ispeakLigarVideo = ligarVideo;
+    ligarVideo();
     $("zona-prof").hidden = !prof;
 
     // ---------- sincronização ----------
@@ -175,6 +178,7 @@ if (p) {
       folha = f; aplicarTrava();
       document.dispatchEvent(new Event("folha-mudou")); // iniciou / concluiu: liga ou desliga o "seguir a professora"
       if (!prof && mudouLimite) { toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board."); setTimeout(() => location.reload(), 1200); return; }
+      if (mudou && prof && !f.concluida) ligarVideo(); // reaberto em outro aparelho: o botão volta
       if (mudou && !prof) toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board.");
     });
 
@@ -404,7 +408,7 @@ if (p) {
     $("btn-concluir").addEventListener("click", async () => {
       if (folha.reabrir || (!folha.concluida && folha.preparada)) {
         $("btn-concluir").disabled = true;
-        try { await iniciarFolha(folha.id); Object.assign(folha, { preparada: false, reabrir: false, concluida: false, liberado_ate: null }); aplicarTrava(); toast("Aula iniciada: o aluno já vê o Board."); }
+        try { await iniciarFolha(folha.id); Object.assign(folha, { preparada: false, reabrir: false, concluida: false, liberado_ate: null }); aplicarTrava(); ligarVideo(); toast("Aula iniciada: o aluno já vê o Board."); }
         catch (err) { toast(friendlyError(err)); }
         finally { $("btn-concluir").disabled = false; }
         return;
@@ -412,7 +416,7 @@ if (p) {
       if (!folha.concluida) return abrirConcluir(false);
       if (!confirm("Reabrir o Board? O aluno volta a poder escrever e vê todas as páginas.")) return;
       $("btn-concluir").disabled = true;
-      try { await concluirFolha(folha.id, false); Object.assign(folha, { concluida: false, liberado_ate: null }); aplicarTrava(); toast("Board reaberto para o aluno."); }
+      try { await concluirFolha(folha.id, false); Object.assign(folha, { concluida: false, liberado_ate: null }); aplicarTrava(); ligarVideo(); toast("Board reaberto para o aluno."); }
       catch (err) { toast(friendlyError(err)); }
       finally { $("btn-concluir").disabled = false; }
     });
