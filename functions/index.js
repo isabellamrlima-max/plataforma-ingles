@@ -344,17 +344,18 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   // a sala é da AULA (todos os Boards dela usam a mesma chamada) e do dia dela (não muda à meia-noite)
   const sala = nomeSala(f.aula || folhaId, f.data || hoje);
   const agora = Math.floor(Date.now() / 1000);
-  const props = { enable_chat: true, enable_screenshare: true, enable_knocking: true, enable_prejoin_ui: true,
+  const MAX = 5; // a teacher + até 4 alunos ao mesmo tempo
+  const props = { max_participants: MAX, enable_chat: true, enable_screenshare: true, enable_knocking: true, enable_prejoin_ui: true,
     start_video_off: false, start_audio_off: false, lang: "pt-BR" };
   let r = await daily("GET", `/rooms/${sala}`);
   if (r.ok && r.j?.config?.exp && r.j.config.exp < agora + 600) { await daily("DELETE", `/rooms/${sala}`); r = { ok: false }; } // vencida: cria de novo
   if (!r.ok) {
     r = await daily("POST", "/rooms", { name: sala, privacy: "private", properties: {
-      ...props, exp: agora + 6 * 3600, eject_at_room_exp: true, max_participants: 8,
+      ...props, exp: agora + 6 * 3600, eject_at_room_exp: true,
     } });
     if (!r.ok) { logger.error("Daily: criar sala", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
-  } else if (!r.j?.config?.enable_knocking) {
-    await daily("POST", `/rooms/${sala}`, { properties: props }); // sala criada antes: passa a ter sala de espera
+  } else if (!r.j?.config?.enable_knocking || r.j?.config?.max_participants !== MAX) {
+    await daily("POST", `/rooms/${sala}`, { properties: props }); // sala criada antes: atualiza (sala de espera, limite de pessoas)
   }
   // troca de lugar no app (painel ⇄ janela flutuante): quem JÁ está na chamada volta direto,
   // sem a tela de "entrar" e sem esperar a teacher aprovar de novo
