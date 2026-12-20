@@ -1,5 +1,6 @@
 // Funções compartilhadas por todas as páginas
 import { APP_NAME } from "../config.js";
+import "./caminho.js"; // o "Voltar" do topo segue o caminho que a pessoa fez
 import { DEMO, fb, iso } from "./firebase.js";
 
 export { APP_NAME, DEMO };

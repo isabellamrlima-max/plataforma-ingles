@@ -1,4 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
+import { aplicarVoltar } from "../lib/caminho.js";
 import { dadosRelatorio } from "../lib/relatorio-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { nomeMes, somarMes, mesAtual } from "../lib/mensal-api.js";
@@ -20,7 +21,7 @@ if (p) {
   let mes = /^\d{4}-\d{2}$/.test(params.get("mes") || "") ? params.get("mes") : mesAtual();
   $("home").href = HOME[p.papel];
   $("voltar").href = prof ? `prof-aluno.html?id=${encodeURIComponent(uid)}` : "aluno-conteudos.html";
-  $("voltar-txt").textContent = prof ? "Aluno" : "Minhas Aulas";
+  $("voltar-txt").textContent = prof ? "Aluno" : "Minhas Aulas"; aplicarVoltar();
   $("logout").addEventListener("click", logout);
   let nomeAluno = p.nome;
   if (prof) { try { nomeAluno = (await listarAlunosBasico()).find((a) => a.id === uid)?.nome || "Aluno"; } catch {} }

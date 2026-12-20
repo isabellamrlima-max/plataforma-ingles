@@ -1,4 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, HOME } from "../lib/core.js";
+import { aplicarVoltar } from "../lib/caminho.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho, ligarFormas, ligarCores } from "../lib/lousa.js";
@@ -63,7 +64,7 @@ if (p) {
   if (folha && mat && !prof && folha.preparada) {
     // Board preparado: o aluno só vê depois que a teacher iniciar a aula
     $("voltar").href = "aluno-conteudos.html";
-    $("voltar-txt").textContent = "Minhas Aulas";
+    $("voltar-txt").textContent = "Minhas Aulas"; aplicarVoltar();
     $("titulo").textContent = mat.titulo;
     setTitle(mat.titulo);
     $("info").textContent = `Aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}`;
@@ -72,7 +73,7 @@ if (p) {
     await ouvirFolha(folha.id, (f) => { if (!f.preparada) location.reload(); });
   } else if (folha && mat) {
     $("voltar").href = prof ? `prof-material.html?id=${encodeURIComponent(folha.material)}` : "aluno-conteudos.html";
-    $("voltar-txt").textContent = prof ? "Board original" : "Minhas Aulas";
+    $("voltar-txt").textContent = prof ? "Board original" : "Minhas Aulas"; aplicarVoltar();
     $("titulo").textContent = mat.titulo;
     setTitle(mat.titulo);
     $("info").textContent = prof ? `Board de ${folha.aluno_nome || "aluno"} · aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}` : `Aula de ${dataBr(folha.data)}${folha.hora ? ` · ${folha.hora}` : ""}`;

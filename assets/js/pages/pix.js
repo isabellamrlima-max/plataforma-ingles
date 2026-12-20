@@ -4,6 +4,7 @@
 // Mostra valor, recebedor, QR Code e o botão de copiar.
 // ============================================================
 import qrcode from "../vendor/qrcode.js";
+import "../lib/caminho.js";
 
 const box = document.getElementById("box");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
