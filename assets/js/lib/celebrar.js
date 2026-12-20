@@ -6,7 +6,7 @@ const CORES = ["#f2b84b", "#e9728a", "#9b7be0", "#4aa3e0", "#4fbf8a", "#f28c4b"]
 const ESTRELA = (cor) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${cor}" d="M12 1.8l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 16.9l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg>`;
 const r = (a, b) => a + Math.random() * (b - a);
 
-// ---------- som (gerado na hora, sem arquivos) ----------
+// ---------- som (estrelas geradas na hora; palmas do arquivo) ----------
 let ctx = null;
 function audio() {
   try {
@@ -15,9 +15,19 @@ function audio() {
     return ctx;
   } catch { return null; }
 }
-// o navegador só deixa tocar som depois de um toque na página: libera no primeiro toque
-addEventListener("pointerdown", () => audio(), { once: true, capture: true });
-addEventListener("keydown", () => audio(), { once: true, capture: true });
+// aplausos de verdade (arquivo de ~3 s, cortado para acompanhar a animação)
+const URL_PALMAS = new URL("../../sons/palmas.mp3", import.meta.url).href;
+let palmasBuf = null, palmasCarregando = null;
+function carregarPalmas() {
+  const a = audio(); if (!a) return Promise.resolve(null);
+  palmasCarregando ||= fetch(URL_PALMAS).then((r) => r.arrayBuffer())
+    .then((b) => new Promise((ok, erro) => a.decodeAudioData(b, ok, erro)))
+    .then((buf) => (palmasBuf = buf)).catch(() => { palmasCarregando = null; return null; });
+  return palmasCarregando;
+}
+// o navegador só deixa tocar som depois de um toque na página: libera no primeiro toque (e já carrega as palmas)
+addEventListener("pointerdown", () => { audio(); carregarPalmas(); }, { once: true, capture: true });
+addEventListener("keydown", () => { audio(); carregarPalmas(); }, { once: true, capture: true });
 
 function nota(a, freq, t, dur, { tipo = "triangle", vol = 0.18, saida } = {}) {
   const o = a.createOscillator(), g = a.createGain();
@@ -38,8 +48,14 @@ function palma(a, t, ruido, vol, saida) {
 export function tocar(tipo) {
   const a = audio(); if (!a) return;
   const t0 = a.currentTime + 0.03;
-  const saida = a.createGain(); saida.gain.value = tipo === "palmas" ? 0.9 : 1.3; saida.connect(a.destination);
+  const saida = a.createGain(); saida.gain.value = tipo === "palmas" ? (palmasBuf ? 1 : 0.9) : 1.3; saida.connect(a.destination);
+  if (tipo === "palmas" && palmasBuf) {
+    const src = a.createBufferSource(); src.buffer = palmasBuf;
+    src.connect(saida); src.start(t0);
+    return;
+  }
   if (tipo === "palmas") {
+    carregarPalmas(); // ainda não carregou: desta vez vai o som sintetizado
     // "ta-da!" (dó-mi-sol… DÓ)
     [[523.25, 0], [659.25, 0.09], [783.99, 0.18]].forEach(([f, d]) => nota(a, f, t0 + d, 0.18, { vol: 0.16, saida }));
     [1046.5, 783.99, 659.25].forEach((f) => nota(a, f, t0 + 0.3, 0.9, { vol: 0.12, saida }));
