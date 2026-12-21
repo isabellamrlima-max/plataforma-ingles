@@ -49,6 +49,12 @@
   </section>
 
   <h2 class="section-title mat-original">Original</h2>
+  <div class="mat-paginas-acoes">
+    <button class="btn btn-soft" type="button" id="btn-pg-branca"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Página em branco</button>
+    <button class="btn btn-soft" type="button" id="btn-pg-video">▶&nbsp; Página de vídeo</button>
+    <p class="hint">Páginas novas entram em todas as cópias dos alunos.</p>
+  </div>
+
 
   <div class="apresentacao" id="apres">
   <div class="lousa-bar" id="bar">
@@ -120,6 +126,31 @@
     <span class="eyebrow">ISpeak by Isabella</span>
   </footer>
 </main>
+<dialog class="sheet" id="dlg-pg" aria-labelledby="pg-titulo">
+  <form class="sheet-form" id="f-pg" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Board</span><h2 id="pg-titulo">Página em branco</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <div class="field" id="pg-video-campo" hidden>
+        <label for="pg-video">Link do vídeo no YouTube</label>
+        <input class="input" id="pg-video" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+        <p class="hint">O vídeo ocupa a página inteira. Na aula, você dá o play e o aluno assiste junto.</p>
+      </div>
+      <div class="field">
+        <label for="pg-onde">Onde ela entra</label>
+        <select class="input" id="pg-onde"><option value="atual" id="pg-onde-atual">Depois da página atual</option><option value="fim">No final do Board</option></select>
+      </div>
+      <div class="alert" id="pg-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="pg-ok">Acrescentar página</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="sheet" id="dlg-link" aria-labelledby="lk-title">
   <form class="sheet-form" id="f-link" novalidate>
     <div class="sheet-head">

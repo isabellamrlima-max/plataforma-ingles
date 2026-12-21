@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
-import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido } from "../lib/materiais-api.js";
+import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido, adicionarPaginaBranca, excluirPaginaBranca } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas, ligarCores } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas, ligarCores, ytInfo } from "../lib/lousa.js";
 import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha, daAula, continuarFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
@@ -63,6 +63,54 @@ if (p && mat) {
   });
   pintarCores();
   ligarApresentacao(lousa);
+  // vídeos do YouTube tocam dentro do Board (aqui, sem aula: só para testar)
+  import("../lib/video-board.js").then(({ ligarVideosBoard }) => ligarVideosBoard($("paginas"), { prof: true })).catch(() => {});
+
+  // ---------- páginas em branco / página de vídeo ----------
+  const dlgPg = $("dlg-pg");
+  let pgVideo = false;
+  const abrirPg = (video) => {
+    pgVideo = video;
+    $("pg-titulo").textContent = video ? "Página de vídeo" : "Página em branco";
+    $("pg-video-campo").hidden = !video;
+    $("pg-video").value = "";
+    $("pg-alert").className = "alert";
+    $("pg-onde-atual").textContent = `Depois da página ${lousa.posDe(lousa.paginaVisivel())} (a que está na tela)`;
+    dlgPg.showModal();
+    if (video) setTimeout(() => $("pg-video").focus(), 50);
+  };
+  $("btn-pg-branca").addEventListener("click", () => abrirPg(false));
+  $("btn-pg-video").addEventListener("click", () => abrirPg(true));
+  dlgPg.querySelectorAll("[data-close]").forEach((x) => x.addEventListener("click", () => dlgPg.close()));
+  $("f-pg").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = $("pg-video").value.trim();
+    if (pgVideo && !ytInfo(url)) { $("pg-alert").className = "alert err show"; $("pg-alert").textContent = "Cole o link de um vídeo do YouTube (ex.: https://youtu.be/…)."; return; }
+    $("pg-ok").disabled = true;
+    try {
+      const pg = await adicionarPaginaBranca(mat, { depoisDe: $("pg-onde").value === "fim" ? null : lousa.paginaVisivel(), video: pgVideo ? url : null });
+      try { sessionStorage.setItem("ispeak-ir-pagina", String(pg.n)); } catch {}
+      toast(pgVideo ? "Página de vídeo acrescentada." : "Página em branco acrescentada.");
+      setTimeout(() => location.reload(), 500);
+    } catch (err) { toast(friendlyError(err)); $("pg-ok").disabled = false; }
+  });
+  // páginas em branco podem sair (as do arquivo importado, não)
+  document.querySelectorAll(".lousa-pg.is-branca").forEach((sec) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pg-excluir"; b.textContent = "Excluir página";
+    b.addEventListener("click", async () => {
+      if (!confirm(`Excluir a página ${sec.dataset.pos}? Ela sai também das cópias dos alunos.`)) return;
+      try { await excluirPaginaBranca(mat, Number(sec.dataset.n)); toast("Página excluída."); setTimeout(() => location.reload(), 500); }
+      catch (err) { toast(friendlyError(err)); }
+    });
+    sec.append(b);
+  });
+  // voltou do "acrescentar": vai direto para a página nova
+  try {
+    const ir = Number(sessionStorage.getItem("ispeak-ir-pagina"));
+    sessionStorage.removeItem("ispeak-ir-pagina");
+    if (ir) setTimeout(() => document.querySelector(`.lousa-pg[data-n="${ir}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+  } catch {}
 
   // modo
   document.querySelectorAll("button[data-modo]").forEach((b) => b.addEventListener("click", () => {
@@ -102,7 +150,7 @@ if (p && mat) {
   $("undo").addEventListener("click", () => { if (!lousa.desfazer()) toast("Nada para desfazer."); });
   $("limpar").addEventListener("click", () => {
     const n = lousa.paginaVisivel();
-    if (confirm(`Limpar tudo o que foi feito na página ${n}?`)) lousa.limparPagina(n);
+    if (confirm(`Limpar tudo o que foi feito na página ${lousa.posDe(n)}?`)) lousa.limparPagina(n);
   });
   addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.closest("input, [contenteditable]")) { e.preventDefault(); lousa.desfazer(); }

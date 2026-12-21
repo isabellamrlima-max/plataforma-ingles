@@ -23,6 +23,23 @@ export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b
 const COR_TEXTO_PADRAO = CORES_TEXTO.vermelho;
 const estiloCor = (c) => (c && c !== COR_TEXTO_PADRAO ? `color:${esc(c)};` : "");
 const rgbHex = (v) => { const m = String(v).match(/\d+/g); return m && m.length >= 3 ? "#" + m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : v; };
+/** Vídeo do YouTube: { id, inicio } (ou null se o link não é do YouTube). */
+export function ytInfo(url) {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.replace(/^www\.|^m\./, "");
+    let id = null;
+    if (h === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+    else if (/(^|\.)youtube(-nocookie)?\.com$/.test(h)) id = u.searchParams.get("v") || (u.pathname.match(/^\/(embed|shorts|live|v)\/([^/?#]+)/) || [])[2];
+    if (!id || !/^[\w-]{6,20}$/.test(id)) return null;
+    const t = u.searchParams.get("t") || u.searchParams.get("start") || "";
+    const m = String(t).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    const inicio = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+    return { id, inicio };
+  } catch { return null; }
+}
+/** Link de vídeo grande o bastante para tocar dentro da página (senão vira botão que abre o vídeo por cima). */
+export const videoNaPagina = (l) => !!ytInfo(l.url) && l.w >= 0.3 && l.h >= 0.2;
 /** Texto do botão de um link: o que a professora escreveu, ou ▶ Vídeo / 🔗 Link. */
 export const rotuloLink = (l) => l.t || (/youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
 /** Altura (fração da página) a partir da qual o campo vira caixa de várias linhas. */
@@ -150,14 +167,17 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("focusin", (e) => { if (e.target.matches?.(".campo, .texto-livre")) ultimoFoco = e.target; });
   // clicar fora (na página vazia ou em outra ferramenta) esquece o último texto
   raiz.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".campo, .texto-livre")) ultimoFoco = null; }, true);
+  // n = identidade da página (não muda); pos = a ordem em que ela aparece (o número que a pessoa vê)
+  paginas.forEach((p, i) => { p.pos = i + 1; });
   raiz.innerHTML = paginas.map((p) => `
-    <section class="lousa-pg" data-n="${p.n}" aria-label="Página ${p.n}">
-      <span class="lousa-num">${p.n}</span>
+    <section class="lousa-pg${p.branca ? " is-branca" : ""}" data-n="${p.n}" data-pos="${p.pos}" aria-label="Página ${p.pos}">
+      <span class="lousa-num">${p.pos}</span>
       <div class="lousa-stage" style="aspect-ratio:${p.w} / ${p.h};--ar:${(p.w / p.h).toFixed(4)}">
-        <img src="${esc(p.img)}" alt="Página ${p.n}" draggable="false" loading="${p.n > 2 ? "lazy" : "eager"}">
+        <img src="${esc(p.img)}" alt="Página ${p.pos}" draggable="false" loading="${p.pos > 2 ? "lazy" : "eager"}">
         <div class="lousa-imgs"></div>
         <svg class="lousa-ink" viewBox="0 0 1000 ${Math.round(1000 * p.h / p.w)}" preserveAspectRatio="none"></svg>
         <div class="lousa-layer"></div>
+        <div class="lousa-vids"></div>
         <div class="lousa-imgctl"></div>
       </div>
     </section>`).join("");
@@ -183,6 +203,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           <span class="campo-h" data-lh="${i}"></span>
         </div>`).join("");
       svg.innerHTML = "";
+      pintarVideos(n, true);
       return;
     }
     const pw = p.w / p.h; // altura da imagem em % da página = w · ar · (largura/altura da página)
@@ -201,8 +222,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
       + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre${classeCor(t.c)}" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1};${estiloCor(t.c)}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
-      + (p.links || []).map((l) => `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"
+      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ytInfo(l.url) ? ` data-vk="${n}:${i}"` : ""}
           style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="${esc(l.url)}">${esc(rotuloLink(l))}</a>`).join("");
+    pintarVideos(n);
     // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
     st.querySelector(".lousa-imgs").innerHTML = imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img${im.id === imgSel ? " is-sel" : ""}" data-i="${esc(im.id)}"
           style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
@@ -221,6 +243,23 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     marcarSelecao(n);
     // respostas compridas: a letra diminui até caber no campo
     requestAnimationFrame(() => layer.querySelectorAll(".campo.is-linha").forEach((el) => { if (el.value) caber(el); }));
+  }
+  // vídeos que tocam dentro da página: camada própria, refeita só quando os links mudam
+  // (assim o vídeo não recomeça a cada letra digitada)
+  function pintarVideos(n, limpar = false) {
+    const box = stage(n)?.querySelector(".lousa-vids");
+    if (!box) return;
+    const lista = limpar ? [] : (porN[n].links || []).map((l, i) => ({ l, i })).filter(({ l }) => videoNaPagina(l));
+    const chave = JSON.stringify(lista.map(({ l, i }) => [i, l.url, l.x, l.y, l.w, l.h]));
+    if (box.dataset.chave === chave) return;
+    box.dataset.chave = chave;
+    box.innerHTML = lista.map(({ l, i }) => {
+      const yt = ytInfo(l.url);
+      return `<div class="lousa-video" data-vk="${n}:${i}" data-url="${esc(l.url)}" style="left:${l.x * 100}%;top:${l.y * 100}%;width:${l.w * 100}%;height:${l.h * 100}%">
+        <button type="button" class="lv-capa" style="background-image:url('https://i.ytimg.com/vi/${esc(yt.id)}/hqdefault.jpg')" aria-label="Assistir ao vídeo"><span class="lv-play" aria-hidden="true"></span></button>
+      </div>`;
+    }).join("");
+    raiz.dispatchEvent(new CustomEvent("videos-pintados", { detail: { n } }));
   }
   const pintarTudo = () => paginas.forEach((p) => pintarPagina(p.n));
 
@@ -751,6 +790,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       porN[n].campos.forEach((c) => { delete estado.campos[c.id]; delete estado.cores?.[c.id]; delete estado.tams?.[c.id]; });
       pintarPagina(n); avisar();
     },
+    /** Posição (número que aparece) de uma página e a página de uma posição. */
+    posDe: (n) => porN[n]?.pos ?? n,
+    nDaPos: (pos) => paginas[pos - 1]?.n ?? null,
     paginaVisivel() {
       // a página que está no meio da tela (ou a mais perto dele, se o meio cair no espaço entre duas)
       const meio = innerHeight / 2;

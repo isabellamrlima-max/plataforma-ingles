@@ -139,14 +139,14 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
     iframeStyle: { width: "100%", height: "100%", border: "0", display: "block", background: "#2b2626" },
   });
   call.iframe().classList.add("vd-frame");
-  let acabou = false, soltando = false;
-  const fim = async (porTeacher = false) => {
-    if (acabou) return; acabou = true;
+  let acabou = null, soltando = false;
+  // (quem chegar depois espera o mesmo fim: o "Sair" da teacher só fecha depois de encerrar a sala)
+  const fim = (porTeacher = false) => (acabou ||= (async () => {
     if (prof && !soltando) await encerrar(folha);
     else if (porTeacher) toast("A teacher encerrou a aula.");
     try { await call.destroy(); } catch {}
     aoFim();
-  };
+  })());
   call.on("joined-meeting", () => aoEntrar());
   call.on("left-meeting", () => fim());
   // aluno: a teacher (dona da sala) saiu e não voltou em 20 s (ex.: não foi só a internet) → sai junto.

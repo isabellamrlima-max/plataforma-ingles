@@ -507,8 +507,10 @@ service cloud.firestore {
       match /paginas/{pagina} {
         allow get, list: if logado();
         allow create, update: if professora()
-          && request.resource.data.keys().hasOnly(['n', 'img', 'w', 'h', 'campos', 'links'])
-          && request.resource.data.campos is list && request.resource.data.campos.size() <= 300;
+          && request.resource.data.keys().hasOnly(['n', 'img', 'w', 'h', 'campos', 'links', 'ordem', 'branca'])
+          && request.resource.data.campos is list && request.resource.data.campos.size() <= 300
+          && (!('ordem' in request.resource.data) || request.resource.data.ordem is number)
+          && (!('branca' in request.resource.data) || request.resource.data.branca is bool);
         allow delete: if professora();
       }
     }
@@ -573,6 +575,14 @@ service cloud.firestore {
             && request.resource.data.reacao.keys().hasOnly(['tipo', 'id'])
             && request.resource.data.reacao.tipo in ['palmas', 'estrelas']
             && request.resource.data.reacao.id is string && request.resource.data.reacao.id.size() <= 20));
+        // vídeo do YouTube no Board: a teacher dá play/pause e o aluno acompanha
+        // k = qual vídeo (página:link), estado = play | pause | fechado, t = segundo do vídeo
+        allow create, update: if quem == 'video' && professora()
+          && request.resource.data.keys().hasOnly(['k', 'estado', 't', 'em'])
+          && request.resource.data.k is string && request.resource.data.k.size() <= 20
+          && request.resource.data.estado in ['play', 'pause', 'fechado']
+          && request.resource.data.t is number && request.resource.data.t >= 0
+          && request.resource.data.em == request.time;
         // aula ao vivo: a teacher passou para outro Board da mesma aula (o aluno vai junto)
         allow create, update: if quem == 'aula' && professora()
           && request.resource.data.keys().hasOnly(['foiPara', 'em'])

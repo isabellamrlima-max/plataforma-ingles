@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { listarMateriais, converterPdf, salvarMaterial } from "../lib/materiais-api.js";
+import { listarMateriais, converterPdf, salvarMaterial, criarBoardEmBranco } from "../lib/materiais-api.js";
 import { esc } from "../lib/questoes.js";
 import { obterItem } from "../lib/agenda-api.js";
 import { folhasDoAluno, daAula, continuarFolha } from "../lib/folhas-api.js";
@@ -61,6 +61,20 @@ async function enviar(file) {
     ocupado = false;
   }
 }
+
+// Board sem PDF: começa com uma página em branco (dá para pôr vídeo, campos e links, e acrescentar mais páginas)
+document.getElementById("btn-branco")?.addEventListener("click", async () => {
+  if (ocupado) return;
+  const titulo = (prompt("Nome do Board:", "Board em branco") || "").trim();
+  if (!titulo) return;
+  ocupado = true;
+  try {
+    const id = await criarBoardEmBranco(titulo);
+    ocupado = false;
+    toast("Board criado.");
+    setTimeout(() => location.assign(`prof-material.html?id=${encodeURIComponent(id)}${aulaPedida ? `&aula=${encodeURIComponent(aulaPedida)}` : ""}`), 400);
+  } catch (err) { ocupado = false; toast(friendlyError(err)); }
+});
 
 /** Vindo da Agenda: os Boards que os alunos desta aula já usaram, para continuar do ponto em que pararam. */
 async function mostrarContinuar() {

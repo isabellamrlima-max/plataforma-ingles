@@ -246,6 +246,20 @@ export async function ouvirTrocaBoard(id, aoMudar) {
     aoMudar(a?.foiPara ? { foiPara: a.foiPara, em: iso(a.em) || new Date().toISOString() } : null);
   }, () => {});
 }
+/** Professora: estado do vídeo do Board (play/pause/fechado e o segundo) — o aluno acompanha. */
+export async function marcarVideo(id, { k, estado, t }) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "video"), { k: String(k), estado, t: Math.max(0, Math.round(Number(t || 0) * 10) / 10), em: F.serverTimestamp() });
+}
+export async function ouvirVideo(id, aoMudar) {
+  if (DEMO) return () => {};
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "video"), (d) => {
+    const a = d.exists() ? d.data() : null;
+    aoMudar(a ? { k: a.k, estado: a.estado, t: Number(a.t) || 0, em: iso(a.em) || new Date().toISOString() } : null);
+  }, () => {});
+}
 /** Professora: palminhas ou estrelinhas na tela do aluno (ele vê ao vivo). */
 export async function reagirProf(id, tipo) {
   if (DEMO) return;

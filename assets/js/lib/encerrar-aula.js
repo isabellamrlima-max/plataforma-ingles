@@ -145,7 +145,7 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
     temBoards = true;
     $("ea-boards").innerHTML = folhas.map((f, i) => {
       const n = total[f.material] || 0;
-      const sug = f.liberado_ate || usadas[i] || n;
+      const sug = Math.min(f.liberado_ate || usadas[i] || n, n); // (sugestão: com páginas acrescentadas o número pode passar do total)
       return `<div class="ea-board">
         <a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>
         <label class="ea-ate">O aluno vê

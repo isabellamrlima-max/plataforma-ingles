@@ -33,9 +33,9 @@ export function ligarApresentacao(lousa) {
   const numero = () => {
     const l = paginas(), n = atual();
     const i = Math.max(0, l.findIndex((x) => Number(x.dataset.n) === n));
-    if (document.activeElement !== $("pg-ir")) $("pg-ir").value = String(l[i]?.dataset.n ?? i + 1);
+    if (document.activeElement !== $("pg-ir")) $("pg-ir").value = String(l[i]?.dataset.pos ?? i + 1);
     const todas = box.querySelectorAll(".lousa-pg"); // total real, mesmo com páginas escondidas
-    $("pg-tot").textContent = `/ ${Number(todas[todas.length - 1]?.dataset.n) || todas.length}`;
+    $("pg-tot").textContent = `/ ${Number(todas[todas.length - 1]?.dataset.pos) || todas.length}`;
     $("pg-ant").disabled = i <= 0;
     $("pg-prox").disabled = i >= l.length - 1;
   };
@@ -76,7 +76,7 @@ export function ligarApresentacao(lousa) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     const l = paginas(), n = parseInt(ir.value, 10);
-    const alvo = l.find((x) => Number(x.dataset.n) === n) || (n > 0 ? l[l.length - 1] : null);
+    const alvo = l.find((x) => Number(x.dataset.pos) === n) || (n > 0 ? l[l.length - 1] : null);
     if (alvo) irPara(alvo.dataset.n);
     else toastPagina();
     ir.blur();
