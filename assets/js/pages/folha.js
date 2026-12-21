@@ -130,6 +130,7 @@ if (p) {
         }
       },
     });
+    if (prof) { corEscolhida.caneta = CORES.rosa; corEscolhida.texto = CORES_TEXTO.rosa; } // a teacher começa no rosa
     pintarCores();
     ligarApresentacao(lousa);
     // veio de "Continuar da página N" (Meus Alunos): já abre nessa página

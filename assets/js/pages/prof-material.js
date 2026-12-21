@@ -29,11 +29,12 @@ function info() {
 function pintarCores() {
   const marca = ferramenta === "marca";
   const lista = marca ? CORES_MARCA : CORES;
+  const inicial = marca ? CORES_MARCA.amarelo : CORES.rosa; // a teacher começa no rosa
   $("cores").hidden = !(ferramenta === "caneta" || ferramenta === "forma" || marca);
   $("pen-hint").hidden = !((ferramenta === "caneta" || marca) && matchMedia("(pointer: coarse)").matches);
   $("cores").innerHTML = Object.entries(lista).map(([nome, c], i) =>
-    `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${i === 0}"></button>`).join("");
-  if (marca) lousa.setCorMarca(Object.values(lista)[0]); else lousa.setCor(Object.values(lista)[0]);
+    `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${c === inicial}"></button>`).join("");
+  if (marca) lousa.setCorMarca(inicial); else lousa.setCor(inicial);
 }
 
 if (p) {

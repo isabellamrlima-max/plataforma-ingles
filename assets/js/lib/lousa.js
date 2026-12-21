@@ -18,8 +18,8 @@ const rid = () => Math.random().toString(36).slice(2, 9);
 /** Espessura do traço no viewBox (1000 de largura): caneta 3.2, marca-texto 22, vezes o tamanho escolhido. */
 const espessura = (tipo, s) => +((tipo === "marca" ? 22 : 3.2) * (Number(s) || 1)).toFixed(2);
 export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f", rosa: "#e0569b", branco: "#ffffff" };
-/** Cores da parte escrita (campos de resposta e texto livre). Vermelho é o padrão. */
-export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", branco: "#ffffff" };
+/** Cores da parte escrita (campos de resposta e texto livre). Vermelho é o padrão gravado (a teacher começa no rosa). */
+export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", rosa: "#e0569b", branco: "#ffffff" };
 const COR_TEXTO_PADRAO = CORES_TEXTO.vermelho;
 const estiloCor = (c) => (c && c !== COR_TEXTO_PADRAO ? `color:${esc(c)};` : "");
 const rgbHex = (v) => { const m = String(v).match(/\d+/g); return m && m.length >= 3 ? "#" + m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : v; };
