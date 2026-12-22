@@ -2103,10 +2103,22 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 #aba-ace .rel-stats { margin-bottom: 18px; }
 
 /* ---------- Listening ---------- */
-.q-audio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 8px 0 12px; background: var(--blush-soft, #fbefec); border-radius: 14px; }
-.q-audio-tag { font: 600 .78rem var(--sans); color: #96726a; }
-.q-audio audio { flex: 1; min-width: 220px; height: 40px; }
-.q-audio-vel { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: 600 .8rem var(--sans); cursor: pointer; }
+.q-audio { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 8px 0 12px; background: var(--blush-soft, #fbefec); border-radius: 16px; }
+.q-audio audio { display: none; }
+.qa-play { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #1e1b1b; color: #f5f1eb; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.qa-play svg { width: 22px; height: 22px; }
+.qa-play .qa-i-pause { display: none; }
+.q-audio.tocando .qa-play .qa-i-pause { display: inline; }
+.q-audio.tocando .qa-play .qa-i-play { display: none; }
+.q-audio.carregando .qa-play { opacity: .55; animation: pulso 1.2s infinite; }
+.qa-meio { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; }
+.q-audio-tag { grid-column: 1 / -1; font: 600 .76rem var(--sans); color: #96726a; }
+.qa-barra { width: 100%; accent-color: #1e1b1b; margin: 0; height: 22px; }
+.qa-tempo { font: 500 .78rem var(--sans); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qa-voltar, .q-audio-vel { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 10px; font: 600 .78rem var(--sans); cursor: pointer; color: var(--ink); }
+.q-audio .q-audio-erro { flex-basis: 100%; }
+.q-audio:has(.q-audio-erro) { flex-wrap: wrap; }
+@media (max-width: 420px) { .qa-voltar { display: none; } }
 .q-audio-mesmo { margin: 4px 0 10px; font-size: .82rem; color: var(--ink-2); }
 .q-transcricao { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
 .q-transcricao summary { cursor: pointer; font-weight: 600; font-size: .88rem; color: #96726a; }

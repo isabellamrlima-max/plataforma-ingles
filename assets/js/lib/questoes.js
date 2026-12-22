@@ -175,9 +175,18 @@ export function corrigirLocal(questoes, respostas) {
 export const urlAudio = (a) => (!a ? "" : /^(https?:|data:|\/|assets\/)/i.test(a) ? a : `assets/audio/${a}`);
 /** Player do Listening (com velocidade mais lenta para quem precisa). */
 // (áudio escolhido no app, "aud:<id>": o endereço vem depois — prepararAudios() em audios-api.js)
-export const playerAudio = (src) => `<div class="q-audio"><span class="q-audio-tag">🎧 Listening</span>
-    <audio controls preload="metadata" controlsList="nodownload noplaybackrate" ${String(src).startsWith("aud:") ? `data-aud="${esc(src)}"` : `src="${esc(urlAudio(src))}"`}></audio>
-    <button type="button" class="q-audio-vel" data-vel title="Velocidade do áudio">1×</button></div>`;
+// Player nosso (o do navegador muda muito de um aparelho para outro — no iPhone vira só um botão cinza)
+export const playerAudio = (src) => `<div class="q-audio" data-player>
+    <button type="button" class="qa-play" data-qa="play" aria-label="Ouvir o áudio"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="qa-i-play" d="M8 5.5v13l11-6.5z" fill="currentColor"/><g class="qa-i-pause" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></g></svg></button>
+    <div class="qa-meio">
+      <span class="q-audio-tag">🎧 Listening</span>
+      <input class="qa-barra" type="range" min="0" max="1000" value="0" step="1" aria-label="Posição do áudio" data-qa="barra">
+      <span class="qa-tempo"><span data-qa="agora">0:00</span> / <span data-qa="total">–:––</span></span>
+    </div>
+    <button type="button" class="qa-voltar" data-qa="voltar" aria-label="Voltar 5 segundos" title="Voltar 5 s">↺5</button>
+    <button type="button" class="q-audio-vel" data-vel title="Velocidade do áudio">1×</button>
+    <audio preload="metadata" playsinline ${String(src).startsWith("aud:") ? `data-aud="${esc(src)}"` : `src="${esc(urlAudio(src))}"`}></audio>
+  </div>`;
 /** Listening do homework inteiro: o áudio no início, para todas as questões; a transcrição só depois de enviar. */
 export const blocoListening = (hw) => !hw?.audio ? "" : `<section class="hw-listening">
     <p class="hw-listening-tit">Ouça o áudio e responda às questões. Pode ouvir quantas vezes quiser.</p>
@@ -244,13 +253,36 @@ export function renderQuestao(q, n, ant = null) {
 }
 
 /** Liga a interação (ordenar palavras) e avisa quando algo muda. */
-// velocidade do Listening: 1× → 0,75× → 0,5× → 1×
+// ---------- Player do Listening (play/pausa, barra, voltar 5 s, velocidade) ----------
+const mmss = (t) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "–:––");
+const pintarPlayer = (a) => {
+  const box = a.closest?.(".q-audio[data-player]"); if (!box) return;
+  box.classList.toggle("tocando", !a.paused);
+  box.querySelector('[data-qa="agora"]').textContent = mmss(a.currentTime || 0);
+  box.querySelector('[data-qa="total"]').textContent = mmss(a.duration);
+  const barra = box.querySelector('[data-qa="barra"]');
+  if (document.activeElement !== barra && a.duration) barra.value = String(Math.round((a.currentTime / a.duration) * 1000));
+};
+["timeupdate", "loadedmetadata", "durationchange", "play", "pause", "ended"].forEach((ev) =>
+  document.addEventListener(ev, (e) => { if (e.target?.tagName === "AUDIO") pintarPlayer(e.target); }, true));
 document.addEventListener("click", (e) => {
-  const b = e.target.closest?.(".q-audio [data-vel]");
-  if (!b) return;
-  const a = b.closest(".q-audio").querySelector("audio");
-  const prox = { 1: 0.75, 0.75: 0.5, 0.5: 1 }[a.playbackRate] || 1;
-  a.playbackRate = prox; b.textContent = `${String(prox).replace(".", ",")}×`;
+  const box = e.target.closest?.(".q-audio[data-player]"); if (!box) return;
+  const a = box.querySelector("audio");
+  if (e.target.closest("[data-vel]")) {
+    const prox = { 1: 0.75, 0.75: 0.5, 0.5: 1 }[a.playbackRate] || 1;
+    a.playbackRate = prox; e.target.closest("[data-vel]").textContent = `${String(prox).replace(".", ",")}×`;
+  } else if (e.target.closest('[data-qa="play"]')) {
+    if (a.paused) {
+      document.querySelectorAll(".q-audio audio").forEach((o) => { if (o !== a) o.pause(); }); // um de cada vez
+      if (!a.src) { box.classList.add("carregando"); a.dataset.tocar = "1"; return; } // ainda chegando: toca assim que estiver pronto
+      a.play().catch(() => box.classList.add("com-erro"));
+    } else a.pause();
+  } else if (e.target.closest('[data-qa="voltar"]')) a.currentTime = Math.max(0, (a.currentTime || 0) - 5);
+});
+document.addEventListener("input", (e) => {
+  const barra = e.target.closest?.('.q-audio [data-qa="barra"]'); if (!barra) return;
+  const a = barra.closest(".q-audio").querySelector("audio");
+  if (a.duration) a.currentTime = (Number(barra.value) / 1000) * a.duration;
 });
 export function wireQuestoes(root, onChange = () => {}) {
   root.addEventListener("input", onChange);

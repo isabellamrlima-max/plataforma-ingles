@@ -64,11 +64,31 @@ export async function urlDoAudio(refTxt) {
   return u;
 }
 
+/** Áudio guardado como data: URL (plano B para o iPhone, que às vezes não toca blob:). */
+async function dataUrlDoAudio(id) {
+  const { fs, F } = await fb();
+  const meta = await F.getDoc(F.doc(fs, "audios", id));
+  const { partes, tipo } = meta.data();
+  const docs = await Promise.all(Array.from({ length: partes }, (_, i) => F.getDoc(F.doc(fs, "audios", id, "partes", String(i)))));
+  return `data:${tipo || "audio/mpeg"};base64,${docs.map((d) => d.data()?.d || "").join("")}`;
+}
+
 /** Liga os players da página que apontam para áudios guardados (<audio data-aud="aud:…">). */
 export function prepararAudios(root = document) {
   root.querySelectorAll("audio[data-aud]:not([src])").forEach((a) => {
-    urlDoAudio(a.dataset.aud).then((u) => { a.src = u; }).catch(() => {
-      a.closest(".q-audio")?.insertAdjacentHTML("beforeend", `<small class="q-audio-erro">Não foi possível carregar o áudio.</small>`);
+    const box = a.closest(".q-audio");
+    const pronto = () => { box?.classList.remove("carregando"); if (a.dataset.tocar) { delete a.dataset.tocar; a.play().catch(() => {}); } };
+    const erro = () => {
+      box?.classList.remove("carregando");
+      if (!box?.querySelector(".q-audio-erro")) box?.insertAdjacentHTML("beforeend", `<small class="q-audio-erro">Não foi possível carregar o áudio. Feche e abra o homework de novo.</small>`);
+    };
+    let tentouPlanoB = false;
+    a.addEventListener("error", async () => {
+      if (tentouPlanoB || DEMO) return erro();
+      tentouPlanoB = true;
+      try { a.src = await dataUrlDoAudio(String(a.dataset.aud).replace(/^aud:/, "")); a.load(); } catch { erro(); }
     });
+    a.addEventListener("loadedmetadata", pronto, { once: true });
+    urlDoAudio(a.dataset.aud).then((u) => { a.src = u; a.load(); }).catch(erro);
   });
 }
