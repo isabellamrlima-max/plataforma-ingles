@@ -44,7 +44,7 @@ export function botoes({ prof, desfocar = false, ruido = false, eu = true, podeD
  * Liga tudo numa chamada que já entrou. aoAviso(nivel, texto) — teacher: "ok" | "atencao" | "pesado".
  * Devolve uma função que desliga os ouvintes.
  */
-export function otimizar(call, D, { prof = false, aoAviso = () => {} } = {}) {
+export function otimizar(call, D, { prof = false, aoAviso = () => {}, aoTela = () => {} } = {}) {
   const est = { desfocar: false, ruido: !!prof, eu: !celular(), pesado: false, tela: false, rede: "good" };
   const podeDesfocar = !!(D?.supportedBrowser?.().supportsVideoProcessing);
   const pintarBotoes = () => { try { call.updateCustomTrayButtons(botoes({ prof, ...est, podeDesfocar })); } catch {} };
@@ -88,9 +88,21 @@ export function otimizar(call, D, { prof = false, aoAviso = () => {} } = {}) {
 
   // ---------- alguém compartilhando a tela ----------
   const verTela = () => {
-    let algum = false;
-    try { algum = Object.values(call.participants() || {}).some((p) => p?.screen || ["playable", "sendable", "loading"].includes(p?.tracks?.screenVideo?.state)); } catch {}
+    let algum = false, deOutro = false;
+    try {
+      for (const p of Object.values(call.participants() || {})) {
+        const comp = p?.screen || ["playable", "sendable", "loading"].includes(p?.tracks?.screenVideo?.state);
+        if (comp) { algum = true; if (!p.local) deOutro = true; }
+      }
+    } catch {}
     if (algum !== est.tela) { est.tela = algum; aplicarEnvio(); }
+    // tela de outra pessoa: os rostos saem da lateral, a tela ocupa o painel todo e o painel cresce
+    // (quem compartilha não precisa ver a própria tela grande)
+    if (deOutro !== est.telaOutro) {
+      est.telaOutro = deOutro;
+      try { call.setShowParticipantsBar(!deOutro); } catch {}
+      aoTela(deOutro);
+    }
   };
 
   // ---------- peso: computador e internet ----------

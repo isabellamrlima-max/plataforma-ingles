@@ -247,17 +247,20 @@ export async function ouvirTrocaBoard(id, aoMudar) {
   }, () => {});
 }
 /** Professora: estado do vídeo do Board (play/pause/fechado e o segundo) — o aluno acompanha. */
-export async function marcarVideo(id, { k, estado, t }) {
+export async function marcarVideo(id, { k, estado, t, cc = "" }) {
   if (DEMO) return;
   const { fs, F } = await fb();
-  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "video"), { k: String(k), estado, t: Math.max(0, Math.round(Number(t || 0) * 10) / 10), em: F.serverTimestamp() });
+  const base = { k: String(k), estado, t: Math.max(0, Math.round(Number(t || 0) * 10) / 10), em: F.serverTimestamp() };
+  // (regras antigas sem a legenda: grava o resto mesmo assim)
+  try { await F.setDoc(F.doc(fs, "folhas", id, "presenca", "video"), { ...base, cc: String(cc || "").slice(0, 10) }); }
+  catch { await F.setDoc(F.doc(fs, "folhas", id, "presenca", "video"), base); }
 }
 export async function ouvirVideo(id, aoMudar) {
   if (DEMO) return () => {};
   const { fs, F } = await fb();
   return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "video"), (d) => {
     const a = d.exists() ? d.data() : null;
-    aoMudar(a ? { k: a.k, estado: a.estado, t: Number(a.t) || 0, em: iso(a.em) || new Date().toISOString() } : null);
+    aoMudar(a ? { k: a.k, estado: a.estado, t: Number(a.t) || 0, cc: typeof a.cc === "string" ? a.cc : undefined, em: iso(a.em) || new Date().toISOString() } : null);
   }, () => {});
 }
 /** Professora: palminhas ou estrelinhas na tela do aluno (ele vê ao vivo). */

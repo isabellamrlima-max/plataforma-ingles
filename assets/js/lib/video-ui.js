@@ -120,7 +120,7 @@ const DAILY_JS = "../vendor/daily-iframe.js"; // biblioteca oficial do Daily, gu
  * (teacher saiu → encerra para todos; aluno: sai junto). Sem ela (bloqueada): um quadro simples.
  * aoFim() é chamado quando a chamada termina para quem está aqui.
  */
-export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {}, aoEntrar = () => {}, aoAviso = () => {} } = {}) {
+export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {}, aoEntrar = () => {}, aoAviso = () => {}, aoTela = () => {} } = {}) {
   const u = new URL(url);
   const token = u.searchParams.get("t") || undefined;
   u.searchParams.delete("t");
@@ -158,7 +158,7 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   const grade = () => { try { call.setActiveSpeakerMode(false); } catch {} };
   call.on("joined-meeting", () => {
     aoEntrar(); grade(); setTimeout(grade, 1200); setTimeout(grade, 4000);
-    if (leve && !desligarLeve) desligarLeve = leve.otimizar(call, D, { prof, aoAviso });
+    if (leve && !desligarLeve) desligarLeve = leve.otimizar(call, D, { prof, aoAviso, aoTela });
   });
   call.on("participant-joined", () => setTimeout(grade, 600));
   call.on("left-meeting", () => fim());
@@ -238,7 +238,21 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
       clearTimeout(avisoT); avisoT = setTimeout(() => { dica.hidden = true; }, 9000);
     } else if (nivel === "ok" && dica) dica.hidden = true;
   };
-  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); }, aoEntrar: entrou, aoAviso })
+  // alguém compartilhou a tela: o painel cresce sozinho (computador: mais largo; celular: mais alto) para a tela
+  // aparecer grande; quando para de compartilhar, volta ao tamanho de antes
+  let tamAntes = null;
+  const aoTela = (on) => {
+    const m = modo();
+    if (on) {
+      if (tamAntes == null) tamAntes = Number(d.dataset.tam) || null;
+      const alvo = m === "lado" ? Math.round(innerWidth * 0.58) : Math.round(innerHeight * 0.6);
+      if ((Number(d.dataset.tam) || 0) < alvo) d.dataset.tam = limitar(m, alvo);
+      d.classList.remove("is-recolhido");
+    } else if (tamAntes != null) { d.dataset.tam = tamAntes; tamAntes = null; }
+    else return;
+    aplicarEspaco(d);
+  };
+  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); }, aoEntrar: entrou, aoAviso, aoTela })
     .then((c) => { chamada = c; })
     .catch((err) => {
       if (tentativa < 1 && !fechado) { caixa.innerHTML = ""; setTimeout(() => ligar(u, 1), 1200); return; }

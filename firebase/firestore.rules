@@ -283,6 +283,16 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['calendar_id', 'atualizado_em'])
         && texto(request.resource.data.calendar_id, 300);
     }
+    // Acessos: o aluno registra cada abertura do app; só a teacher lê (Relatórios)
+    match /acessos/{id} {
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['uid', 'em', 'aparelho', 'app'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.em == request.time
+        && request.resource.data.aparelho in ['celular', 'tablet', 'computador']
+        && request.resource.data.app is bool;
+      allow get, list, delete: if professora();
+    }
     // Aniversários: alunos que a teacher já tirou do aviso (uid → ano)
     match /config/aniversarios {
       allow get: if professora();
@@ -592,7 +602,8 @@ service cloud.firestore {
         // vídeo do YouTube no Board: a teacher dá play/pause e o aluno acompanha
         // k = qual vídeo (página:link), estado = play | pause | fechado, t = segundo do vídeo
         allow create, update: if quem == 'video' && professora()
-          && request.resource.data.keys().hasOnly(['k', 'estado', 't', 'em'])
+          && request.resource.data.keys().hasOnly(['k', 'estado', 't', 'cc', 'em'])
+          && (!('cc' in request.resource.data) || (request.resource.data.cc is string && request.resource.data.cc.size() <= 10))
           && request.resource.data.k is string && request.resource.data.k.size() <= 20
           && request.resource.data.estado in ['play', 'pause', 'fechado']
           && request.resource.data.t is number && request.resource.data.t >= 0

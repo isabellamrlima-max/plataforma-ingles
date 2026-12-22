@@ -60,7 +60,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       reg.p = new YT.Player(alvo, {
         videoId: info.id,
         width: "100%", height: "100%",
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, start: info.inicio || 0, autoplay: tocar ? 1 : 0, origin: location.origin },
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, cc_load_policy: 0, start: info.inicio || 0, autoplay: tocar ? 1 : 0, origin: location.origin },
         events: {
           onReady: () => { reg.pronto = true; reg.el = caixa.querySelector("iframe") || reg.el; ok(reg); if (!prof && ultimo?.k === k) aplicar(ultimo); },
           onStateChange: (e) => mudouEstado(reg, e.data),
@@ -87,7 +87,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
         if (!reg.pronto || !emAula()) return;
         const t = reg.p.getCurrentTime?.() || 0, s = reg.p.getPlayerState?.();
         const esperado = reg.env ? reg.env.t + (reg.env.estado === "play" ? (Date.now() - reg.env.quando) / 1000 : 0) : t;
-        if (Math.abs(t - esperado) > 2.5) enviar(reg, s === TOCANDO ? "play" : "pause");
+        if (Math.abs(t - esperado) > 2.5 || legendaDe(reg) !== (reg.env?.cc ?? "")) enviar(reg, s === TOCANDO ? "play" : "pause");
       }, 1000);
     } else if (travado() && ultimo?.k === reg.k && Date.now() > (reg.ignorarAte || 0)) {
       // o aluno não deve conseguir mexer; se o vídeo parou/andou por conta própria, volta ao da teacher
@@ -96,9 +96,20 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     if (!prof && st === TOCANDO) reg.caixa.classList.remove("precisa-toque");
   }
   function enviar(reg, estado) {
-    const t = reg.p.getCurrentTime?.() || 0;
-    reg.env = { t, estado, quando: Date.now() };
-    marcar?.({ k: reg.k, estado, t }).catch?.(() => {});
+    const t = reg.p.getCurrentTime?.() || 0, cc = legendaDe(reg);
+    reg.env = { t, estado, quando: Date.now(), cc };
+    marcar?.({ k: reg.k, estado, t, cc }).catch?.(() => {});
+  }
+  // legenda: a teacher liga/desliga (e escolhe o idioma) no próprio vídeo — o aluno vê igual
+  function legendaDe(reg) {
+    try { const tr = reg.p.getOption?.("captions", "track"); return tr && tr.languageCode ? String(tr.languageCode).slice(0, 10) : ""; } catch { return ""; }
+  }
+  function aplicarLegenda(reg, cc) {
+    if (cc === undefined || legendaDe(reg) === cc) return;
+    try {
+      if (cc) { reg.p.loadModule?.("captions"); reg.p.setOption?.("captions", "track", { languageCode: cc }); }
+      else { reg.p.setOption?.("captions", "track", {}); reg.p.unloadModule?.("captions"); }
+    } catch {}
   }
 
   // ---------- aluno: segue a teacher ----------
@@ -125,6 +136,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       // celular pode bloquear o som sem um toque: aparece "Toque para assistir"
       setTimeout(() => { if (ultimo === s && reg.p.getPlayerState?.() !== TOCANDO && reg.p.getPlayerState?.() !== CARREGANDO) reg.caixa.classList.add("precisa-toque"); }, 2500);
     } else reg.p.pauseVideo();
+    aplicarLegenda(reg, s.cc);
   }
 
   // ---------- vídeo por cima do Board (link pequeno) ----------

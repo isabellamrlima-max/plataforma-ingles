@@ -2018,7 +2018,9 @@ body.aovivo .shell { padding-top: 14px; }
 .vd-dica[hidden] { display: none; }
 /* Board mais leve durante a chamada: o navegador só desenha as páginas perto da tela */
 body.vd-lado .lousa-pg, body.vd-topo .lousa-pg, body.aovivo .lousa-pg { content-visibility: auto; contain-intrinsic-size: auto var(--pg-h, 620px); }
-body .is-apresentacao .lousa-pg { content-visibility: visible; } /* tela cheia: uma página por vez, com encaixe — sem espera */
+body .is-apresentacao .lousa-pg { content-visibility: visible; }
+/* com o Board leve, a página corta o que sai dela: o número vem para dentro do canto */
+body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.aovivo .lousa-pg > .lousa-num { top: 6px; left: 6px; } /* tela cheia: uma página por vez, com encaixe — sem espera */
 
 /* ---------- Level up (aviso de nível novo para o aluno) ---------- */
 .levelup { width: min(620px, 92vw); padding: 34px 34px 30px; border: 0; border-radius: 22px; background: #1e1b1b; color: #f5f1eb; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: visible; animation: lu-entra .45s cubic-bezier(.2,.9,.3,1.2); }
