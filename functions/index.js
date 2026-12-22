@@ -16,6 +16,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import * as R from "./avisos.js";
+import { excluirPorCompleto } from "./excluir.js";
 
 const REGIAO = process.env.REGIAO || "southamerica-east1";
 setGlobalOptions({ region: REGIAO, maxInstances: 3, memory: "256MiB", timeoutSeconds: 60 });
@@ -141,6 +142,25 @@ export const linkNovaSenha = onCall(comConta({ maxInstances: 2 }), async (req) =
     ultimoLogin: user.metadata.lastSignInTime || null,
     desativado: !!user.disabled,
   };
+});
+
+// ---------- Excluir aluno por completo (login, avisos, cartão, @, acessos, comentários…) ----------
+export const excluirAlunoTudo = onCall(comConta({ maxInstances: 1, timeoutSeconds: 120 }), async (req) => {
+  const quem = req.auth?.uid;
+  if (!quem) throw new HttpsError("unauthenticated", "Entre no app de novo.");
+  if ((await db.collection("perfis").doc(quem).get()).data()?.papel !== "professora") throw new HttpsError("permission-denied", "Só a teacher pode excluir alunos.");
+  const uid = req.data?.uid;
+  if (typeof uid !== "string" || !/^[\w-]{4,128}$/.test(uid) || uid === quem) throw new HttpsError("invalid-argument", "Aluno inválido.");
+  try {
+    const r = await excluirPorCompleto({ db, auth: getAuth(), FV: FieldValue, uid });
+    cache.em = 0;
+    logger.info(`aluno ${uid} excluído por completo (${r.registros} registros)`);
+    return { ok: true };
+  } catch (err) {
+    logger.error(`excluir ${uid}`, err.message);
+    if (err.message === "nao-e-aluno") throw new HttpsError("permission-denied", "Esta conta não é de aluno.");
+    throw new HttpsError("internal", "Não foi possível excluir tudo agora. Tente de novo em instantes.");
+  }
 });
 
 // ---------- E-mail de aula agendada / remarcada / cancelada ----------
