@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Relatórios · ISpeak</title>
+  <meta name="description" content="ISpeak by Isabella — English learning. More confidence. More opportunities.">
+  <meta name="theme-color" content="#f5f1eb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ISpeak">
+  <link rel="preload" href="assets/fonts/bodoni-moda-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="is-loading">
+<div class="loader" role="status" aria-live="polite">
+  <span class="logo lg"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></span>
+  <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  <p class="loader-msg">Don't freak out! It's just loading...</p>
+</div>
+<main class="shell">
+  <header class="topbar">
+    <a class="logo" href="professora.html" aria-label="ISpeak by Isabella — início"><span class="logo-word">ISpeak</span><span class="logo-by">by Isabella</span></a>
+    <button class="icon-btn" id="logout" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
+  </header>
+
+  <div class="page-head">
+    <a class="back" href="professora.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Início</a>
+    <h1 class="page-title">Relatórios</h1>
+    <p class="hello-sub">Faturamento do mês e acessos dos alunos ao app.</p>
+  </div>
+
+  <div class="rel-barra">
+    <div class="seg" role="tablist" aria-label="Relatório">
+      <button type="button" class="seg-btn" role="tab" data-aba="fat" aria-pressed="true">Faturamento</button>
+      <button type="button" class="seg-btn" role="tab" data-aba="ace" aria-pressed="false">Acessos</button>
+    </div>
+    <div class="rel-mes" role="group" aria-label="Mês">
+      <button type="button" class="ab-nav" id="mes-ant" aria-label="Mês anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <b id="mes-nome"></b>
+      <button type="button" class="ab-nav" id="mes-prox" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+
+  <section id="aba-fat">
+    <div class="stats rel-stats" id="fat-stats"></div>
+    <p class="hint rel-nota" id="fat-nota"></p>
+    <div class="panel rel-grafico">
+      <div class="list-head"><h2>Últimos 12 meses</h2><span class="rel-leg"><i class="l-rec"></i>Recebido <i class="l-atr"></i>Em atraso <i class="l-av"></i>A vencer</span></div>
+      <div id="fat-grafico"></div>
+    </div>
+    <div class="list-head"><h2 id="t-fat-alunos">Por aluno</h2></div>
+    <div class="rel-tabela" id="fat-alunos"></div>
+    <div class="list-head" id="t-devendo"><h2>Em atraso (todos os meses)</h2></div>
+    <div class="rel-tabela" id="fat-devendo"></div>
+  </section>
+
+  <section id="aba-ace" hidden>
+    <div class="stats rel-stats" id="ace-stats"></div>
+    <div class="list-head"><h2>Por aluno</h2><span class="hint">Toque no aluno para ver os acessos</span></div>
+    <div class="rel-tabela" id="ace-alunos"></div>
+  </section>
+
+  <footer class="foot">
+    <p class="tagline">A new language opens new doors.</p>
+    <span class="eyebrow">ISpeak by Isabella</span>
+  </footer>
+</main>
+<script src="assets/js/vigia.js"></script>
+<script type="module" src="assets/js/pages/prof-relatorios.js"></script>
+</body>
+</html>
