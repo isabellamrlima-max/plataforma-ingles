@@ -345,7 +345,9 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
   const sala = nomeSala(f.aula || folhaId, f.data || hoje);
   const agora = Math.floor(Date.now() / 1000);
   const MAX = 5; // a teacher + até 4 alunos ao mesmo tempo
-  const props = { max_participants: MAX, enable_chat: true, enable_screenshare: true, enable_knocking: true, enable_prejoin_ui: true,
+  // leve: sem os efeitos de fundo do Daily (imagens pesam; o app tem o botão só de desfocar) e sem o botão
+  // de redução de ruído dele (o app liga a forte para a teacher e a leve do navegador para o aluno)
+  const props = { max_participants: MAX, enable_video_processing_ui: false, enable_noise_cancellation_ui: false, enable_chat: true, enable_screenshare: true, enable_knocking: true, enable_prejoin_ui: true,
     start_video_off: false, start_audio_off: false, lang: "pt-BR" };
   let r = await daily("GET", `/rooms/${sala}`);
   if (r.ok && r.j?.config?.exp && r.j.config.exp < agora + 600) { await daily("DELETE", `/rooms/${sala}`); r = { ok: false }; } // vencida: cria de novo
@@ -354,7 +356,7 @@ export const entrarNaAula = onCall(comConta({ maxInstances: 3 }), async (req) =>
       ...props, exp: agora + 6 * 3600, eject_at_room_exp: true,
     } });
     if (!r.ok) { logger.error("Daily: criar sala", r.status, r.j); throw new HttpsError("unavailable", "Não foi possível abrir a sala de vídeo agora."); }
-  } else if (!r.j?.config?.enable_knocking || r.j?.config?.max_participants !== MAX) {
+  } else if (!r.j?.config?.enable_knocking || r.j?.config?.max_participants !== MAX || r.j?.config?.enable_video_processing_ui !== false) {
     await daily("POST", `/rooms/${sala}`, { properties: props }); // sala criada antes: atualiza (sala de espera, limite de pessoas)
   }
   // troca de lugar no app (painel ⇄ janela flutuante): quem JÁ está na chamada volta direto,

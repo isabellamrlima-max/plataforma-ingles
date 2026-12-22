@@ -2010,3 +2010,11 @@ body.aovivo .shell { padding-top: 14px; }
 .pg-excluir { position: absolute; right: -4px; top: -12px; z-index: 5; font: 600 .72rem var(--sans); border: 0; border-radius: 999px; padding: 3px 10px; background: #f6e1dc; color: #96726a; cursor: pointer; }
 .pg-excluir:hover { background: #ebc6c0; color: #1e1b1b; }
 .up-alt { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; color: var(--ink-2); font-size: .85rem; }
+
+/* ---------- Vídeo leve: aviso discreto para a teacher ---------- */
+.video-painel[data-nivel="atencao"] .vd-tit .pulso { background: #e0a43a; box-shadow: 0 0 0 3px rgba(224,164,58,.28); }
+.video-painel[data-nivel="pesado"] .vd-tit .pulso { background: #d0503f; box-shadow: 0 0 0 3px rgba(208,80,63,.28); }
+.vd-dica { margin: 0; padding: 6px 12px; font: 500 .78rem/1.35 var(--sans); background: #fbefe2; color: #7a4a1c; border-bottom: 1px solid #f0dcc4; }
+.vd-dica[hidden] { display: none; }
+/* Board mais leve durante a chamada: o navegador só desenha as páginas perto da tela */
+body.vd-lado .lousa-pg, body.vd-topo .lousa-pg, body.aovivo .lousa-pg { content-visibility: auto; contain-intrinsic-size: auto 620px; }

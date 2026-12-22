@@ -120,7 +120,7 @@ const DAILY_JS = "../vendor/daily-iframe.js"; // biblioteca oficial do Daily, gu
  * (teacher saiu → encerra para todos; aluno: sai junto). Sem ela (bloqueada): um quadro simples.
  * aoFim() é chamado quando a chamada termina para quem está aqui.
  */
-export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {}, aoEntrar = () => {} } = {}) {
+export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {}, aoEntrar = () => {}, aoAviso = () => {} } = {}) {
   const u = new URL(url);
   const token = u.searchParams.get("t") || undefined;
   u.searchParams.delete("t");
@@ -132,8 +132,12 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
     setTimeout(aoEntrar, 20000); // sem a biblioteca não dá para saber quando entrou
     return { sair: async () => { if (prof) await encerrar(folha); caixa.innerHTML = ""; aoFim(); }, soltar: async () => { caixa.innerHTML = ""; } };
   }
+  const leve = await import("./video-leve.js").catch(() => null);
   const call = D.createFrame(caixa, {
     showLeaveButton: true, showFullscreenButton: true, lang: "pt-BR", theme: TEMA,
+    // vídeo leve: câmera em qualidade de aula, filtro de ruído do navegador; botões nossos (desfocar, ruído, minha imagem)
+    ...(leve ? { inputSettings: { video: { settings: leve.CAMERA_AULA } }, customTrayButtons: leve.botoes({ prof, ruido: prof, eu: !leve.celular() }) } : {}),
+    ...(leve?.celular() ? { showLocalVideo: false } : {}),
     activeSpeakerMode: false, // grade: só os rostos, sem o palco vazio em cima
     allowMultipleCallInstances: true, // troca rápida painel ⇄ janela flutuante sem erro de "instância duplicada"
     iframeStyle: { width: "100%", height: "100%", border: "0", display: "block", background: "#2b2626" },
@@ -144,10 +148,12 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   const fim = (porTeacher = false) => (acabou ||= (async () => {
     if (prof && !soltando) await encerrar(folha);
     else if (porTeacher) toast("A teacher encerrou a aula.");
+    try { desligarLeve?.(); } catch {}
     try { await call.destroy(); } catch {}
     aoFim();
   })());
-  call.on("joined-meeting", () => aoEntrar());
+  let desligarLeve = null;
+  call.on("joined-meeting", () => { aoEntrar(); if (leve && !desligarLeve) desligarLeve = leve.otimizar(call, D, { prof, aoAviso }); });
   call.on("left-meeting", () => fim());
   // aluno: a teacher (dona da sala) saiu e não voltou em 20 s (ex.: não foi só a internet) → sai junto.
   // Quando ela encerra de propósito, a sala é apagada e o Daily já tira todo mundo na hora.
@@ -211,7 +217,21 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
   // pede um endereço de reentrada (sem tela de entrar e sem esperar aprovação) — só funciona enquanto a pessoa está na chamada
   const reentrar = async () => { try { return (await chamarFuncao("entrarNaAula", { folha, reentrar: true })).url; } catch { return null; } };
   let urlVolta = null;
-  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); }, aoEntrar: entrou })
+  // teacher: o pontinho do "Aula ao vivo" fica amarelo/vermelho quando a conexão ou o computador pesam
+  let avisoT = null;
+  const aoAviso = (nivel, texto) => {
+    if (!prof) return;
+    const ant = d.dataset.nivel;
+    d.dataset.nivel = nivel;
+    d.querySelector(".vd-tit").title = texto;
+    let dica = d.querySelector(".vd-dica");
+    if (nivel === "pesado" && ant !== "pesado") {
+      if (!dica) { dica = document.createElement("p"); dica.className = "vd-dica"; d.querySelector(".vd-bar").after(dica); }
+      dica.textContent = texto; dica.hidden = false;
+      clearTimeout(avisoT); avisoT = setTimeout(() => { dica.hidden = true; }, 9000);
+    } else if (nivel === "ok" && dica) dica.hidden = true;
+  };
+  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); }, aoEntrar: entrou, aoAviso })
     .then((c) => { chamada = c; })
     .catch((err) => {
       if (tentativa < 1 && !fechado) { caixa.innerHTML = ""; setTimeout(() => ligar(u, 1), 1200); return; }
