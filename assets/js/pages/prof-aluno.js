@@ -152,7 +152,7 @@ function abrir(det) {
   const t = dados.tentativas[Number(det.dataset.i)];
   const qs = t.questoes.filter((q) => (t.detalhes || []).some((d) => d.id === q.id) || q.id in (t.respostas || {}));
   if (!qs.length) { body.innerHTML = `<p class="hint">As questões deste homework foram alteradas ou removidas.</p>`; return; }
-  body.innerHTML = qs.map((q, n) => renderQuestao(q, n + 1)).join("");
+  body.innerHTML = qs.map((q, n, l) => renderQuestao(q, n + 1, l[n - 1])).join("");
   preencherRespostas(body, t.respostas || {});
   const pontos = Object.fromEntries((t.detalhes || []).map((d) => [d.id, d.pontos]));
   mostrarCorrecao(body, qs, {

@@ -128,6 +128,11 @@ function card(q, i) {
         <textarea class="input textarea" rows="2" data-f="enunciado" placeholder="${esc(PLACEHOLDER[q.tipo])}">${esc(q.enunciado)}</textarea>
       </div>
       ${campos(q, i)}
+      <div class="support-audio">
+        <label>🎧 Áudio do Listening <span class="opt-label">(opcional: link ou nome do arquivo)</span></label>
+        <input class="input" data-f="audio" value="${esc(q.audio || "")}" placeholder="ex.: listening-viagem.mp3 ou https://…" autocomplete="off">
+        ${q.audio ? `<textarea class="input textarea" rows="2" data-f="transcricao" placeholder="Transcrição (o aluno vê depois de enviar) — opcional">${esc(q.transcricao || "")}</textarea>` : ""}
+      </div>
       <div class="support-img">
         ${q.imagem ? `<img src="${esc(imgSrc(q.imagem))}" alt="">
           <button class="add-row" type="button" data-act="support">${icon("upload")}Trocar imagem</button>
@@ -198,6 +203,8 @@ $("questions").addEventListener("input", (e) => {
   const j = Number(el.dataset.j);
   switch (el.dataset.f) {
     case "enunciado": q.enunciado = el.value; break;
+    case "audio": { const tinha = !!q.audio; q.audio = el.value.trim() || null; if (tinha !== !!q.audio) setTimeout(() => renderOne(Number(box.dataset.i)), 0); break; }
+    case "transcricao": q.transcricao = el.value; break;
     case "opcao": q.fonte.opcoes[j] = el.value; break;
     case "legenda": q.fonte.imagens[j].legenda = el.value; break;
     case "pa": q.fonte.pares[j].a = el.value; break;
@@ -314,7 +321,7 @@ function openPreview() {
   $("pv-body").innerHTML =
     (hw.instrucoes ? `<p class="hello-sub" style="margin:0">${esc(hw.instrucoes)}</p>` : "") +
     (skipped ? `<div class="alert info show">${skipped} questão(ões) incompleta(s) não aparece(m) na prévia.</div>` : "") +
-    (preview.length ? preview.map((q, n) => renderQuestao(q, n + 1)).join("") : `<div class="q-empty"><b>Nada para mostrar</b>Complete pelo menos uma questão.</div>`);
+    (preview.length ? preview.map((q, n, l) => renderQuestao(q, n + 1, l[n - 1])).join("") : `<div class="q-empty"><b>Nada para mostrar</b>Complete pelo menos uma questão.</div>`);
   $("pv-check").disabled = !preview.length;
   $("preview").showModal();
 }
@@ -340,6 +347,7 @@ if (p) {
         id: q.id, tipo: q.tipo, enunciado: q.enunciado || "",
         fonte: structuredClone(q.gabarito?.fonte || blankFonte(q.tipo)),
         imagem: q.dados?.imagem || null,
+        audio: q.dados?.audio || null, transcricao: q.dados?.transcricao || "",
       }));
       $("ed-title").textContent = hw.titulo;
       setTitle(hw.titulo);

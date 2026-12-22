@@ -11,6 +11,7 @@
 //       "nivel": "Intermediário",
 //       "conteudo": "Unit 7 – Present Perfect",
 //       "instrucoes": "Read each question carefully.",
+//       "audio": "viagem.mp3",          (opcional: vale para todas as questões que não têm áudio próprio)
 //       "questoes": [
 //         { "tipo": "multipla",  "enunciado": "...", "opcoes": ["a", "b", "c"], "correta": 1 },
 //         { "tipo": "completar", "enunciado": "...", "texto": "I [have seen|'ve seen] it." },
@@ -18,7 +19,9 @@
 //         { "tipo": "vf",        "enunciado": "...", "valor": true },
 //         { "tipo": "ordenar",   "enunciado": "...", "frase": "She has never been to Paris" },
 //         { "tipo": "escrita",   "enunciado": "..." },
-//         { "tipo": "figura",    "enunciado": "...", "imagens": [{ "url": "https://...", "legenda": "" }], "correta": 0 }
+//         { "tipo": "figura",    "enunciado": "...", "imagens": [{ "url": "https://...", "legenda": "" }], "correta": 0 },
+//         { "tipo": "multipla",  "enunciado": "Listen. Where is she going?", "audio": "viagem.mp3",
+//           "transcricao": "Hi! I'm going to...", "opcoes": ["Paris", "Rome", "London"], "correta": "Rome" }
 //       ]
 //     }
 //   ]
@@ -75,6 +78,9 @@ function questaoDoArquivo(q) {
   if (!tipo) return { erro: `tipo de questão desconhecido: “${txt(q?.tipo) || "vazio"}”` };
   const enunciado = txt(q.enunciado ?? q.pergunta ?? q.instrucao);
   const imagem = txt(q.imagem) || null;
+  // Listening: áudio em qualquer tipo de questão (link ou nome do arquivo) e a transcrição (opcional)
+  const audio = txt(q.audio ?? q.audio_url ?? q.listening) || null;
+  const transcricao = txt(q.transcricao ?? q.transcript ?? q.transcription);
   let fonte;
   switch (tipo) {
     case "multipla": {
@@ -111,7 +117,7 @@ function questaoDoArquivo(q) {
   if ((tipo === "multipla" || tipo === "figura") && (fonte.correta < 0 || fonte.correta >= (fonte.opcoes || fonte.imagens).length)) {
     return { erro: "não foi possível saber qual opção é a correta" };
   }
-  return { q: { id: uuid(), tipo, enunciado, fonte, imagem } };
+  return { q: { id: uuid(), tipo, enunciado, fonte, imagem, audio, transcricao } };
 }
 
 /**
@@ -141,8 +147,13 @@ export function lerArquivo(texto) {
     if (!brutas.length) erros.push("sem questões");
 
     const questoes = [];
+    let geralUsado = false;
     brutas.forEach((b, i) => {
-      const r = questaoDoArquivo(b);
+      // áudio do homework inteiro: vale para as questões sem áudio próprio (a transcrição geral vai na primeira delas)
+      const audioGeral = txt(h?.audio ?? h?.audio_url ?? h?.listening);
+      const usaGeral = audioGeral && b && !b.audio && !b.audio_url && !b.listening;
+      const r = questaoDoArquivo(usaGeral ? { ...b, audio: audioGeral, transcricao: b.transcricao ?? b.transcript ?? (geralUsado ? "" : txt(h?.transcricao ?? h?.transcript)) } : b);
+      if (usaGeral) geralUsado = true;
       const problema = r.erro || validar(r.q);
       if (problema) erros.push(`questão ${i + 1}: ${problema}`);
       else questoes.push({ id: r.q.id, tipo: r.q.tipo, enunciado: r.q.enunciado, ...compilar(r.q) });

@@ -2101,3 +2101,15 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 .rel-lista span { color: var(--ink-2); }
 .rel-vazio { margin: 0; padding: 10px 16px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; background: #fff; }
 #aba-ace .rel-stats { margin-bottom: 18px; }
+
+/* ---------- Listening ---------- */
+.q-audio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 8px 0 12px; background: var(--blush-soft, #fbefec); border-radius: 14px; }
+.q-audio-tag { font: 600 .78rem var(--sans); color: #96726a; }
+.q-audio audio { flex: 1; min-width: 220px; height: 40px; }
+.q-audio-vel { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: 600 .8rem var(--sans); cursor: pointer; }
+.q-audio-mesmo { margin: 4px 0 10px; font-size: .82rem; color: var(--ink-2); }
+.q-transcricao { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.q-transcricao summary { cursor: pointer; font-weight: 600; font-size: .88rem; color: #96726a; }
+.q-transcricao p { margin: 8px 0 0; line-height: 1.55; }
+.support-audio { display: grid; gap: 6px; margin-top: 10px; }
+.support-audio label { font-size: .85rem; font-weight: 600; }

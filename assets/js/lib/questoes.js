@@ -99,7 +99,8 @@ export function validar(q) {
 // ---------- Compilar fonte → dados (aluno) + gabarito ----------
 export function compilar(q) {
   const f = q.fonte || {};
-  const base = q.imagem ? { imagem: q.imagem } : {};
+  // Listening: áudio (e a transcrição, que o aluno vê depois de enviar) valem para qualquer tipo de questão
+  const base = { ...(q.imagem ? { imagem: q.imagem } : {}), ...(q.audio ? { audio: q.audio } : {}), ...(q.audio && q.transcricao ? { transcricao: q.transcricao } : {}) };
   switch (q.tipo) {
     case "multipla": {
       const idx = f.opcoes.map((o, i) => (String(o).trim() ? i : -1)).filter((i) => i >= 0);
@@ -170,8 +171,16 @@ export function corrigirLocal(questoes, respostas) {
 
 // ---------- Desenhar a questão para o aluno ----------
 // q = { id, tipo, enunciado, dados }
-export function renderQuestao(q, n) {
+/** Endereço do áudio: nome solto (ex.: "listening-1.mp3") fica na pasta de áudios do site. */
+export const urlAudio = (a) => (!a ? "" : /^(https?:|data:|\/|assets\/)/i.test(a) ? a : `assets/audio/${a}`);
+/** Player do Listening (com velocidade mais lenta para quem precisa). */
+export const playerAudio = (src) => `<div class="q-audio"><span class="q-audio-tag">🎧 Listening</span>
+    <audio controls preload="metadata" controlsList="nodownload noplaybackrate" src="${esc(urlAudio(src))}"></audio>
+    <button type="button" class="q-audio-vel" data-vel title="Velocidade do áudio">1×</button></div>`;
+// (ant = a questão anterior: várias questões seguidas do mesmo áudio mostram o player uma vez só)
+export function renderQuestao(q, n, ant = null) {
   const d = q.dados || {};
+  const mesmoAudio = d.audio && ant?.dados?.audio === d.audio;
   const name = `q-${q.id}`;
   let body = "";
   switch (q.tipo) {
@@ -219,13 +228,23 @@ export function renderQuestao(q, n) {
   return `<article class="q" data-q="${q.id}" data-tipo="${q.tipo}">
     <header class="q-head"><span class="eyebrow">Questão ${n}</span><span class="q-type">${TIPOS[q.tipo]?.label || ""}</span></header>
     ${q.enunciado ? `<h3 class="q-title">${esc(q.enunciado)}</h3>` : ""}
+    ${d.audio ? (mesmoAudio ? `<p class="q-audio-mesmo">🎧 Sobre o mesmo áudio da questão anterior</p>` : playerAudio(d.audio)) : ""}
     ${d.imagem ? `<img class="q-img" src="${esc(d.imagem)}" alt="" loading="lazy">` : ""}
     <div class="q-body">${body}</div>
+    ${d.transcricao && !mesmoAudio ? `<details class="q-transcricao" hidden><summary>Ver a transcrição do áudio</summary><p>${esc(d.transcricao).replace(/\n/g, "<br>")}</p></details>` : ""}
     <div class="q-feedback" hidden></div>
   </article>`;
 }
 
 /** Liga a interação (ordenar palavras) e avisa quando algo muda. */
+// velocidade do Listening: 1× → 0,75× → 0,5× → 1×
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".q-audio [data-vel]");
+  if (!b) return;
+  const a = b.closest(".q-audio").querySelector("audio");
+  const prox = { 1: 0.75, 0.75: 0.5, 0.5: 1 }[a.playbackRate] || 1;
+  a.playbackRate = prox; b.textContent = `${String(prox).replace(".", ",")}×`;
+});
 export function wireQuestoes(root, onChange = () => {}) {
   root.addEventListener("input", onChange);
   root.addEventListener("change", onChange);
@@ -282,6 +301,7 @@ export function lerTodas(root) {
  */
 export function mostrarCorrecao(root, questoes, resultado, { revelar = true } = {}) {
   const byId = Object.fromEntries(resultado.detalhes.map((d) => [d.id, d]));
+  root.querySelectorAll(".q-transcricao").forEach((x) => { x.hidden = false; }); // depois de enviar: a transcrição aparece
   root.querySelectorAll(".q").forEach((el) => {
     const q = questoes.find((x) => x.id === el.dataset.q);
     const det = byId[el.dataset.q];

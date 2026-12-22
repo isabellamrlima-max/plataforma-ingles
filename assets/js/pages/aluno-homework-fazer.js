@@ -119,7 +119,7 @@ function avisoTopo() {
 async function draw({ semRascunho = false } = {}) {
   sent = false;
   $("result").hidden = true;
-  $("questions").innerHTML = hw.questoes.map((q, n) => renderQuestao(q, n + 1)).join("");
+  $("questions").innerHTML = hw.questoes.map((q, n, l) => renderQuestao(q, n + 1, l[n - 1])).join("");
   $("btn-send").disabled = false;
   $("btn-send").textContent = "Enviar respostas";
 
