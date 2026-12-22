@@ -4,7 +4,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho, ligarFormas, ligarCores } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, reagirProf, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { boardAtivo, carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, reagirProf, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -165,7 +165,7 @@ if (p) {
       $("aviso-trava").hidden = !trava || prof;
       $("bar").hidden = trava && !prof;
       $("btn-concluir").hidden = !prof;
-      $("btn-enviar-board").hidden = !(prof && folha.aluno && !folha.concluida) || AO_VIVO;
+      $("btn-enviar-board").hidden = !(prof && folha.aluno && boardAtivo(folha)) || AO_VIVO;
       $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : prep ? "Iniciar aula" : "Concluir aula";
       $("btn-concluir").classList.toggle("is-iniciar", prep);
       $("btn-lib").hidden = !(prof && trava) || !!folha.reabrir;
@@ -181,7 +181,7 @@ if (p) {
       folha = f; aplicarTrava();
       document.dispatchEvent(new Event("folha-mudou")); // iniciou / concluiu: liga ou desliga o "seguir a professora"
       if (!prof && mudouLimite) { toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board."); setTimeout(() => location.reload(), 1200); return; }
-      if (mudou && prof && !f.concluida) ligarVideo(); // reaberto em outro aparelho: o botão volta
+      if (mudou && !f.concluida) ligarVideo(); // iniciado/reaberto: o botão da aula ao vivo aparece (teacher em outro aparelho, aluno esperando)
       if (mudou && !prof) toast(f.concluida ? "A teacher concluiu este Board." : "A teacher reabriu este Board.");
     });
 
@@ -419,7 +419,7 @@ if (p) {
     $("btn-enviar-board").addEventListener("click", enviarBoard);
     if (prof && new URLSearchParams(location.search).get("enviar") === "1") {
       history.replaceState(null, "", `folha.html?id=${encodeURIComponent(folha.id)}`);
-      if (folha.aluno && !folha.concluida) setTimeout(enviarBoard, 400);
+      if (folha.aluno && boardAtivo(folha)) setTimeout(enviarBoard, 400);
     }
     $("btn-concluir").addEventListener("click", async () => {
       if (folha.reabrir || (!folha.concluida && folha.preparada)) {

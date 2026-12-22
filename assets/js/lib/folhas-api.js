@@ -31,6 +31,8 @@ const daBase = (d) => {
 };
 /** O Board pertence a esta aula? (a aula atual dele ou uma das anteriores, quando foi continuado) */
 export const daAula = (f, aulaId) => !!aulaId && (f.aula === aulaId || (f.aulas || []).includes(aulaId));
+/** Vale para a próxima aula? Um Board continuado chega "concluído" (da aula anterior) e com reabrir: já é o Board da aula nova. */
+export const boardAtivo = (f) => !!f && (!f.concluida || f.reabrir);
 const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || b.criado_em.localeCompare(a.criado_em));
 
 // ---------- Conversão entre a lousa (listas) e o banco (mapas por página) ----------

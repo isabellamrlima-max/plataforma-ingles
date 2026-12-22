@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { minhaAgenda, CONSOME, deTexto, hojeTexto, somarDias, horaFim, ehLink, linkGoogleAgenda, arquivoIcs } from "../lib/agenda-api.js";
 import { esc, icon } from "../lib/questoes.js";
-import { folhasDoAluno, visiveisAoAluno, daAula } from "../lib/folhas-api.js";
+import { folhasDoAluno, visiveisAoAluno, daAula, boardAtivo } from "../lib/folhas-api.js";
 import { lerSala, linkDaAula } from "../lib/rotina-api.js";
 import { minhaSala } from "../lib/externos-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
@@ -33,7 +33,7 @@ if (p) {
   // a aula acontece no Board (vídeo ao vivo lá dentro): "Entrar na aula" leva ao Board dela —
   // mesmo antes de a teacher iniciar (o aluno espera lá e entra sozinho); sem Board, o link antigo da sala
   const entrarEm = (a) => {
-    const f = todosBoards.filter((x) => daAula(x, a.id) && !x.concluida && !x.importado).sort((x, y) => (y.aula === a.id) - (x.aula === a.id))[0];
+    const f = todosBoards.filter((x) => daAula(x, a.id) && boardAtivo(x) && !x.importado).sort((x, y) => (y.aula === a.id) - (x.aula === a.id))[0];
     return f ? `folha.html?id=${encodeURIComponent(f.id)}` : linkDaAula(a, sala);
   };
   const boardsDe = (a) => (entrarEm(a).startsWith("folha.html") ? [] : boards.filter((f) => daAula(f, a.id)))

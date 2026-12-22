@@ -153,9 +153,12 @@ export function toast(msg) {
     el = document.createElement("div");
     el.className = "toast";
     el.setAttribute("role", "status");
+    if (el.showPopover) el.popover = "manual";
     document.body.appendChild(el);
   }
   el.textContent = msg;
+  // na camada de cima: o recado aparece também quando há uma janela aberta
+  if (el.popover) { try { el.hidePopover(); el.showPopover(); el.offsetWidth; } catch {} }
   el.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 2600);

@@ -28,7 +28,7 @@ function montar() {
       <button class="icon-x" type="button" data-close aria-label="Fechar">${icon("x")}</button>
     </div>
     <div class="pv-body">
-      <span class="lbl">Mensagem</span>
+      <span class="lbl wd-lbl">Mensagem</span>
       <p class="whats-previa wd-previa"></p>
       <div class="whats-lista wd-lista" style="margin-top:14px"></div>
       <p class="hint wd-dica" style="margin-top:12px">“Escolher conversa” abre o WhatsApp com a mensagem pronta: escolha o grupo ou a pessoa e aperte enviar. “Copiar” copia o texto para colar onde quiser.</p>
@@ -37,6 +37,12 @@ function montar() {
   dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
   return dlg;
+}
+
+/** Mostra a mensagem pronta; sem ninguém para receber, esconde a prévia e a dica. */
+function previa(d, texto) {
+  d.querySelector(".wd-previa").textContent = texto;
+  for (const c of [".wd-lbl", ".wd-previa", ".wd-dica"]) d.querySelector(c).hidden = !texto;
 }
 
 /** Abre a janela para a aula `aula`. alunos = lista básica com nome e telefone. */
@@ -51,25 +57,39 @@ export async function abrirWhats(aula, alunos, tipo = "agendada") {
   // link da aula: aluno do app recebe o link do Board dele (lá ele entra na aula ao vivo);
   // aluno sem app continua recebendo o link do Teams
   const boardDe = {};
+  const falta = {}; // quem ainda não pode receber: { motivo, url, botao } — os outros da turma recebem normalmente
   if (tipo === "link") {
     if (quem.some((a) => !ext(a))) {
-      const { todasAsFolhas, daAula } = await import("./folhas-api.js");
-      const fs = (await todasAsFolhas().catch(() => [])).filter((f) => daAula(f, aula.id) && !f.concluida && !f.importado)
+      const { todasAsFolhas, daAula, boardAtivo } = await import("./folhas-api.js");
+      const fs = await todasAsFolhas().catch(() => null);
+      if (!fs) { toast("Não consegui carregar os Boards. Confira a internet e tente de novo."); return; }
+      const daqui = fs.filter((f) => daAula(f, aula.id) && !f.importado)
         .sort((x, y) => (y.aula === aula.id) - (x.aula === aula.id)); // o Board desta aula antes do que veio de outra
-      for (const a of quem) if (!ext(a)) boardDe[a.id] = fs.find((f) => f.aluno === a.id) || null;
-      const sem = quem.filter((a) => !ext(a) && !boardDe[a.id]);
-      if (sem.length) { toast(`Escolha o Board desta aula primeiro (“Usar Board”): o link enviado é o do Board${sem.length < quem.length ? ` (falta para ${sem.map((a) => a.nome.split(" ")[0]).join(", ")})` : ""}.`); return; }
+      for (const a of quem) if (!ext(a)) {
+        const meus = daqui.filter((f) => f.aluno === a.id);
+        boardDe[a.id] = meus.find(boardAtivo) || null;
+        if (!boardDe[a.id]) falta[a.id] = meus[0]
+          ? { motivo: "o Board desta aula já foi concluído: reabra para enviar", url: `folha.html?id=${encodeURIComponent(meus[0].id)}`, botao: "Abrir Board" }
+          : { motivo: "ainda não tem Board nesta aula", url: `prof-materiais.html?aula=${encodeURIComponent(aula.id)}`, botao: "Usar Board" };
+      }
     }
     if (quem.some(ext)) {
       geral = await lerSala().catch(() => "");
-      if (quem.some((a) => ext(a) && !linkDe(a))) { toast("Cadastre o link do Teams do aluno (ou o link geral) na Agenda, em “Sala Teams”."); return; }
+      for (const a of quem) if (ext(a) && !linkDe(a)) falta[a.id] = { motivo: "falta o link do Teams: cadastre em “Sala Teams”", url: "prof-agenda.html", botao: "Abrir Agenda" };
     }
   }
   const texto = (a) => (tipo === "link" ? (boardDe[a.id] ? mensagens.board(boardDe[a.id], linkBoard(boardDe[a.id].id)) : mensagens.link(a, aula, linkDe(a)))
     : tipo === "confirmar" && ext(a) ? mensagens.confirmarWhats(a, aula) : mensagens[tipo](a, aula));
   d.querySelector(".wd-title").textContent = TITULOS[tipo];
-  d.querySelector(".wd-previa").textContent = texto(quem[0]);
+  const pronto = quem.find((a) => !falta[a.id]);
+  previa(d, pronto ? texto(pronto) : "");
   d.querySelector(".wd-lista").innerHTML = quem.map((a) => {
+    const f = falta[a.id];
+    if (f) return `<div class="whats-row">
+      <span class="avatar sm" data-av="${esc(a.id)}"></span>
+      <span class="nome"><b>${esc(a.nome)}</b><small>${esc(f.motivo)}</small></span>
+      <span class="whats-acoes"><a class="act primary" href="${esc(f.url)}">${esc(f.botao)}</a></span>
+    </div>`;
     const url = linkEscolher(texto(a)); // sempre escolher a conversa: a teacher manda nos grupos
     const conf = aula.confirmacoes?.[a.id];
     return `<div class="whats-row">
@@ -97,7 +117,7 @@ export function abrirBoardWhats(folhas) {
   if (!lista.length) { toast("Nenhum Board de aluno para enviar."); return; }
   const texto = (f) => mensagens.board(f, linkBoard(f.id));
   d.querySelector(".wd-title").textContent = lista.length > 1 ? "Enviar os Boards" : "Enviar o Board";
-  d.querySelector(".wd-previa").textContent = texto(lista[0]);
+  previa(d, texto(lista[0]));
   d.querySelector(".wd-lista").innerHTML = lista.map((f) => `<div class="whats-row">
       <span class="avatar sm" data-av="${esc(f.aluno)}"></span>
       <span class="nome"><b>${esc(f.aluno_nome || "Aluno")}</b><small>${esc(f.titulo)}</small></span>

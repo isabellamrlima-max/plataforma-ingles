@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { obterItem, responderConfirmacao, deTexto, horaFim, hojeTexto } from "../lib/agenda-api.js";
 import { lerSala, linkDaAula } from "../lib/rotina-api.js";
 import { minhaSala } from "../lib/externos-api.js";
-import { folhasDoAluno, daAula } from "../lib/folhas-api.js";
+import { folhasDoAluno, daAula, boardAtivo } from "../lib/folhas-api.js";
 import { esc, icon } from "../lib/questoes.js";
 
 setTitle("Confirmar aula");
@@ -23,7 +23,7 @@ async function pintar() {
   const quando = `${a.data === hojeTexto() ? "Hoje, " : ""}${deTexto(a.data).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}`;
   const resp = a.confirmacoes?.[p.id];
   // a aula acontece no Board (com o vídeo ao vivo): sem Board, o link antigo da sala
-  const fb = (await folhasDoAluno(p.id).catch(() => [])).filter((x) => daAula(x, a.id) && !x.concluida && !x.importado).sort((x, y) => (y.aula === a.id) - (x.aula === a.id))[0];
+  const fb = (await folhasDoAluno(p.id).catch(() => [])).filter((x) => daAula(x, a.id) && boardAtivo(x) && !x.importado).sort((x, y) => (y.aula === a.id) - (x.aula === a.id))[0];
   const link = fb ? `folha.html?id=${encodeURIComponent(fb.id)}` : linkDaAula(a, sala);
   $("box").innerHTML = `
     <article class="conf-card">
