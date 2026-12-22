@@ -19,6 +19,9 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/perfis/$(request.auth.uid))
         && meuPerfil().data.papel == 'professora';
     }
+    // Tem conta E perfil no app. Só ter login não basta: quem foi excluído (ou criou um login por fora)
+    // continua "logado", mas não tem perfil — e não pode ver Boards, colegas, comentários nem a chave Pix.
+    function membro() { return logado() && exists(/databases/$(database)/documents/perfis/$(request.auth.uid)); }
     function muda() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // Níveis: o aluno faz homework do nível dele e dos anteriores; sem nível, todos.
     function niveisAte() {
@@ -199,7 +202,7 @@ service cloud.firestore {
 
     // Imagens das questões (guardadas como texto, até ~900 KB)
     match /imagens/{id} {
-      allow get: if logado();
+      allow get: if membro();
       allow create: if professora()
         && request.resource.data.keys().hasOnly(['data', 'criado_em'])
         && texto(request.resource.data.data, 950000);
@@ -208,13 +211,13 @@ service cloud.firestore {
 
     // Áudios do Listening (MP3 guardado em partes de ~700 KB)
     match /audios/{id} {
-      allow get: if logado();
+      allow get: if membro();
       allow create: if professora()
         && request.resource.data.keys().hasOnly(['nome', 'tipo', 'tamanho', 'partes', 'duracao', 'criado_em'])
         && request.resource.data.partes is int && request.resource.data.partes <= 30;
       allow delete: if professora();
       match /partes/{n} {
-        allow get: if logado();
+        allow get: if membro();
         allow create: if professora()
           && request.resource.data.keys().hasOnly(['d'])
           && texto(request.resource.data.d, 750000);
@@ -285,7 +288,7 @@ service cloud.firestore {
 
     // Link da sala de aula (Teams): alunos logados leem; só a professora altera
     match /config/aulas {
-      allow get: if logado();
+      allow get: if membro();
       allow create, update: if professora()
         && request.resource.data.keys().hasOnly(['link_sala', 'atualizado_em'])
         && texto(request.resource.data.link_sala, 500);
@@ -301,7 +304,7 @@ service cloud.firestore {
     }
     // Acessos: o aluno registra cada abertura do app; só a teacher lê (Relatórios)
     match /acessos/{id} {
-      allow create: if logado()
+      allow create: if membro()
         && request.resource.data.keys().hasOnly(['uid', 'em', 'aparelho', 'app'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.em == request.time
@@ -347,7 +350,7 @@ service cloud.firestore {
 
     // Chave Pix da professora: alunos logados leem (para gerar o QR Code); só ela altera
     match /config/pix {
-      allow get: if logado();
+      allow get: if membro();
       allow create, update: if professora()
         && request.resource.data.keys().hasOnly(['chave', 'nome', 'cidade', 'atualizado_em'])
         && texto(request.resource.data.chave, 100)
@@ -389,7 +392,9 @@ service cloud.firestore {
         && (resource == null || resource.data.pago == false)
         && request.resource.data.keys().hasOnly(['aluno', 'mes', 'valor', 'pago', 'aviso_pagamento'])
         && request.resource.data.pago == false
-        && request.resource.data.valor is number
+        // o valor não é escolha do aluno: é o do plano dele, ou o que já estava gravado naquele mês
+        && (request.resource.data.valor == convite(meuPerfil().data.convite).get('mensal_valor', null)
+            || (resource != null && request.resource.data.valor == resource.data.valor))
         && request.resource.data.aviso_pagamento == request.time;
       allow delete: if professora();
     }
@@ -419,7 +424,7 @@ service cloud.firestore {
     // ---------- Comunidade: comentários nas Tips ----------
     // Cartão público de cada pessoa (só nome e foto pequena), para os comentários e o @
     match /comunidade/{uid} {
-      allow get, list: if logado();
+      allow get, list: if membro();
       allow create, update: if (professora() || (eu(uid) && request.resource.data.nome == meuPerfil().data.nome && request.resource.data.papel == meuPerfil().data.papel
                                                  && request.resource.data.get('usuario', null) == meuPerfil().data.get('usuario', null)))
         && request.resource.data.keys().hasOnly(['nome', 'usuario', 'foto', 'papel', 'atualizado_em'])
@@ -441,8 +446,8 @@ service cloud.firestore {
     // Comentários: todos leem; cada um publica em nome próprio; reagir mexe só na própria reação;
     // excluir: quem escreveu ou a professora
     match /comentarios/{id} {
-      allow get, list: if logado();
-      allow create: if logado()
+      allow get, list: if membro();
+      allow create: if membro()
         && request.resource.data.keys().hasOnly(['post', 'autor', 'autor_nome', 'texto', 'resposta_a', 'resposta_para', 'mencoes', 'para', 'reacoes', 'criado_em'])
         && request.resource.data.autor == request.auth.uid
         && request.resource.data.autor_nome == meuPerfil().data.nome
@@ -456,39 +461,39 @@ service cloud.firestore {
         && request.resource.data.reacoes == {}
         && request.resource.data.criado_em == request.time;
       // Editar: só o autor, só texto/marcações
-      allow update: if logado()
+      allow update: if membro()
         && resource.data.autor == request.auth.uid
         && muda().hasOnly(['texto', 'mencoes', 'para', 'editado_em'])
         && texto(request.resource.data.texto, 1000) && request.resource.data.texto.size() > 0
         && request.resource.data.mencoes is list && request.resource.data.mencoes.size() <= 15
         && request.resource.data.para is list && request.resource.data.para.size() <= 16
         && request.resource.data.editado_em == request.time;
-      allow update: if logado()
+      allow update: if membro()
         && muda().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500
         && request.resource.data.reacoes.diff(resource.data.reacoes).affectedKeys().hasOnly([request.auth.uid])
         && (!(request.auth.uid in request.resource.data.reacoes) || reacaoValida(request.resource.data.reacoes[request.auth.uid]));
-      allow delete: if logado() && (resource.data.autor == request.auth.uid || professora());
+      allow delete: if membro() && (resource.data.autor == request.auth.uid || professora());
     }
 
     // Reações na própria Tip: cada um mexe só na própria reação
     match /reacoes/{post} {
-      allow get, list: if logado();
-      allow create: if logado()
+      allow get, list: if membro();
+      allow create: if membro()
         && get(/databases/$(database)/documents/posts/$(post)).data.publicado == true
         && request.resource.data.keys().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map
         && request.resource.data.reacoes.keys().hasOnly([request.auth.uid])
         && reacaoValida(request.resource.data.reacoes[request.auth.uid]);
       // Editar: só o autor, só texto/marcações
-      allow update: if logado()
+      allow update: if membro()
         && resource.data.autor == request.auth.uid
         && muda().hasOnly(['texto', 'mencoes', 'para', 'editado_em'])
         && texto(request.resource.data.texto, 1000) && request.resource.data.texto.size() > 0
         && request.resource.data.mencoes is list && request.resource.data.mencoes.size() <= 15
         && request.resource.data.para is list && request.resource.data.para.size() <= 16
         && request.resource.data.editado_em == request.time;
-      allow update: if logado()
+      allow update: if membro()
         && muda().hasOnly(['reacoes'])
         && request.resource.data.reacoes is map && request.resource.data.reacoes.size() <= 500
         && request.resource.data.reacoes.diff(resource.data.reacoes).affectedKeys().hasOnly([request.auth.uid])
@@ -497,7 +502,7 @@ service cloud.firestore {
     }
 
     match /posts/{id} {
-      allow get, list: if professora() || (logado() && resource.data.publicado == true);
+      allow get, list: if professora() || (membro() && resource.data.publicado == true);
       allow create, update: if professora()
         && request.resource.data.keys().hasOnly(['tipo', 'titulo', 'texto', 'imagem', 'link', 'link_texto', 'publicado', 'publicado_em', 'criado_em', 'atualizado_em'])
         && request.resource.data.tipo in ['tip', 'aviso']
@@ -536,7 +541,7 @@ service cloud.firestore {
     }
 
     match /materiais/{id} {
-      allow get, list: if logado();
+      allow get, list: if membro();
       allow create, update: if professora()
         && request.resource.data.keys().hasOnly(['titulo', 'nivel', 'paginas', 'campos', 'capa', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.titulo, 200)
@@ -545,7 +550,7 @@ service cloud.firestore {
       allow delete: if professora();
 
       match /paginas/{pagina} {
-        allow get, list: if logado();
+        allow get, list: if membro();
         allow create, update: if professora()
           && request.resource.data.keys().hasOnly(['n', 'img', 'w', 'h', 'campos', 'links', 'ordem', 'branca'])
           && request.resource.data.campos is list && request.resource.data.campos.size() <= 300
