@@ -183,6 +183,19 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     </section>`).join("");
 
   const stage = (n) => raiz.querySelector(`.lousa-pg[data-n="${n}"] .lousa-stage`);
+  // altura real de cada página (largura ÷ proporção): com o Board "leve" na chamada, as páginas fora da tela
+  // ficam em espera e o navegador usa essa altura — o pulo direto para uma página cai no lugar certo
+  const medir = () => {
+    // (a largura vem da própria seção, que sempre tem layout — o conteúdo de uma página em espera não tem)
+    for (const p of paginas) {
+      const sec = raiz.querySelector(`.lousa-pg[data-n="${p.n}"]`);
+      const w = sec?.clientWidth;
+      if (w) sec.style.setProperty("--pg-h", `${Math.round(w * p.h / p.w)}px`);
+    }
+  };
+  medir(); requestAnimationFrame(medir);
+  addEventListener("resize", () => requestAnimationFrame(medir));
+  new ResizeObserver(() => requestAnimationFrame(medir)).observe(raiz);
   const altVB = (n) => Math.round(1000 * porN[n].h / porN[n].w);
 
   // ---------- desenho do estado ----------

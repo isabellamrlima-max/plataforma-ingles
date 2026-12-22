@@ -109,10 +109,21 @@ export async function carregarAluno(uid) {
 }
 
 /** Define o nível do aluno (null = sem nível: todos os homeworks liberados). */
-export async function definirNivel(uid, nivel) {
+export const NIVEIS = ["Iniciante", "Básico", "Intermediário", "Avançado"];
+/** Subiu de nível? (de um nível para outro mais alto — sem nível não conta) */
+export const subiuDeNivel = (de, para) => NIVEIS.indexOf(de) >= 0 && NIVEIS.indexOf(para) > NIVEIS.indexOf(de);
+export async function definirNivel(uid, nivel, anterior = undefined) {
   if (DEMO) { const n = demoNiveis(); n[uid] = nivel; store.set("demo_niveis", JSON.stringify(n)); return; }
   const { fs, F } = await fb();
-  await F.updateDoc(F.doc(fs, "perfis", uid), { nivel: nivel || null });
+  // subiu de nível: o aluno vê o aviso "Level up" uma vez, ao entrar no app
+  const aviso = anterior !== undefined && subiuDeNivel(anterior, nivel);
+  await F.updateDoc(F.doc(fs, "perfis", uid), { nivel: nivel || null, ...(aviso ? { nivel_anterior: anterior, nivel_aviso: true } : { nivel_aviso: false }) });
+}
+/** Aluno: fechou o aviso de nível (não aparece mais). */
+export async function vistoAvisoNivel(uid) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "perfis", uid), { nivel_aviso: false });
 }
 
 /** Lista simples de alunos (nome, foto, nível) — sem estatísticas. */

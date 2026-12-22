@@ -13,8 +13,9 @@ registerSW();
 const p = await requireRole("aluno");
 if (p) {
   document.getElementById("nome").textContent = firstName(p.nome) || "aluno";
-  pedirFoto(p);
-  oferecerAvisos(p).catch(() => {});
+  // subiu de nível: o aviso "Level up" vem primeiro (foto e avisos ficam para a próxima vez)
+  const levelUp = p.nivel_aviso ? await import("../lib/level-up.js").then((m) => m.mostrarLevelUp(p)).catch(() => false) : false;
+  if (!levelUp) { pedirFoto(p); oferecerAvisos(p).catch(() => {}); }
 
   document.getElementById("logout").addEventListener("click", logout);
 

@@ -2017,4 +2017,44 @@ body.aovivo .shell { padding-top: 14px; }
 .vd-dica { margin: 0; padding: 6px 12px; font: 500 .78rem/1.35 var(--sans); background: #fbefe2; color: #7a4a1c; border-bottom: 1px solid #f0dcc4; }
 .vd-dica[hidden] { display: none; }
 /* Board mais leve durante a chamada: o navegador só desenha as páginas perto da tela */
-body.vd-lado .lousa-pg, body.vd-topo .lousa-pg, body.aovivo .lousa-pg { content-visibility: auto; contain-intrinsic-size: auto 620px; }
+body.vd-lado .lousa-pg, body.vd-topo .lousa-pg, body.aovivo .lousa-pg { content-visibility: auto; contain-intrinsic-size: auto var(--pg-h, 620px); }
+body .is-apresentacao .lousa-pg { content-visibility: visible; } /* tela cheia: uma página por vez, com encaixe — sem espera */
+
+/* ---------- Level up (aviso de nível novo para o aluno) ---------- */
+.levelup { width: min(620px, 92vw); padding: 34px 34px 30px; border: 0; border-radius: 22px; background: #1e1b1b; color: #f5f1eb; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: visible; animation: lu-entra .45s cubic-bezier(.2,.9,.3,1.2); }
+.levelup::backdrop { background: rgba(245,241,235,.55); backdrop-filter: blur(3px); }
+.levelup.saindo { animation: lu-sai .22s ease-in forwards; }
+@keyframes lu-entra { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes lu-sai { to { opacity: 0; transform: translateY(10px) scale(.97); } }
+.lu-x { position: absolute; right: 14px; top: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #f5f1eb; font-size: 2rem; line-height: 1; cursor: pointer; }
+.lu-x:hover { background: rgba(245,241,235,.1); }
+.lu-x:focus-visible { outline: 2px solid #eba3a3; outline-offset: 3px; }
+.lu-ok:focus { outline: none; }
+.lu-x:focus:not(:focus-visible), .lu-ok:focus:not(:focus-visible) { outline: none; }
+.lu-arte { position: relative; height: 84px; margin: -6px auto 6px; max-width: 420px; }
+.lu-voo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lu-voo path[stroke-dasharray] { animation: lu-traco 1.6s ease-out both; stroke-dashoffset: 0; }
+@keyframes lu-traco { from { opacity: 0; } to { opacity: 1; } }
+.lu-st { position: absolute; width: 22px; height: 22px; animation: lu-brilho 1.8s ease-in-out infinite; }
+.lu-st svg { width: 100%; height: 100%; display: block; }
+.lu-st.s1 { left: 9%; top: 8px; width: 30px; height: 30px; }
+.lu-st.s2 { left: 1%; top: 56px; width: 16px; height: 16px; animation-delay: .5s; }
+.lu-st.s3 { right: 2%; top: 58px; animation-delay: 1s; }
+@keyframes lu-brilho { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(.7) rotate(20deg); opacity: .6; } }
+.lu-tit { font-family: var(--serif, "Bodoni Moda", serif); font-weight: 500; font-size: clamp(2rem, 7vw, 3.1rem); line-height: 1.05; margin: 4px 0 8px; color: #f5f1eb; }
+.lu-sub { font-family: var(--serif, "Bodoni Moda", serif); font-size: clamp(1.02rem, 3.4vw, 1.3rem); margin: 0 0 26px; color: #f5f1eb; }
+.lu-trilha { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 28px; padding: 0; position: relative; }
+.lu-trilha li { position: relative; display: grid; justify-items: center; gap: 10px; }
+.lu-trilha li + li::before { content: ""; position: absolute; top: 26px; right: calc(50% + 26px); width: calc(100% - 52px); height: 3px; background: #5a5352; }
+.lu-trilha li.feito + li::before, .lu-trilha li.feito + li.agora::before { background: #f5f1eb; }
+.lu-trilha li.agora::before { background: linear-gradient(90deg, #f5f1eb, #eba3a3) !important; }
+.lu-bola { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid #6b6362; color: #1e1b1b; }
+.lu-bola svg { width: 26px; height: 26px; }
+.lu-trilha li.feito .lu-bola { background: #f5f1eb; border-color: #f5f1eb; }
+.lu-trilha li.agora .lu-bola { background: #eba3a3; border-color: #eba3a3; box-shadow: 0 0 0 6px rgba(235,163,163,.2); animation: lu-pulso 1.8s ease-in-out infinite; }
+@keyframes lu-pulso { 50% { box-shadow: 0 0 0 11px rgba(235,163,163,.08); } }
+.lu-trilha b { font-family: var(--serif, "Bodoni Moda", serif); font-weight: 600; font-size: clamp(.78rem, 2.6vw, 1.05rem); color: #f5f1eb; }
+.lu-trilha li.agora b { color: #eba3a3; }
+.lu-ok { min-width: 240px; padding: 14px 40px; border: 0; border-radius: 999px; background: #eba3a3; color: #1e1b1b; font-family: var(--serif, "Bodoni Moda", serif); font-size: 1.35rem; font-weight: 600; cursor: pointer; transition: transform .15s, background .15s; }
+.lu-ok:hover { background: #f0b3b3; transform: translateY(-1px); }
+@media (max-width: 480px) { .levelup { padding: 28px 16px 24px; } .lu-arte { margin-right: 44px; margin-top: 4px; } .lu-bola { width: 42px; height: 42px; } .lu-bola svg { width: 20px; height: 20px; } .lu-trilha li + li::before { top: 20px; right: calc(50% + 20px); width: calc(100% - 40px); } .lu-ok { min-width: 0; width: 100%; } }

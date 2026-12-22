@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar } from "../lib/core.js";
-import { carregarAluno, definirNivel, contarHistorico, limparHistorico, excluirAluno } from "../lib/alunos-api.js";
+import { carregarAluno, definirNivel, subiuDeNivel, contarHistorico, limparHistorico, excluirAluno } from "../lib/alunos-api.js";
 import { niveisPermitidos } from "../lib/homework-api.js";
 import { esc, icon, renderQuestao, preencherRespostas, mostrarCorrecao } from "../lib/questoes.js";
 import { folhasDoAluno, daAula } from "../lib/folhas-api.js";
@@ -242,10 +242,11 @@ if (p) {
     const novo = e.target.value || null;
     e.target.disabled = true;
     try {
-      await definirNivel(uid, novo);
+      const subiu = subiuDeNivel(dados.aluno.nivel || null, novo);
+      await definirNivel(uid, novo, dados.aluno.nivel || null);
       dados.aluno.nivel = novo;
       nivelHint(novo);
-      toast(novo ? `Nível alterado para ${novo}.` : "Nível removido: todos os homeworks liberados.");
+      toast(novo ? `Nível alterado para ${novo}.${subiu ? " O aluno vai ver o aviso de “Level up” ao entrar no app." : ""}` : "Nível removido: todos os homeworks liberados.");
     } catch (err) {
       e.target.value = dados.aluno.nivel || "";
       toast(friendlyError(err));

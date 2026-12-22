@@ -162,10 +162,17 @@ service cloud.firestore {
         && muda().hasOnly(['notif_lidas_em'])
         && request.resource.data.notif_lidas_em == request.time;
 
-      // A professora pode definir o nível do aluno
+      // A professora pode definir o nível do aluno (subiu: marca o aviso "Level up" que ele vê uma vez)
       allow update: if professora() && !eu(uid)
-        && muda().hasOnly(['nivel'])
-        && textoOuNulo(request.resource.data.nivel, 40);
+        && muda().hasOnly(['nivel', 'nivel_anterior', 'nivel_aviso'])
+        && textoOuNulo(request.resource.data.nivel, 40)
+        && textoOuNulo(request.resource.data.get('nivel_anterior', null), 40)
+        && request.resource.data.get('nivel_aviso', false) is bool;
+
+      // O aluno fechou o aviso de nível: não aparece mais
+      allow update: if eu(uid)
+        && muda().hasOnly(['nivel_aviso'])
+        && request.resource.data.nivel_aviso == false;
 
       // Excluir aluno (nunca a própria professora)
       allow delete: if professora() && !eu(uid) && resource.data.papel == 'aluno';
