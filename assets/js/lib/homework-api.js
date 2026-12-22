@@ -96,7 +96,7 @@ const demoAll = () => { let l = demoGet(); if (!l) { l = demoSeed(); demoSave(l)
 const demoSave = (l) => store.set(K.hw, JSON.stringify(l));
 const demoEnt = () => { try { return JSON.parse(store.get(K.ent)) || []; } catch { return []; } };
 const pub = (q) => ({ id: q.id, tipo: q.tipo, enunciado: q.enunciado, dados: q.dados });
-const resumo = (h) => ({ id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes,
+const resumo = (h) => ({ id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, audio: h.audio || null, transcricao: h.transcricao || "",
   publicado: h.publicado, atualizado_em: h.atualizado_em, total: h.questoes.length });
 
 // ============================================================
@@ -110,6 +110,7 @@ export const gabDoBanco = (v) => { if (typeof v !== "string") return v || {}; tr
 
 const meta = (id, h) => ({
   id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes || "",
+  audio: h.audio || null, transcricao: h.transcricao || "",
   publicado: !!h.publicado, atualizado_em: iso(h.atualizado_em) || new Date(0).toISOString(),
   total: h.total ?? (h.questoes || []).length,
 });
@@ -156,6 +157,7 @@ export async function salvar(hw, questoes) {
   const batch = F.writeBatch(fs);
   batch.set(ref, {
     titulo: hw.titulo, nivel: hw.nivel, conteudo: hw.conteudo, instrucoes: hw.instrucoes || "",
+    ...(hw.audio ? { audio: hw.audio, transcricao: hw.transcricao || "" } : {}),
     publicado: !!hw.publicado, total: qs.length, atualizado_em: F.serverTimestamp(),
     questoes: qs.map(({ id, tipo, enunciado, dados }) => ({ id, tipo, enunciado: enunciado || "", dados: dados || {} })),
   });
@@ -190,7 +192,7 @@ export async function excluir(id) {
 export async function duplicar(id) {
   const h = await carregarParaEditar(id);
   return salvar(
-    { titulo: `${h.titulo} (cópia)`, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, publicado: false },
+    { titulo: `${h.titulo} (cópia)`, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, audio: h.audio, transcricao: h.transcricao, publicado: false },
     h.questoes.map(({ tipo, enunciado, dados, gabarito }) => ({ id: uuid(), tipo, enunciado, dados, gabarito }))
   );
 }

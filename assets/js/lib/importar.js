@@ -11,7 +11,8 @@
 //       "nivel": "Intermediário",
 //       "conteudo": "Unit 7 – Present Perfect",
 //       "instrucoes": "Read each question carefully.",
-//       "audio": "viagem.mp3",          (opcional: vale para todas as questões que não têm áudio próprio)
+//       "listening": true,              (opcional: Listening — o áudio é anexado na tela de importar)
+//       "transcricao": "…",             (opcional: o aluno vê depois de enviar)
 //       "questoes": [
 //         { "tipo": "multipla",  "enunciado": "...", "opcoes": ["a", "b", "c"], "correta": 1 },
 //         { "tipo": "completar", "enunciado": "...", "texto": "I [have seen|'ve seen] it." },
@@ -147,19 +148,19 @@ export function lerArquivo(texto) {
     if (!brutas.length) erros.push("sem questões");
 
     const questoes = [];
-    let geralUsado = false;
     brutas.forEach((b, i) => {
-      // áudio do homework inteiro: vale para as questões sem áudio próprio (a transcrição geral vai na primeira delas)
-      const audioGeral = txt(h?.audio ?? h?.audio_url ?? h?.listening);
-      const usaGeral = audioGeral && b && !b.audio && !b.audio_url && !b.listening;
-      const r = questaoDoArquivo(usaGeral ? { ...b, audio: audioGeral, transcricao: b.transcricao ?? b.transcript ?? (geralUsado ? "" : txt(h?.transcricao ?? h?.transcript)) } : b);
-      if (usaGeral) geralUsado = true;
+      const r = questaoDoArquivo(b);
       const problema = r.erro || validar(r.q);
       if (problema) erros.push(`questão ${i + 1}: ${problema}`);
       else questoes.push({ id: r.q.id, tipo: r.q.tipo, enunciado: r.q.enunciado, ...compilar(r.q) });
     });
 
     const tipos = [...new Set(questoes.map((q) => TIPOS[q.tipo].label))];
-    return { titulo, nivel: nivel || NIVEIS[0], nivelTexto: nivel || txt(h?.nivel) || "sem nível", conteudo, instrucoes: txt(h?.instrucoes), questoes, tipos, erros };
+    // Listening: o áudio do homework (no início, vale para todas as questões). Pode vir no arquivo
+    // (nome ou link) ou ser anexado na tela de importar; "listening": true só lembra de anexar.
+    const audio = txt(h?.audio ?? h?.audio_url) || null;
+    const listening = !!audio || h?.listening === true || /listening/i.test(`${titulo} ${conteudo}`);
+    return { titulo, nivel: nivel || NIVEIS[0], nivelTexto: nivel || txt(h?.nivel) || "sem nível", conteudo, instrucoes: txt(h?.instrucoes), questoes, tipos, erros,
+      audio, listening, transcricao: txt(h?.transcricao ?? h?.transcript) };
   });
 }

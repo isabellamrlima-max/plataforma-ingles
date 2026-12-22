@@ -184,7 +184,7 @@ service cloud.firestore {
         || (logado() && resource.data.publicado == true && nivelLiberado(resource.data.nivel));
       allow get: if logado() && resource.data.publicado == true && enviadoAMim(id);
       allow create, update: if professora()
-        && request.resource.data.keys().hasOnly(['titulo', 'nivel', 'conteudo', 'instrucoes', 'publicado', 'total', 'atualizado_em', 'questoes'])
+        && request.resource.data.keys().hasOnly(['titulo', 'nivel', 'conteudo', 'instrucoes', 'publicado', 'total', 'atualizado_em', 'questoes', 'audio', 'transcricao'])
         && texto(request.resource.data.titulo, 200)
         && request.resource.data.publicado is bool;
       allow delete: if professora();
@@ -204,6 +204,22 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['data', 'criado_em'])
         && texto(request.resource.data.data, 950000);
       allow delete: if professora();
+    }
+
+    // Áudios do Listening (MP3 guardado em partes de ~700 KB)
+    match /audios/{id} {
+      allow get: if logado();
+      allow create: if professora()
+        && request.resource.data.keys().hasOnly(['nome', 'tipo', 'tamanho', 'partes', 'duracao', 'criado_em'])
+        && request.resource.data.partes is int && request.resource.data.partes <= 30;
+      allow delete: if professora();
+      match /partes/{n} {
+        allow get: if logado();
+        allow create: if professora()
+          && request.resource.data.keys().hasOnly(['d'])
+          && texto(request.resource.data.d, 750000);
+        allow delete: if professora();
+      }
     }
 
     // Última nota de cada aluno em cada homework: resultados/<homework>_<aluno>

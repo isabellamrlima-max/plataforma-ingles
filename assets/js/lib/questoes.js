@@ -174,9 +174,16 @@ export function corrigirLocal(questoes, respostas) {
 /** Endereço do áudio: nome solto (ex.: "listening-1.mp3") fica na pasta de áudios do site. */
 export const urlAudio = (a) => (!a ? "" : /^(https?:|data:|\/|assets\/)/i.test(a) ? a : `assets/audio/${a}`);
 /** Player do Listening (com velocidade mais lenta para quem precisa). */
+// (áudio escolhido no app, "aud:<id>": o endereço vem depois — prepararAudios() em audios-api.js)
 export const playerAudio = (src) => `<div class="q-audio"><span class="q-audio-tag">🎧 Listening</span>
-    <audio controls preload="metadata" controlsList="nodownload noplaybackrate" src="${esc(urlAudio(src))}"></audio>
+    <audio controls preload="metadata" controlsList="nodownload noplaybackrate" ${String(src).startsWith("aud:") ? `data-aud="${esc(src)}"` : `src="${esc(urlAudio(src))}"`}></audio>
     <button type="button" class="q-audio-vel" data-vel title="Velocidade do áudio">1×</button></div>`;
+/** Listening do homework inteiro: o áudio no início, para todas as questões; a transcrição só depois de enviar. */
+export const blocoListening = (hw) => !hw?.audio ? "" : `<section class="hw-listening">
+    <p class="hw-listening-tit">Ouça o áudio e responda às questões. Pode ouvir quantas vezes quiser.</p>
+    ${playerAudio(hw.audio)}
+    ${hw.transcricao ? `<details class="q-transcricao" hidden><summary>Ver a transcrição do áudio</summary><p>${esc(hw.transcricao).replace(/\n/g, "<br>")}</p></details>` : ""}
+  </section>`;
 // (ant = a questão anterior: várias questões seguidas do mesmo áudio mostram o player uma vez só)
 export function renderQuestao(q, n, ant = null) {
   const d = q.dados || {};

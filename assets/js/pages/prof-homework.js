@@ -121,6 +121,11 @@ if (p) {
             <h3 class="hw-title">${esc(h.titulo)}</h3>
             <div class="hw-meta" style="margin-top:4px"><span>${esc(h.nivelTexto)}</span><span>${esc(h.conteudo || "—")}</span><span>${plural(h.questoes.length, "questão", "questões")}</span></div>
             ${h.tipos.length ? `<div class="imp-tipos">${esc(h.tipos.join(" · "))}</div>` : ""}
+            ${h.erros.length ? "" : `<div class="imp-audio${h.listening && !h.arquivo && !h.audio ? " falta" : ""}">
+              ${h.arquivo ? `🎧 <b>${esc(h.arquivo.name)}</b>${h.duracaoTxt ? ` · ${h.duracaoTxt}` : ""} <button class="text-link" type="button" data-aud-tirar="${i}">tirar</button>`
+                : h.audio ? `🎧 Áudio do arquivo: <b>${esc(h.audio)}</b> <button class="text-link" type="button" data-aud="${i}">trocar</button>`
+                : `<button class="add-row" type="button" data-aud="${i}">🎧 ${h.listening ? "Anexar o áudio do Listening" : "Anexar áudio (Listening)"}</button>${h.listening ? `<small>Este homework é de Listening: anexe o áudio.</small>` : ""}`}
+            </div>`}
             ${h.erros.length ? `<b style="display:block;margin-top:8px;color:var(--err);font-size:.88rem">Não será importado:</b><ul class="imp-errors">${h.erros.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}
           </div>
         </div>`).join("");
@@ -150,6 +155,24 @@ if (p) {
     renderImport();
     dlg.showModal();
   });
+  // Listening: anexar o áudio a um homework específico da lista
+  let audioPara = null;
+  const audIn = Object.assign(document.createElement("input"), { type: "file", accept: "audio/*,.mp3,.m4a,.wav", hidden: true });
+  document.body.append(audIn);
+  $("imp-body").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-aud-tirar]");
+    if (t) { const h = pacote[Number(t.dataset.audTirar)]; h.arquivo = null; h.duracaoTxt = ""; renderImport(); return; }
+    const b = e.target.closest("[data-aud]");
+    if (b) { audioPara = Number(b.dataset.aud); audIn.click(); }
+  });
+  audIn.addEventListener("change", async () => {
+    const f = audIn.files?.[0]; audIn.value = ""; if (!f || audioPara == null) return;
+    const h = pacote[audioPara];
+    const { duracao } = await import("../lib/audios-api.js");
+    const s2 = await duracao(f);
+    h.arquivo = f; h.listening = true; h.duracaoTxt = s2 ? `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, "0")}` : "";
+    renderImport();
+  });
   $("imp-body").addEventListener("change", (e) => {
     if (e.target.id === "imp-all") $("imp-body").querySelectorAll("input[data-i]").forEach((c) => (c.checked = e.target.checked));
     atualizarBotao();
@@ -159,13 +182,20 @@ if (p) {
 
   $("imp-go").addEventListener("click", async () => {
     const lista = selecionados();
+    const semAudio = lista.filter((h) => h.listening && !h.arquivo && !h.audio);
+    if (semAudio.length && !confirm(`${semAudio.map((h) => `“${h.titulo}”`).join(", ")} ${semAudio.length === 1 ? "parece ser" : "parecem ser"} de Listening e ${semAudio.length === 1 ? "está" : "estão"} sem áudio. Importar mesmo assim? (Dá para anexar depois, no editor.)`)) return;
     const btn = $("imp-go");
     btn.disabled = true;
     let ok = 0;
     try {
       for (const h of lista) {
         btn.innerHTML = `<span class="spin"></span>Importando ${ok + 1} de ${lista.length}…`;
-        await salvar({ titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, publicado: false }, h.questoes);
+        let audio = h.audio || null;
+        if (h.arquivo) {
+          const { enviarAudio } = await import("../lib/audios-api.js");
+          audio = await enviarAudio(h.arquivo, { aoProgresso: (a, n) => { btn.innerHTML = `<span class="spin"></span>Enviando o áudio de “${esc(h.titulo)}”… ${Math.round((a / n) * 100)}%`; } });
+        }
+        await salvar({ titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, audio, transcricao: h.transcricao, publicado: false }, h.questoes);
         ok++;
       }
       dlg.close();

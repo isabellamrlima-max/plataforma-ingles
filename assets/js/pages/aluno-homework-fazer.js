@@ -1,6 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, setUnsaved } from "../lib/core.js";
 import { carregarParaFazer, enviarRespostas, lerRascunho, salvarRascunho, apagarRascunho, pontosDaCorrecao } from "../lib/homework-api.js";
-import { esc, icon, renderQuestao, wireQuestoes, lerTodas, mostrarCorrecao, preencherRespostas } from "../lib/questoes.js";
+import { esc, icon, renderQuestao, wireQuestoes, lerTodas, mostrarCorrecao, preencherRespostas, blocoListening } from "../lib/questoes.js";
+import { prepararAudios } from "../lib/audios-api.js";
 
 setTitle("Homework");
 registerSW();
@@ -119,7 +120,8 @@ function avisoTopo() {
 async function draw({ semRascunho = false } = {}) {
   sent = false;
   $("result").hidden = true;
-  $("questions").innerHTML = hw.questoes.map((q, n, l) => renderQuestao(q, n + 1, l[n - 1])).join("");
+  $("questions").innerHTML = blocoListening(hw) + hw.questoes.map((q, n, l) => renderQuestao(q, n + 1, l[n - 1])).join("");
+  prepararAudios($("questions"));
   $("btn-send").disabled = false;
   $("btn-send").textContent = "Enviar respostas";
 

@@ -2113,3 +2113,13 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 .q-transcricao p { margin: 8px 0 0; line-height: 1.55; }
 .support-audio { display: grid; gap: 6px; margin-top: 10px; }
 .support-audio label { font-size: .85rem; font-weight: 600; }
+.hw-listening { padding: 14px 16px; margin: 0 0 16px; border-radius: 18px; background: #fbefec; border: 1px solid #f0d6d0; }
+.hw-listening .q-audio { margin: 8px 0 0; background: #fff; }
+.hw-listening-tit { margin: 0; font-weight: 600; color: #7a5a53; font-size: .92rem; }
+.q-audio-erro { color: var(--err); width: 100%; }
+.imp-audio { margin-top: 8px; font-size: .86rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.imp-audio .add-row { margin: 0; }
+.imp-audio.falta small { color: #9a5b12; width: 100%; }
+.imp-audio.falta .add-row { border-color: #e0a43a; }
+.hw-audio-linha { display: grid; gap: 8px; }
+.hw-audio-acoes { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle, setUns
 import { NIVEIS, listarTodos, carregarParaEditar, salvar, enviarImagem, imgSrc, resolverImagens } from "../lib/homework-api.js";
 import {
   TIPOS, esc, icon, blankFonte, parseLacunas, validar, compilar, corrigirLocal,
-  renderQuestao, wireQuestoes, lerTodas, mostrarCorrecao,
+  renderQuestao, wireQuestoes, lerTodas, mostrarCorrecao, playerAudio, blocoListening,
 } from "../lib/questoes.js";
 
 setTitle("Editor de homework");
@@ -13,7 +13,7 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.rando
 const p = await requireRole("professora");
 
 // ---------- Estado ----------
-let hw = { id: null, titulo: "", nivel: NIVEIS[1], conteudo: "", instrucoes: "", publicado: false };
+let hw = { id: null, titulo: "", nivel: NIVEIS[1], conteudo: "", instrucoes: "", audio: null, transcricao: "", publicado: false };
 let qs = []; // { id, tipo, enunciado, fonte, imagem, erro }
 let dirty = false;
 let savedAt = null;
@@ -271,6 +271,7 @@ function lerMeta() {
   hw.nivel = $("m-nivel").value;
   hw.conteudo = $("m-conteudo").value.trim();
   hw.instrucoes = $("m-inst").value.trim();
+  hw.transcricao = hw.audio ? $("m-trans").value.trim() : "";
 }
 
 async function save(publicado) {
@@ -319,10 +320,11 @@ function openPreview() {
   const skipped = qs.length - preview.length;
   $("pv-title").textContent = hw.titulo || "Sem título";
   $("pv-body").innerHTML =
-    (hw.instrucoes ? `<p class="hello-sub" style="margin:0">${esc(hw.instrucoes)}</p>` : "") +
+    (hw.instrucoes ? `<p class="hello-sub" style="margin:0">${esc(hw.instrucoes)}</p>` : "") + blocoListening(hw) +
     (skipped ? `<div class="alert info show">${skipped} questão(ões) incompleta(s) não aparece(m) na prévia.</div>` : "") +
     (preview.length ? preview.map((q, n, l) => renderQuestao(q, n + 1, l[n - 1])).join("") : `<div class="q-empty"><b>Nada para mostrar</b>Complete pelo menos uma questão.</div>`);
   $("pv-check").disabled = !preview.length;
+  import("../lib/audios-api.js").then((m) => m.prepararAudios($("pv-body"))).catch(() => {});
   $("preview").showModal();
 }
 wireQuestoes($("pv-body"));
@@ -342,7 +344,7 @@ if (p) {
   if (id) {
     try {
       const h = await carregarParaEditar(id);
-      hw = { id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes || "", publicado: h.publicado };
+      hw = { id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes || "", audio: h.audio || null, transcricao: h.transcricao || "", publicado: h.publicado };
       qs = (h.questoes || []).map((q) => ({
         id: q.id, tipo: q.tipo, enunciado: q.enunciado || "",
         fonte: structuredClone(q.gabarito?.fonte || blankFonte(q.tipo)),
@@ -359,7 +361,29 @@ if (p) {
   $("m-nivel").value = hw.nivel;
   $("m-conteudo").value = hw.conteudo;
   $("m-inst").value = hw.instrucoes;
-  ["m-titulo", "m-nivel", "m-conteudo", "m-inst"].forEach((k) => $(k).addEventListener("input", markDirty));
+  $("m-trans").value = hw.transcricao || "";
+  ["m-titulo", "m-nivel", "m-conteudo", "m-inst", "m-trans"].forEach((k) => $(k).addEventListener("input", markDirty));
+  // ---------- Listening: áudio do homework inteiro ----------
+  const pintarAudio = () => {
+    $("m-audio-linha").innerHTML = hw.audio
+      ? `${playerAudio(hw.audio)}<div class="hw-audio-acoes"><button class="add-row" type="button" data-aud="trocar">${icon("upload")}Trocar áudio</button><button class="add-row" type="button" data-aud="tirar">${icon("x")}Tirar áudio</button></div>`
+      : `<button class="add-row" type="button" data-aud="trocar">${icon("upload")}Anexar áudio (MP3)</button>`;
+    $("m-trans").hidden = !hw.audio;
+    import("../lib/audios-api.js").then((m) => m.prepararAudios($("m-audio-linha"))).catch(() => {});
+  };
+  pintarAudio();
+  $("m-audio-linha").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-aud]"); if (!b) return;
+    if (b.dataset.aud === "tirar") { if (confirm("Tirar o áudio deste homework?")) { hw.audio = null; markDirty(); pintarAudio(); } return; }
+    $("m-audio-file").click();
+  });
+  $("m-audio-file").addEventListener("change", async (e) => {
+    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    $("m-audio-linha").innerHTML = `<p class="hint">Enviando o áudio…</p>`;
+    try { const { enviarAudio } = await import("../lib/audios-api.js"); hw.audio = await enviarAudio(f, { aoProgresso: (i, n) => { $("m-audio-linha").innerHTML = `<p class="hint">Enviando o áudio… ${Math.round((i / n) * 100)}%</p>`; } }); markDirty(); toast("Áudio anexado. Salve o homework."); }
+    catch (err) { toast(err?.message || friendlyError(err)); }
+    pintarAudio();
+  });
 
   // sugestões de conteúdo já usados
   listarTodos().then((l) => {
