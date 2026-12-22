@@ -49,6 +49,7 @@ if (p) {
       const ativas = aulas.filter((a) => a.status !== "cancelada")
         .sort((a, b) => (a.status === "agendada" ? 0 : 1) - (b.status === "agendada" ? 0 : 1) || a.hora.localeCompare(b.hora));
       const alerta = (uid, aula) => {
+        if (String(uid).startsWith("ext_")) return `<span class="tag ext">Aluno externo</span>`; // não tem pacote no app
         const r = fin.porAluno[uid];
         if (r?.mensal) return r.pendente ? `<span class="tag bad">Mensalidade em atraso</span>` : "";
         if (!r || r.situacao === "sem") return `<span class="tag bad">Sem pacote</span>`;
