@@ -3,7 +3,7 @@
 // perfil, nível, e todas as tentativas de homework com acertos e erros.
 // ============================================================
 import { DEMO, store } from "./core.js";
-import { fb, iso } from "./firebase.js";
+import { fb, iso, chamarFuncao } from "./firebase.js";
 import { gabDoBanco, carregarImagens, resolverImagens, demo } from "./homework-api.js";
 
 const media = (l) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : null);
@@ -190,15 +190,13 @@ export async function limparHistorico(uid, { homework = false, aulas = false, fi
   return { apagados: ops.length };
 }
 
-/** Exclui o aluno: todo o histórico, o perfil e o convite. Ele perde o acesso. */
+/**
+ * Exclui o aluno por completo. O histórico sai daqui; o resto (login, avisos no celular, cartão com
+ * nome e foto, @, acessos, comentários, convite e, por último, o perfil) sai pelo servidor.
+ * Se falhar no meio, o perfil continua lá e é só tentar de novo.
+ */
 export async function excluirAluno(uid) {
   if (DEMO) return;
   await limparHistorico(uid, { homework: true, aulas: true, financeiro: true });
-  const { fs, F } = await fb();
-  const perfil = await F.getDoc(F.doc(fs, "perfis", uid));
-  const conviteId = perfil.exists() ? perfil.data().convite : null;
-  const b = F.writeBatch(fs);
-  if (conviteId) b.delete(F.doc(fs, "convites", conviteId));
-  b.delete(F.doc(fs, "perfis", uid));
-  await b.commit();
+  await chamarFuncao("excluirAlunoTudo", { uid }, 120000);
 }

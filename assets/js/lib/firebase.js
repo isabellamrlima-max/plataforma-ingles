@@ -68,11 +68,11 @@ export function fb() {
 }
 
 /** Chama uma função do servidor (Cloud Functions, região de São Paulo). */
-export async function chamarFuncao(nome, dados = {}) {
+export async function chamarFuncao(nome, dados = {}, timeout = 30000) {
   const base = await fb();
   if (!base) throw new Error("Indisponível no modo demonstração.");
   const Fn = await import(`${SDK}/firebase-functions.js`);
-  const r = await Fn.httpsCallable(Fn.getFunctions(base.app, "southamerica-east1"), nome, { timeout: 30000 })(dados);
+  const r = await Fn.httpsCallable(Fn.getFunctions(base.app, "southamerica-east1"), nome, { timeout })(dados);
   return r.data;
 }
 

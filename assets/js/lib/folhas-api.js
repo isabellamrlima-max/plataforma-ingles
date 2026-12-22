@@ -333,7 +333,7 @@ async function apagar(ids) {
     const [est, imgs] = await Promise.all([F.getDocs(F.collection(fs, "folhas", id, "estado")), F.getDocs(F.collection(fs, "folhas", id, "imagens"))]);
     const b = F.writeBatch(fs);
     [...est.docs, ...imgs.docs].forEach((d) => b.delete(d.ref));
-    b.delete(F.doc(fs, "folhas", id, "presenca", "aluno"));
+    for (const quem of ["aluno", "professora", "video", "aula"]) b.delete(F.doc(fs, "folhas", id, "presenca", quem));
     b.delete(F.doc(fs, "folhas", id));
     await b.commit();
   }
