@@ -138,10 +138,17 @@
         <input class="input" id="pg-video" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
         <p class="hint">O vídeo ocupa a página inteira. Na aula, você dá o play e o aluno assiste junto.</p>
       </div>
-      <div class="field">
-        <label for="pg-onde">Onde ela entra</label>
-        <select class="input" id="pg-onde"><option value="atual" id="pg-onde-atual">Depois da página atual</option><option value="fim">No final do Board</option></select>
+      <div class="pg-lugar">
+        <div class="field">
+          <label for="pg-onde">Onde ela entra</label>
+          <select class="input" id="pg-onde"><option value="depois">Depois da página</option><option value="antes">Antes da página</option><option value="fim">No final do Board</option></select>
+        </div>
+        <div class="field" id="pg-qual-campo">
+          <label for="pg-qual">Número</label>
+          <input class="input" id="pg-qual" type="number" inputmode="numeric" min="1" step="1" autocomplete="off">
+        </div>
       </div>
+      <p class="hint" id="pg-resumo" aria-live="polite"></p>
       <div class="alert" id="pg-alert" role="alert"></div>
     </div>
     <div class="sheet-foot">

@@ -69,13 +69,31 @@ if (p && mat) {
   // ---------- páginas em branco / página de vídeo ----------
   const dlgPg = $("dlg-pg");
   let pgVideo = false;
+  // posição que a página nova vai ocupar (1 = primeira), ou null se o número não existe no Board
+  const novaPos = () => {
+    const total = mat.paginasDados.length, onde = $("pg-onde").value, num = Number($("pg-qual").value);
+    if (onde === "fim") return total + 1;
+    return Number.isInteger(num) && num >= 1 && num <= total ? num + (onde === "depois" ? 1 : 0) : null;
+  };
+  const pintarLugar = () => {
+    const total = mat.paginasDados.length, pos = novaPos();
+    $("pg-qual-campo").hidden = $("pg-onde").value === "fim";
+    $("pg-resumo").textContent = pos ? `A página nova será a ${pos} de ${total + 1}.` : `Digite um número de 1 a ${total}.`;
+    if (pos) $("pg-alert").className = "alert";
+  };
+  $("pg-onde").addEventListener("change", pintarLugar);
+  $("pg-qual").addEventListener("input", pintarLugar);
+  $("pg-qual").addEventListener("focus", () => $("pg-qual").select());
   const abrirPg = (video) => {
     pgVideo = video;
     $("pg-titulo").textContent = video ? "Página de vídeo" : "Página em branco";
     $("pg-video-campo").hidden = !video;
     $("pg-video").value = "";
     $("pg-alert").className = "alert";
-    $("pg-onde-atual").textContent = `Depois da página ${lousa.posDe(lousa.paginaVisivel())} (a que está na tela)`;
+    $("pg-onde").value = "depois";
+    $("pg-qual").max = mat.paginasDados.length;
+    $("pg-qual").value = lousa.posDe(lousa.paginaVisivel()) || 1; // começa na página que está na tela
+    pintarLugar();
     dlgPg.showModal();
     if (video) setTimeout(() => $("pg-video").focus(), 50);
   };
@@ -86,9 +104,11 @@ if (p && mat) {
     e.preventDefault();
     const url = $("pg-video").value.trim();
     if (pgVideo && !ytInfo(url)) { $("pg-alert").className = "alert err show"; $("pg-alert").textContent = "Cole o link de um vídeo do YouTube (ex.: https://youtu.be/…)."; return; }
+    const pos = novaPos();
+    if (!pos) { $("pg-alert").className = "alert err show"; $("pg-alert").textContent = `Esta página não existe. Digite um número de 1 a ${mat.paginasDados.length}.`; $("pg-qual").focus(); return; }
     $("pg-ok").disabled = true;
     try {
-      const pg = await adicionarPaginaBranca(mat, { depoisDe: $("pg-onde").value === "fim" ? null : lousa.paginaVisivel(), video: pgVideo ? url : null });
+      const pg = await adicionarPaginaBranca(mat, { pos, video: pgVideo ? url : null });
       try { sessionStorage.setItem("ispeak-ir-pagina", String(pg.n)); } catch {}
       toast(pgVideo ? "Página de vídeo acrescentada." : "Página em branco acrescentada.");
       setTimeout(() => location.reload(), 500);

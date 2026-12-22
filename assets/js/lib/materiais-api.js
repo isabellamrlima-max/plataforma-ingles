@@ -279,15 +279,15 @@ export function paginaBranca(n, ordem, video = null) {
 
 /**
  * Acrescenta uma página em branco ao Board original.
- * depoisDe = n da página depois da qual ela entra (null = no final). video = link do YouTube (página de vídeo).
+ * pos = lugar que ela vai ocupar, contando como aparece na tela (1 = primeira; null = no final). video = link do YouTube (página de vídeo).
  * Devolve a página criada.
  */
-export async function adicionarPaginaBranca(mat, { depoisDe = null, video = null } = {}) {
+export async function adicionarPaginaBranca(mat, { pos = null, video = null } = {}) {
   const l = ordenar(mat.paginasDados);
   const n = Math.max(0, ...l.map((p) => p.n)) + 1;
-  const i = depoisDe == null ? l.length - 1 : l.findIndex((p) => p.n === depoisDe);
-  const ant = l[i], prox = l[i + 1];
-  const ordem = !ant ? 1 : !prox ? ordemDe(ant) + 1 : (ordemDe(ant) + ordemDe(prox)) / 2;
+  const i = pos == null ? l.length : Math.min(Math.max(pos, 1), l.length + 1) - 1;
+  const ant = l[i - 1], prox = l[i];
+  const ordem = !ant ? (prox ? ordemDe(prox) - 1 : 1) : !prox ? ordemDe(ant) + 1 : (ordemDe(ant) + ordemDe(prox)) / 2;
   const pg = paginaBranca(n, ordem, video);
   const total = l.length + 1;
   if (DEMO) {
