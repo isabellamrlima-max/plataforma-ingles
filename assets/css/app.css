@@ -772,7 +772,7 @@ a.btn { text-decoration: none; }
 .pk-card.is-pending { border-color: var(--err); }
 .pk-card.is-empty strong { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; }
 .pk-card.is-empty .hint { margin: 0; }
-.pk-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pk-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .pk-count { display: flex; align-items: baseline; gap: 8px; }
 .pk-count b { font-family: var(--serif); font-size: 2.3rem; font-weight: 500; line-height: 1; }
 .pk-count span { color: var(--ink-2); font-size: .92rem; }
@@ -800,7 +800,7 @@ a.btn { text-decoration: none; }
 .fin-toolbar { margin-bottom: 14px; overflow-x: auto; }
 .fin-toolbar .chips { flex-wrap: nowrap; }
 .chip { white-space: nowrap; }
-.fin-list { display: grid; gap: 14px; }
+.fin-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (min-width: 1000px) { #list.fin-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 .fin-list.narrow { max-width: 760px; }
 .fin-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; display: grid; gap: 12px; }
@@ -2135,3 +2135,8 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 .imp-audio.falta .add-row { border-color: #e0a43a; }
 .hw-audio-linha { display: grid; gap: 8px; }
 .hw-audio-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* celular estreito: um cartão nunca deixa a página mais larga que a tela (isso empurrava as janelas para fora) */
+.dash > *, .side > *, .fin-card > *, .pk-card, .pk-card > * { min-width: 0; }
+.dash, .side, .fin-card, .pk-card { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .dash { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
