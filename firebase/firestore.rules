@@ -283,6 +283,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['calendar_id', 'atualizado_em'])
         && texto(request.resource.data.calendar_id, 300);
     }
+    // Aniversários: alunos que a teacher já tirou do aviso (uid → ano)
+    match /config/aniversarios {
+      allow get: if professora();
+      allow create, update: if professora()
+        && request.resource.data.keys().hasOnly(['dispensados', 'atualizado_em'])
+        && request.resource.data.dispensados is map && request.resource.data.dispensados.size() <= 500;
+    }
     // Alunos sem acesso ao app (só aparecem na Agenda da professora)
     match /externos/{id} {
       allow get, list: if professora();

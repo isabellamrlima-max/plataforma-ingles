@@ -59,7 +59,7 @@ export async function instalarSininho(perfil) {
   bar.classList.add("has-bell");
 
   const btn = wrap.querySelector(".bell"), panel = wrap.querySelector(".bell-panel"), count = wrap.querySelector(".bell-count");
-  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null, falas = [], aulasHw = [], envios = [];
+  let posts = [], novos = [], dicas = [], boards = [], correcoes = [], pagamento = null, falas = [], aulasHw = [], envios = [], aniversarios = [];
   // junta dicas/avisos e Boards; o número conta o que chegou depois da última leitura
   const juntar = () => {
     const itensBoard = visiveisAoAluno(boards).filter((f) => !f.importado).map((f) => ({
@@ -92,11 +92,17 @@ export async function instalarSininho(perfil) {
         });
       }
     }
-    posts = [...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr, ...itensFala, ...itensHw].sort((a, b) => (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
-    novos = naoLidos(posts.filter((x) => x.tipo !== "pagamento"), perfil);
+    // teacher: aniversário de aluno hoje — fica em destaque até ela tirar o aviso (nas Pendências)
+    const itensAniv = aniversarios.map((a) => ({
+      id: `aniv-${a.uid}`, tipo: "aniversario", publicado_em: new Date().toISOString(), uid: a.uid,
+      titulo: `Aniversário de ${a.nome}`, texto: `Faz ${a.idade} anos hoje. Quer parabenizar?`,
+    }));
+    posts = [...itensAniv, ...(pagamento ? [pagamento] : []), ...dicas, ...itensBoard, ...itensCorr, ...itensFala, ...itensHw].sort((a, b) => (b.tipo === "aniversario") - (a.tipo === "aniversario") || (b.tipo === "pagamento") - (a.tipo === "pagamento") || String(b.publicado_em).localeCompare(String(a.publicado_em)));
+    novos = naoLidos(posts.filter((x) => x.tipo !== "pagamento" && x.tipo !== "aniversario"), perfil);
   };
   const lerDicas = async () => {
     await Promise.all([
+      perfil.papel === "professora" ? import("./aniversarios-api.js").then((m) => m.aniversariosHoje()).then((l) => { aniversarios = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? postsPublicados().then((l) => { dicas = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasCorrecoes().then((l) => { correcoes = l; }).catch(() => {}) : null,
       perfil.papel === "aluno" ? minhasAulas(perfil.id).then((l) => { aulasHw = l; }).catch(() => {}) : null,
@@ -129,7 +135,7 @@ export async function instalarSininho(perfil) {
 
   const pintar = () => {
     vistos = lerVistos(perfil.id) || vistos;
-    const nBadge = novos.length + (pagamento ? 1 : 0);
+    const nBadge = novos.length + (pagamento ? 1 : 0) + aniversarios.length;
     count.hidden = !nBadge;
     count.textContent = nBadge > 9 ? "9+" : String(nBadge);
     btn.setAttribute("aria-label", novos.length ? `Notificações: ${novos.length} nova(s)` : "Notificações");
@@ -141,6 +147,17 @@ export async function instalarSininho(perfil) {
     wrap.querySelector(".bell-list").innerHTML = posts.length ? posts.slice(0, 30).map((p) => {
       const img = p.tipo === "tip" && p.imagem ? imgSrc(p.imagem) : "";
       const txt = previa(p.texto);
+      if (p.tipo === "aniversario") {
+        return `<a class="bell-item is-new" data-id="${esc(p.id)}" href="prof-pendencias.html">
+          <span class="bell-ico aniv" aria-hidden="true">🎂</span>
+          <span class="bell-txt">
+            <span class="bell-meta"><span class="bell-tag aniv">Aniversário</span>hoje<span class="bell-dot" aria-label="pendente"></span></span>
+            <b>${esc(p.titulo)}</b>
+            <span class="bell-prev">${esc(p.texto)}</span>
+            <span class="bell-btn">Parabenizar</span>
+          </span>
+        </a>`;
+      }
       if (p.tipo === "pagamento") {
         return `<a class="bell-item is-new" data-id="pagamento" href="aluno-financeiro.html">
           <span class="bell-ico pag"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#megaphone"/></svg></span>

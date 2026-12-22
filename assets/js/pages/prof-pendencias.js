@@ -8,6 +8,8 @@ import { nomeMesCurto } from "../lib/mensal-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { abrirCorrecao } from "../lib/correcao-ui.js";
 import { dispensar } from "../lib/envios-api.js";
+import { dispensarAniversario, parabens } from "../lib/aniversarios-api.js";
+import { ICONE_WHATS } from "../lib/whats-ui.js";
 
 setTitle("Pendências");
 registerSW();
@@ -32,6 +34,10 @@ async function carregar() {
     </section>` : "";
   const linha = (txt, acao) => `<div class="pend-item"><span>${txt}</span>${acao}</div>`;
   const html = [
+    bloco("🎂 Aniversário hoje", "Quer parabenizar? A mensagem já vai pronta no WhatsApp. Depois, tire o aviso.", g.aniversarios.map((a) =>
+      linha(`<b>${esc(a.nome)}</b>Faz ${a.idade} anos hoje`,
+        `<span class="pend-acoes"><a class="act btn-whats" target="_blank" rel="noopener" href="${esc(parabens(a))}">${ICONE_WHATS}Parabenizar</a>
+        <button class="act" type="button" data-aniv="${esc(a.uid)}">Tirar aviso</button></span>`))),
     bloco("Aulas sem presença", "Já passaram e ninguém marcou como dada ou falta.", g.encerrar.map((a) =>
       linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}`, `<button class="act act-forte" type="button" data-encerrar="${esc(a.id)}">${icon("check")}Encerrar</button>`))),
     bloco("Pedidos para remarcar", "O aluno respondeu à confirmação pedindo outro horário.", g.remarcar.map((a) =>
@@ -65,6 +71,8 @@ if (p) {
   try { alunos = await listarParaAgenda(); } catch {}
   await carregar();
   $("grupos").addEventListener("click", async (e) => {
+    const an = e.target.closest("[data-aniv]");
+    if (an) { an.disabled = true; try { await dispensarAniversario(an.dataset.aniv); toast("Aviso de aniversário tirado."); await carregar(); } catch (err) { toast(friendlyError(err)); an.disabled = false; } return; }
     const ds = e.target.closest("[data-dispensar]");
     if (ds) { ds.disabled = true; try { await dispensar(ds.dataset.dispensar, ds.dataset.uid, ds.dataset.hw); toast("Dispensado."); await carregar(); } catch (err) { toast(friendlyError(err)); ds.disabled = false; } return; }
     const c = e.target.closest("[data-corrigir]");

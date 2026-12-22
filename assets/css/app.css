@@ -2058,3 +2058,5 @@ body .is-apresentacao .lousa-pg { content-visibility: visible; } /* tela cheia: 
 .lu-ok { min-width: 240px; padding: 14px 40px; border: 0; border-radius: 999px; background: #eba3a3; color: #1e1b1b; font-family: var(--serif, "Bodoni Moda", serif); font-size: 1.35rem; font-weight: 600; cursor: pointer; transition: transform .15s, background .15s; }
 .lu-ok:hover { background: #f0b3b3; transform: translateY(-1px); }
 @media (max-width: 480px) { .levelup { padding: 28px 16px 24px; } .lu-arte { margin-right: 44px; margin-top: 4px; } .lu-bola { width: 42px; height: 42px; } .lu-bola svg { width: 20px; height: 20px; } .lu-trilha li + li::before { top: 20px; right: calc(50% + 20px); width: calc(100% - 40px); } .lu-ok { min-width: 0; width: 100%; } }
+.bell-ico.aniv { background: #fbe6e3; font-size: 1.15rem; display: grid; place-items: center; }
+.bell-tag.aniv { background: #fbe6e3; color: #a2564b; }

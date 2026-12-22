@@ -11,6 +11,7 @@ import { todasAsFolhas } from "./folhas-api.js";
 import { resumoGeral } from "./financeiro-api.js";
 import { listarTodos } from "./homework-api.js";
 import { listarEnvios, entregasPorAlunoHw, situacao } from "./envios-api.js";
+import { aniversariosHoje } from "./aniversarios-api.js";
 
 /** Homework enviado (fora da aula) com prazo vencido e ainda não feito. */
 async function enviosAtrasados(hoje) {
@@ -73,7 +74,7 @@ export async function marcarVisto(ids) {
 
 export async function calcularPendencias() {
   const hoje = hojeTexto();
-  let [agenda, consumidas, aulas, folhas, fin, feitos, corrigir, atrasados] = await Promise.all([
+  let [agenda, consumidas, aulas, folhas, fin, feitos, corrigir, atrasados, aniversarios] = await Promise.all([
     listarPeriodo(somarDias(hoje, -60), somarDias(hoje, 30)),
     aulasConsumidas(),
     listarAulas(),
@@ -82,6 +83,7 @@ export async function calcularPendencias() {
     homeworksFeitos().catch(() => []),
     aCorrigir().catch(() => []),
     enviosAtrasados(hoje).catch(() => []),
+    aniversariosHoje().catch(() => []),
   ]);
   const temTema = new Set(aulas.map((a) => a.id));
   // aulas só de alunos sem app (empresa): acontecem fora do app — não geram pendência
@@ -90,6 +92,8 @@ export async function calcularPendencias() {
   consumidas = consumidas.filter((g) => !soExternos(g));
   const porAluno = fin.porAluno;
   const grupos = {
+    // aluno fazendo aniversário hoje (até a teacher tirar o aviso)
+    aniversarios,
     // aula que já passou e ninguém marcou como dada ou falta
     encerrar: agenda.filter((g) => g.status === "agendada" && (g.data < hoje || (g.data === hoje && terminou(g)))),
     // aluno pediu para remarcar (pela confirmação)
