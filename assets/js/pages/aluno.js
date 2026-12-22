@@ -28,7 +28,7 @@ if (p) {
     box.innerHTML = avisos.map((x) => `
       <a class="aviso-card" href="aluno-tips.html#post-${x.id}">
         <span class="aviso-ico"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#megaphone"/></svg></span>
-        <div><small>Aviso da profa</small><h3>${x.titulo.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</h3><p class="aviso-resumo">${x.texto.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</p></div>
+        <div><small>Aviso da teacher</small><h3>${x.titulo.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</h3><p class="aviso-resumo">${x.texto.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</p></div>
       </a>`).join("");
     const novos = m.naoLidos(posts, p).filter((x) => x.tipo === "tip").length;
     if (novos) document.getElementById("tips-sub").textContent = novos === 1 ? "1 dica nova" : `${novos} dicas novas`;
