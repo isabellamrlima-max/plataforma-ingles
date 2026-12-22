@@ -2006,7 +2006,7 @@ body.aovivo .shell { padding-top: 14px; }
 /* ---------- Páginas em branco (montagem do Board) ---------- */
 .mat-paginas-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
 .mat-paginas-acoes .hint { margin: 0; }
-.mat-paginas-acoes .btn { width: auto; }
+.mat-paginas-acoes .btn { width: auto; padding: 0 26px; }
 .pg-lugar { display: flex; gap: 12px; }
 .pg-lugar .field { flex: 1; min-width: 0; }
 .pg-lugar #pg-qual-campo { flex: 0 0 96px; }
