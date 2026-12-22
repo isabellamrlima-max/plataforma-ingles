@@ -153,7 +153,14 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
     aoFim();
   })());
   let desligarLeve = null;
-  call.on("joined-meeting", () => { aoEntrar(); if (leve && !desligarLeve) desligarLeve = leve.otimizar(call, D, { prof, aoAviso }); });
+  // grade (rostos grandes) e não "palco": com a sala de espera, o join() volta antes de a pessoa entrar,
+  // então a grade é pedida de novo quando ela entra de fato (e mais duas vezes, até o layout assentar)
+  const grade = () => { try { call.setActiveSpeakerMode(false); } catch {} };
+  call.on("joined-meeting", () => {
+    aoEntrar(); grade(); setTimeout(grade, 1200); setTimeout(grade, 4000);
+    if (leve && !desligarLeve) desligarLeve = leve.otimizar(call, D, { prof, aoAviso });
+  });
+  call.on("participant-joined", () => setTimeout(grade, 600));
   call.on("left-meeting", () => fim());
   // aluno: a teacher (dona da sala) saiu e não voltou em 20 s (ex.: não foi só a internet) → sai junto.
   // Quando ela encerra de propósito, a sala é apagada e o Daily já tira todo mundo na hora.
