@@ -1,0 +1,26 @@
+# Toda segunda: confere se as bibliotecas do app têm falha de segurança conhecida (scripts/bibliotecas.mjs).
+# Se achar algo grave, a teacher recebe um e-mail. Dá para rodar na hora em Actions → Conferir bibliotecas.
+name: Conferir bibliotecas
+on:
+  schedule:
+    - cron: "23 13 * * 1"     # 13:23 UTC de segunda = 10:23 em Brasília
+  push:                        # mudou o robô ou alguma versão: só testa, sem e-mail
+    paths: ["scripts/bibliotecas.mjs", "scripts/package.json", "functions/package.json", ".github/workflows/bibliotecas.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: scripts
+      - run: node bibliotecas.mjs
+        working-directory: scripts
+        env:
+          SO_TESTAR: ${{ github.event_name == 'push' && '1' || '0' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ github.event_name != 'push' && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
+          RESEND_API_KEY: ${{ github.event_name != 'push' && secrets.RESEND_API_KEY || '' }}

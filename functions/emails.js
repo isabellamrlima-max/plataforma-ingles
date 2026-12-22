@@ -87,6 +87,40 @@ export function emailAula(tipo, aluno, aula, link, respostas = null) {
   return { assunto: assuntos[tipo], html, texto, anexos: [{ filename: tipo === "cancelada" ? "aula-cancelada.ics" : "aula.ics", content: Buffer.from(anexo).toString("base64"), content_type: "text/calendar" }] };
 }
 
+/** Teacher: a conta dela entrou num aparelho que nunca tinha entrado. */
+export function emailLoginNovo(perfil, aparelho, quando) {
+  const h = quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const url = `${SITE}perfil.html`;
+  return {
+    assunto: "Sua conta ISpeak entrou em um aparelho novo",
+    html: moldura({
+      preheader: `${aparelho}, ${h}`, titulo: "Login em um aparelho novo",
+      paragrafos: [`Olá, ${esc(primeiro(perfil?.nome))}! Sua conta de teacher acabou de entrar em um aparelho que ainda não conhecíamos.`,
+        "<b>Foi você?</b> Então não precisa fazer nada.",
+        "<b>Não foi você?</b> Primeiro troque a senha: na tela de entrada, toque em “Esqueci minha senha”. Depois abra Meu perfil e toque em “Sair de todos os aparelhos”."],
+      detalhes: [["Aparelho", esc(aparelho)], ["Quando", esc(`${h} (Brasília)`)]],
+      botoes: [{ texto: "Abrir meu perfil", url }],
+      rodape: "Aviso de segurança automático do app ISpeak. Navegar em janela anônima ou limpar os dados do navegador também conta como aparelho novo.",
+    }),
+    texto: `Sua conta de teacher entrou em um aparelho novo.\n\nAparelho: ${aparelho}\nQuando: ${h} (Brasília)\n\nFoi você? Não precisa fazer nada.\nNão foi você? Primeiro troque a senha em "Esqueci minha senha", na tela de entrada. Depois abra ${url} e toque em "Sair de todos os aparelhos".`,
+  };
+}
+
+/** Robô semanal: falhas conhecidas nas bibliotecas. itens = [{ onde, pacote, gravidade, titulo, url }] */
+export function emailBibliotecas(itens) {
+  const n = itens.length, t = `${n} ${n === 1 ? "falha conhecida" : "falhas conhecidas"} nas bibliotecas do app`;
+  return {
+    assunto: `ISpeak: ${t}`,
+    html: moldura({
+      preheader: "O robô de segurança encontrou algo para atualizar", titulo: "Bibliotecas para atualizar",
+      paragrafos: [`A verificação semanal encontrou ${t}. Isso não significa que o app foi invadido: é um aviso para atualizar.`, "Encaminhe este e-mail para quem cuida do app."],
+      detalhes: itens.slice(0, 15).map((i) => [i.pacote, `${esc(i.titulo)}<br><span style="color:#6b625b;font-size:13px">${esc(i.onde)} · gravidade ${esc(i.gravidade)}${i.url ? ` · <a href="${esc(i.url)}" style="color:#1c1917">detalhes</a>` : ""}</span>`]),
+      rodape: "Aviso de segurança automático do app ISpeak. Repete toda semana até a biblioteca ser atualizada.",
+    }),
+    texto: `${t}\n\n${itens.map((i) => `- ${i.pacote} (${i.onde}, ${i.gravidade}): ${i.titulo} ${i.url || ""}`).join("\n")}\n\nEncaminhe para quem cuida do app.`,
+  };
+}
+
 /** Envia pelo Resend. Devolve o id do e-mail, ou null se não há chave. */
 export async function enviarEmail({ para, assunto, html, texto, anexos = [], responderPara = null, chave = process.env.RESEND_API_KEY, idem = null }) {
   if (!chave) return null;

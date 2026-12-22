@@ -78,3 +78,10 @@ test("mensalidade: aluno sem plano mensal ou mexendo na de outro é recusado", a
 test("teacher marca como pago com qualquer valor", async () => {
   await deixa(setDoc(doc(db("prof"), "mensalidades/ana_2026-12"), { aluno: "ana", mes: "2026-12", valor: 200, pago: true, pago_em: agora(), aviso_pagamento: null }));
 });
+test("sair de todos os aparelhos: login antigo da teacher perde o acesso na hora; o novo entra", async () => {
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "perfis/prof"), { sessoes_desde: 1000 }));
+  const com = (t) => env.authenticatedContext("prof", { email: "prof@ex.com", auth_time: t }).firestore();
+  await nega(getDoc(doc(com(999), "perfis/ana"))); await deixa(getDoc(doc(com(1000), "perfis/ana")));
+  await nega(updateDoc(doc(com(1000), "perfis/prof"), { sessoes_desde: 0 }));       // nem ela muda pelo app
+  await nega(getDoc(doc(com(1000), "seguranca/prof")));                               // lista só no servidor
+});

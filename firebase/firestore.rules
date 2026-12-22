@@ -17,7 +17,9 @@ service cloud.firestore {
     function professora() {
       return logado()
         && exists(/databases/$(database)/documents/perfis/$(request.auth.uid))
-        && meuPerfil().data.papel == 'professora';
+        && meuPerfil().data.papel == 'professora'
+        // "Sair de todos os aparelhos": login feito antes disso não vale mais
+        && request.auth.token.auth_time >= meuPerfil().data.get('sessoes_desde', 0);
     }
     // Tem conta E perfil no app. Só ter login não basta: quem foi excluído (ou criou um login por fora)
     // continua "logado", mas não tem perfil — e não pode ver Boards, colegas, comentários nem a chave Pix.

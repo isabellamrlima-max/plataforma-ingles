@@ -2,7 +2,7 @@
 name: Testar regras do Firestore
 on:
   push:
-    paths: ["firebase/**", "functions/excluir.js", ".github/workflows/regras.yml"]
+    paths: ["firebase/**", "functions/excluir.js", "functions/seguranca.js", ".github/workflows/regras.yml"]
 permissions:
   contents: read
 jobs:

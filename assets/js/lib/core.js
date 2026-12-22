@@ -51,6 +51,8 @@ export async function getProfile() {
   const snap = await F.getDoc(F.doc(fs, "perfis", user.uid));
   if (!snap.exists()) return null;
   const d = snap.data();
+  // "Sair de todos os aparelhos": login feito antes disso não vale mais neste aparelho
+  if (d.sessoes_desde && !(await import("./seguranca-api.js").then((m) => m.sessaoVale(user, d.sessoes_desde)))) { await auth.signOut(); return null; }
   return { ...d, id: user.uid, criado_em: iso(d.criado_em) };
 }
 
@@ -91,6 +93,8 @@ export async function requireRole(papel) {
   }).catch(() => {});
   // Relatórios da teacher: registra que o aluno abriu o app (uma vez por abertura)
   if (p.papel === "aluno") import("./acessos-api.js").then((m) => m.registrarAcesso(p)).catch(() => {});
+  // Teacher: avisa por e-mail quando a conta entra num aparelho que nunca entrou
+  if (p.papel === "professora") import("./seguranca-api.js").then((m) => m.registrarAparelho(p)).catch(() => {});
   // Aluno com pagamento pendente: faixa de aviso no topo de todas as páginas
   if (p.papel === "aluno") import("./financeiro-api.js").then((m) => m.avisoPendencia(p)).catch(() => {});
   // Sininho: aluno (Tips, Avisos, Boards, correções, comentários); professora (quando é marcada ou respondida)

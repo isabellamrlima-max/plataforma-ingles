@@ -17,6 +17,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import * as R from "./avisos.js";
 import { excluirPorCompleto } from "./excluir.js";
+import * as S from "./seguranca.js";
 
 const REGIAO = process.env.REGIAO || "southamerica-east1";
 setGlobalOptions({ region: REGIAO, maxInstances: 3, memory: "256MiB", timeoutSeconds: 60 });
@@ -37,6 +38,16 @@ async function pessoas() {
   s.forEach((d) => { const p = d.data(); nomes[d.id] = p.nome || ""; if (p.papel === "professora") teacher = d.id; else if (p.papel === "aluno") alunos.push(d.id); });
   cache = { em: Date.now(), teacher, alunos, nomes };
   return cache;
+}
+
+/** Só a teacher, e com um login que ainda vale (ver "Sair de todos os aparelhos"). Devolve o perfil dela. */
+async function soTeacher(req, recusa) {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Entre no app de novo.");
+  const p = (await db.collection("perfis").doc(uid).get()).data();
+  if (p?.papel !== "professora") throw new HttpsError("permission-denied", recusa);
+  if (!S.sessaoVale(p, req.auth.token.auth_time)) throw new HttpsError("unauthenticated", "Este login foi encerrado. Entre no app de novo.");
+  return p;
 }
 
 // ---------- envio ----------
@@ -124,10 +135,7 @@ export const cortarFaturamento = onMessagePublished({ topic: "orcamento-ispeak",
 // ---------- Link de nova senha (a teacher manda pelo WhatsApp) ----------
 // Só a professora chama. Devolve o link do Firebase (vale ~1 h) e como o aluno entra.
 export const linkNovaSenha = onCall(comConta({ maxInstances: 2 }), async (req) => {
-  const quem = req.auth?.uid;
-  if (!quem) throw new HttpsError("unauthenticated", "Entre no app de novo.");
-  const eu = await db.collection("perfis").doc(quem).get();
-  if (eu.data()?.papel !== "professora") throw new HttpsError("permission-denied", "Só a teacher pode gerar o link.");
+  await soTeacher(req, "Só a teacher pode gerar o link.");
   const uid = String(req.data?.uid || "");
   if (!uid) throw new HttpsError("invalid-argument", "Escolha o aluno.");
   let user;
@@ -144,13 +152,38 @@ export const linkNovaSenha = onCall(comConta({ maxInstances: 2 }), async (req) =
   };
 });
 
+// ---------- Segurança da conta da teacher ----------
+/** O app chama uma vez por login: se o aparelho nunca entrou, a teacher recebe um e-mail. */
+export const registrarAparelho = onCall(comConta({ maxInstances: 1 }), async (req) => {
+  const p = await soTeacher(req, "Só para a conta da teacher.");
+  const { id, app } = req.data || {};
+  if (!S.codigoValido(id)) throw new HttpsError("invalid-argument", "Aparelho inválido.");
+  const uid = req.auth.uid, authTime = req.auth.token.auth_time;
+  const nome = S.nomeAparelho(String(req.rawRequest?.headers?.["user-agent"] || "").slice(0, 400), app === true);
+  try {
+    const r = await S.registrarAparelho({ db, uid, id, nome, authTime, avisar: async () => {
+      const m = E.emailLoginNovo(p, nome, new Date(authTime * 1000));
+      const env = await E.enviarEmail({ para: req.auth.token.email || p.email, assunto: m.assunto, html: m.html, texto: m.texto, idem: `login_${uid}_${id}_${authTime}` });
+      logger.info(`login novo da teacher: ${nome} (e-mail ${env || "não enviado: falta a chave"})`);
+    } });
+    return { ok: true, novo: r.novo };
+  } catch (err) { logger.error("registrar aparelho", err.message); throw new HttpsError("internal", "Não foi possível registrar o aparelho."); }
+});
+/** Encerra todos os logins da teacher, inclusive este. */
+export const sairDeTodosAparelhos = onCall(comConta({ maxInstances: 1 }), async (req) => {
+  await soTeacher(req, "Só para a conta da teacher.");
+  const id = S.codigoValido(req.data?.id) ? req.data.id : null;
+  try { await S.sairDeTodos({ db, auth: getAuth(), uid: req.auth.uid, id }); }
+  catch (err) { logger.error("sair de todos", err.message); throw new HttpsError("internal", "Não foi possível sair agora. Tente de novo em instantes."); }
+  logger.info("teacher saiu de todos os aparelhos");
+  return { ok: true };
+});
+
 // ---------- Excluir aluno por completo (login, avisos, cartão, @, acessos, comentários…) ----------
 export const excluirAlunoTudo = onCall(comConta({ maxInstances: 1, timeoutSeconds: 120 }), async (req) => {
-  const quem = req.auth?.uid;
-  if (!quem) throw new HttpsError("unauthenticated", "Entre no app de novo.");
-  if ((await db.collection("perfis").doc(quem).get()).data()?.papel !== "professora") throw new HttpsError("permission-denied", "Só a teacher pode excluir alunos.");
+  await soTeacher(req, "Só a teacher pode excluir alunos.");
   const uid = req.data?.uid;
-  if (typeof uid !== "string" || !/^[\w-]{4,128}$/.test(uid) || uid === quem) throw new HttpsError("invalid-argument", "Aluno inválido.");
+  if (typeof uid !== "string" || !/^[\w-]{4,128}$/.test(uid) || uid === req.auth.uid) throw new HttpsError("invalid-argument", "Aluno inválido.");
   try {
     const r = await excluirPorCompleto({ db, auth: getAuth(), FV: FieldValue, uid });
     cache.em = 0;
@@ -509,8 +542,8 @@ export const gcalDiario = onSchedule(comConta({ schedule: "every day 05:40", tim
 
 /** Teacher: liga o automático (troca o código do Google pela chave de renovação) e já sincroniza tudo. */
 export const gcalConectar = onCall(comConta({ maxInstances: 1, timeoutSeconds: 120 }), async (req) => {
-  const uid = req.auth?.uid;
-  if ((await db.collection("perfis").doc(uid || "-").get()).data()?.papel !== "professora") throw new HttpsError("permission-denied", "Só a teacher conecta o Google Agenda.");
+  await soTeacher(req, "Só a teacher conecta o Google Agenda.");
+  const uid = req.auth.uid;
   if (!process.env.GOOGLE_CLIENT_SECRET) throw new HttpsError("failed-precondition", "Falta configurar a chave do Google no servidor.");
   const code = String(req.data?.code || "");
   const conferirSo = !code && (await gcalAtivo()); // sem código: só confere tudo (já conectado)

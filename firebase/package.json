@@ -2,6 +2,6 @@
   "name": "ispeak-regras",
   "private": true,
   "type": "module",
-  "scripts": { "test": "firebase emulators:exec --config teste.json --project demo-ispeak --only firestore \"node --test --test-concurrency=1 regras.test.mjs excluir.test.mjs\"" },
+  "scripts": { "test": "firebase emulators:exec --config teste.json --project demo-ispeak --only firestore \"node --test --test-concurrency=1 regras.test.mjs excluir.test.mjs seguranca.test.mjs\"" },
   "devDependencies": { "firebase-admin": "^14.0.0", "@firebase/rules-unit-testing": "^5.0.0", "firebase": "^12.0.0", "firebase-tools": "^14.0.0" }
 }

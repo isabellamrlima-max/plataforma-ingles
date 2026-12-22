@@ -114,6 +114,18 @@ if (p) {
   $("logout").addEventListener("click", logout);
   $("btn-install").addEventListener("click", () => convidarInstalacao({ forcar: true }));
   $("btn-update").addEventListener("click", () => { $("btn-update").textContent = "Atualizando…"; forceUpdate(); });
+  if (p.papel === "professora") {
+    const dlg = $("dlg-sair"), al = $("st-alert"), ok = $("st-ok");
+    $("btn-sair-todos").hidden = false;
+    $("btn-sair-todos").addEventListener("click", () => { al.className = "alert"; dlg.showModal(); });
+    dlg.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));
+    $("f-sair").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      ok.disabled = true; ok.textContent = "Saindo…";
+      try { await (await import("../lib/seguranca-api.js")).sairDeTodos(); await logout(); }
+      catch (err) { al.className = "alert err show"; al.textContent = friendlyError(err); ok.disabled = false; ok.textContent = "Sair de todos"; }
+    });
+  }
   paint();
   fillForm();
 

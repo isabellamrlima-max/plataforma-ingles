@@ -58,6 +58,7 @@
       </dl>
       <button class="text-link app-update" type="button" id="btn-install">Instalar o app</button>
       <button class="text-link app-update" type="button" id="btn-update">Atualizar o app</button>
+      <button class="text-link app-update" type="button" id="btn-sair-todos" hidden>Sair de todos os aparelhos</button>
     </section>
 
     <!-- Dados do cadastro -->
@@ -114,6 +115,25 @@
     <span class="eyebrow">ISpeak by Isabella</span>
   </footer>
 </main>
+
+<!-- Teacher: encerrar todos os logins -->
+<dialog class="sheet" id="dlg-sair" aria-labelledby="st-title">
+  <form class="sheet-form" id="f-sair" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Segurança</span><h2 id="st-title">Sair de todos os aparelhos</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <p>Sua conta sai de <b>todos</b> os celulares e computadores, <b>inclusive deste</b>. Depois é só entrar de novo com seu e-mail e senha.</p>
+      <p class="hint">Se você perdeu um aparelho ou acha que alguém sabe sua senha, troque a senha antes: saia e toque em “Esqueci minha senha”. Não use durante uma aula: ela seria interrompida. Os avisos no celular precisam ser ativados de novo em cada aparelho.</p>
+      <div class="alert" id="st-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn danger-solid" type="submit" id="st-ok">Sair de todos</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- Câmera (computador) -->
 <dialog class="cam" id="cam">
