@@ -2161,3 +2161,5 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 .dash > *, .side > *, .fin-card > *, .pk-card, .pk-card > * { min-width: 0; }
 .dash, .side, .fin-card, .pk-card { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1000px) { .dash { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
+.feitos-fora { margin-top: 18px; }
+.feitos-fora summary { cursor: pointer; font-weight: 600; font-size: .92rem; color: var(--ink-2); padding: 8px 0; }

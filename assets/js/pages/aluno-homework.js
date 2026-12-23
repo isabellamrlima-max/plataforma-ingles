@@ -75,35 +75,40 @@ async function renderDaAula() {
     </a>`).join("");
 }
 
-// ---------- Enviados pela teacher (fora da aula) ----------
+// ---------- Enviados pela teacher (fora da aula): só o que falta fazer; feito, sai daqui ----------
+// (o que já foi feito fica na lista de baixo, em Situação → Feitos)
 async function renderEnviados() {
   let l = [], ent = {};
-  try { [l, ent] = await Promise.all([meusEnvios(p.id), entregasPorAlunoHw([p.id])]); } catch { return; }
+  try { [l, ent] = await Promise.all([meusEnvios(p.id), entregasPorAlunoHw([p.id])]); } catch { return []; }
   const d = new Date(), hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const ddmm = (s) => (s ? new Date(s.length === 10 ? s + "T12:00" : s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "");
-  const itens = l.map((e) => {
-    const hws = e.homeworks.map((h) => ({ ...h, s: situacao(e, p.id, h.id, ent, hoje) })).filter((h) => h.s.st !== "dispensado");
-    return { e, hws, falta: hws.filter((h) => h.s.st !== "feito").length };
-  }).filter((x) => x.hws.length)
-    // a fazer primeiro; os já feitos ficam por 30 dias
-    .filter((x) => x.falta || (Date.now() - new Date(x.e.criado_em)) < 30 * 864e5)
-    .sort((a, b) => (!!b.falta - !!a.falta) || b.e.criado_em.localeCompare(a.e.criado_em));
+  const todos = l.map((e) => ({ e, hws: e.homeworks.map((h) => ({ ...h, s: situacao(e, p.id, h.id, ent, hoje) })) }));
+  const itens = todos.map(({ e, hws }) => ({ e, hws: hws.filter((h) => h.s.st === "pendente" || h.s.st === "atrasado") }))
+    .filter((x) => x.hws.length).sort((a, b) => b.e.criado_em.localeCompare(a.e.criado_em));
   $("enviados").hidden = !itens.length;
-  $("enviados-lista").innerHTML = itens.map(({ e, hws, falta }) => `<article class="envio-card ${falta ? "" : "is-feito"}">
+  $("enviados-lista").innerHTML = itens.map(({ e, hws }) => `<article class="envio-card">
     <div class="envio-top"><span class="eyebrow">Enviado em ${ddmm(e.criado_em)}</span>
-      ${e.prazo ? `<span class="tag ${falta && e.prazo < hoje ? "bad" : falta ? "warn" : "done"}">${falta && e.prazo < hoje ? "Prazo vencido" : "Prazo"} ${ddmm(e.prazo)}</span>` : ""}</div>
+      ${e.prazo ? `<span class="tag ${e.prazo < hoje ? "bad" : "warn"}">${e.prazo < hoje ? "Prazo vencido" : "Prazo"} ${ddmm(e.prazo)}</span>` : ""}</div>
     ${e.mensagem ? `<p class="envio-msg">“${esc(e.mensagem)}” — Teacher</p>` : ""}
-    <div class="envio-go">${hws.map((h) => `<a class="btn btn-soft hw-go ${h.s.st === "feito" ? "is-feito" : ""}" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span>${h.s.st === "feito" ? `<span class="tag done">Feito ✓</span>` : `<span class="tag warn">A fazer</span>`}${icon("chev")}</a>`).join("")}</div>
+    <div class="envio-go">${hws.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span><span class="tag warn">A fazer</span>${icon("chev")}</a>`).join("")}</div>
   </article>`).join("");
   if (location.hash === "#enviados" && itens.length) $("enviados").scrollIntoView({ behavior: "smooth", block: "start" });
+  return todos.flatMap(({ hws }) => hws.filter((h) => h.s.st === "feito"));
+}
+/** Feito, mas de um nível que o aluno não vê na lista (a teacher mandou direto para ele): fica recolhido no fim da página. */
+function renderFeitosFora(feitos) {
+  const l = [...new Map(feitos.filter((h) => !all.some((x) => x.id === h.id)).map((h) => [h.id, h])).values()];
+  $("feitos-fora").hidden = !l.length;
+  $("feitos-fora-lista").innerHTML = l.map((h) => `<a class="btn btn-soft hw-go is-feito" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span><span class="tag done">Feito ✓</span>${icon("chev")}</a>`).join("");
 }
 
 if (p) {
   $("logout").addEventListener("click", logout);
   renderDaAula();
-  renderEnviados();
+  const enviados = renderEnviados();
   try { all = await listarPublicados(p.nivel); } catch (err) { toast(friendlyError(err)); }
 
+  enviados.then(renderFeitosFora);
   // só aparecem os níveis liberados: o do aluno e os anteriores (sem nível: todos)
   const permitidos = niveisPermitidos(p.nivel);
   $("a-nivel").innerHTML = permitidos.map((n) => `<option>${n}</option>`).join("");
