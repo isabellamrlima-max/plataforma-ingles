@@ -1883,6 +1883,19 @@ body.vd-topo .apresentacao.is-apresentacao { padding-top: var(--vd-h); }
 .video-painel .vd-tit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .video-painel .vd-b { display: grid; place-items: center; width: 34px; height: 34px; flex: none; }
 .video-painel .vd-b svg { width: 18px; height: 18px; }
+/* desfocar fundo e ruído: linha própria no computador; só os ícones no celular */
+.video-painel .vd-bar { flex-wrap: wrap; }
+.vd-ctls { flex: 1 0 100%; display: flex; gap: 6px; }
+.vd-ctls[hidden], .video-painel.is-recolhido .vd-ctls, .video-painel.is-fora .vd-ctls, .vd-ctl[hidden] { display: none; }
+.vd-ctl { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--blush-soft); color: var(--ink); font: 600 .78rem var(--sans); cursor: pointer; white-space: nowrap; }
+.vd-ctl:hover { background: var(--blush); }
+.vd-ctl[aria-pressed="true"] { background: var(--ink); color: #f5f1eb; }
+.vd-ctl svg { width: 17px; height: 17px; flex: none; }
+.vd-ctl span { overflow: hidden; text-overflow: ellipsis; }
+.video-painel.is-topo .vd-bar { flex-wrap: nowrap; }
+.video-painel.is-topo .vd-ctls { flex: none; order: -1; margin-right: 2px; }
+.video-painel.is-topo .vd-ctl { width: 34px; height: 34px; padding: 0; flex: none; }
+.video-painel.is-topo .vd-ctl span { display: none; }
 .video-painel .vd-caixa { flex: 1; min-height: 0; position: relative; background: #2b2626; }
 .video-painel .vd-caixa .vd-frame, .video-painel .vd-caixa iframe { position: absolute; inset: 0; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; max-height: none !important; }
 .video-painel .vd-alca { position: absolute; z-index: 2; touch-action: none; }

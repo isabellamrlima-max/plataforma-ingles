@@ -120,7 +120,7 @@ const DAILY_JS = "../vendor/daily-iframe.js"; // biblioteca oficial do Daily, gu
  * (teacher saiu → encerra para todos; aluno: sai junto). Sem ela (bloqueada): um quadro simples.
  * aoFim() é chamado quando a chamada termina para quem está aqui.
  */
-export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {}, aoEntrar = () => {}, aoAviso = () => {}, aoTela = () => {} } = {}) {
+export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim = () => {}, aoEntrar = () => {}, aoAviso = () => {}, aoTela = () => {}, inicial = {}, aoEstado = () => {} } = {}) {
   const u = new URL(url);
   const token = u.searchParams.get("t") || undefined;
   u.searchParams.delete("t");
@@ -135,9 +135,7 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   const leve = await import("./video-leve.js").catch(() => null);
   const call = D.createFrame(caixa, {
     showLeaveButton: true, showFullscreenButton: true, lang: "pt-BR", theme: TEMA,
-    // vídeo leve: câmera em qualidade de aula, filtro de ruído do navegador; botões nossos (desfocar, ruído, minha imagem)
-    ...(leve ? { inputSettings: { video: { settings: leve.CAMERA_AULA } }, customTrayButtons: leve.botoes({ prof, ruido: prof, eu: !leve.celular() }) } : {}),
-    ...(leve?.celular() ? { showLocalVideo: false } : {}),
+    ...(leve ? leve.opcoesDaChamada({ inicial }) : {}), // câmera em qualidade de aula, desfoque que já estava ligado, "Minha imagem" no celular
     activeSpeakerMode: false, // grade: só os rostos, sem o palco vazio em cima
     allowMultipleCallInstances: true, // troca rápida painel ⇄ janela flutuante sem erro de "instância duplicada"
     iframeStyle: { width: "100%", height: "100%", border: "0", display: "block", background: "#2b2626" },
@@ -148,17 +146,17 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   const fim = (porTeacher = false) => (acabou ||= (async () => {
     if (prof && !soltando) await encerrar(folha);
     else if (porTeacher) toast("A teacher encerrou a aula.");
-    try { desligarLeve?.(); } catch {}
+    try { controle?.desligar(); } catch {}
     try { await call.destroy(); } catch {}
     aoFim();
   })());
-  let desligarLeve = null;
+  let controle = null;
   // grade (rostos grandes) e não "palco": com a sala de espera, o join() volta antes de a pessoa entrar,
   // então a grade é pedida de novo quando ela entra de fato (e mais duas vezes, até o layout assentar)
   const grade = () => { try { call.setActiveSpeakerMode(false); } catch {} };
   call.on("joined-meeting", () => {
     aoEntrar(); grade(); setTimeout(grade, 1200); setTimeout(grade, 4000);
-    if (leve && !desligarLeve) desligarLeve = leve.otimizar(call, D, { prof, aoAviso, aoTela });
+    if (leve && !controle) controle = leve.otimizar(call, D, { prof, inicial, aoAviso, aoTela, aoEstado });
   });
   call.on("participant-joined", () => setTimeout(grade, 600));
   call.on("left-meeting", () => fim());
@@ -175,14 +173,19 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   await call.join({ url: u.toString(), token });
   try { call.setActiveSpeakerMode(false); } catch {}
   return {
+    alternar: (qual) => controle?.alternar(qual),
     sair: async () => { try { await call.leave(); } catch {} await fim(); },
-    soltar: async () => { soltando = true; try { await call.leave(); } catch {} try { await call.destroy(); } catch {} }, // sai sem encerrar (janela separada)
+    soltar: async () => { soltando = true; try { controle?.desligar(); } catch {} try { await call.leave(); } catch {} try { await call.destroy(); } catch {} }, // sai sem encerrar (janela separada)
   };
 }
 async function encerrar(folha) {
   try { await chamarFuncao("encerrarVideo", { folha }); } catch {}
 }
 
+const CSS_PIP = `#pip-caixa{flex:1;min-height:0;position:relative}
+#pip-barra{flex:none;display:flex;gap:6px;padding:6px 8px;background:#fbf9f5}#pip-barra[hidden]{display:none}
+.vd-ctl{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:999px;background:#f6e5e1;color:#1e1b1b;font:600 12.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.vd-ctl[aria-pressed="true"]{background:#1e1b1b;color:#f5f1eb}.vd-ctl[hidden]{display:none}.vd-ctl svg{width:17px;height:17px;flex:none}.vd-ctl span{overflow:hidden;text-overflow:ellipsis}`;
 const PIP_OK = () => typeof window !== "undefined" && "documentPictureInPicture" in window;
 
 /** Abre o painel do vídeo. Na moldura da aula: pai = body, topo = seletor de Boards, aoFechar = sair da moldura. */
@@ -199,6 +202,7 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
       ${PIP_OK() ? `<button type="button" class="vd-b" data-vd="pip" title="Janela flutuante: fica por cima de tudo, até da tela cheia" aria-label="Janela flutuante"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg></button>` : ""}
       <button type="button" class="vd-b" data-vd="rec" title="Recolher (a chamada continua)" aria-label="Recolher"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="vd-seta" d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="vd-b vd-sair" data-vd="sair" title="${prof ? "Sair e encerrar para todos" : "Sair do vídeo"}" aria-label="Sair do vídeo">✕</button>
+      <span class="vd-ctls" hidden></span>
     </header>
     <div class="vd-caixa"></div>
     <div class="vd-fora-aviso" hidden><p>O vídeo está na janela flutuante.</p><button type="button" class="btn btn-soft" data-vd="voltar">Trazer de volta para cá</button></div>`;
@@ -219,7 +223,16 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
   };
   const caixa = d.querySelector(".vd-caixa");
   let chamada = null, pip = null, fechado = false;
-  const fechar = () => { fechado = true; try { pip?.close(); } catch {} d.remove(); tirarEspaco(); removeEventListener("resize", aoRedimensionar); aoFechar?.(); };
+  // desfocar e ruído: na nossa barra (sempre à vista); a escolha acompanha a troca painel ⇄ janela flutuante
+  const inicial = {};
+  const ctls = d.querySelector(".vd-ctls");
+  let ctl = null;
+  import("./video-leve.js").then((m) => { ctl = m.montarControles(ctls, { prof, aoTocar: (q) => chamada?.alternar?.(q) }); if (inicial.pinta) ctl.pintar(inicial.pinta); }).catch(() => {});
+  const aoEstado = (e) => { inicial.desfocar = e.desfocar; inicial.querRuido = e.querRuido; inicial.pinta = e; ctls.hidden = false; ctl?.pintar(e); };
+  // o vídeo do Board tocando também alivia a chamada que está na janela flutuante
+  const repassar = (e) => { try { if (pip) pip.dispatchEvent(new pip.CustomEvent("ispeak-video-board", { detail: { on: !!e.detail?.on } })); } catch {} };
+  addEventListener("ispeak-video-board", repassar);
+  const fechar = () => { fechado = true; try { pip?.close(); } catch {} d.remove(); tirarEspaco(); removeEventListener("resize", aoRedimensionar); removeEventListener("ispeak-video-board", repassar); aoFechar?.(); };
   if (topo) d.querySelector(".vd-bar").after(topo);
   // pede um endereço de reentrada (sem tela de entrar e sem esperar aprovação) — só funciona enquanto a pessoa está na chamada
   const reentrar = async () => { try { return (await chamarFuncao("entrarNaAula", { folha, reentrar: true })).url; } catch { return null; } };
@@ -252,7 +265,7 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
     else return;
     aplicarEspaco(d);
   };
-  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); }, aoEntrar: entrou, aoAviso, aoTela })
+  const ligar = (u = url, tentativa = 0) => ligarChamada(caixa, u, { prof, folha, aoFim: () => { if (!pip) fechar(); }, aoEntrar: entrou, aoAviso, aoTela, inicial, aoEstado })
     .then((c) => { chamada = c; })
     .catch((err) => {
       if (tentativa < 1 && !fechado) { caixa.innerHTML = ""; setTimeout(() => ligar(u, 1), 1200); return; }
@@ -273,14 +286,15 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
     doc.body.textContent = "Conectando…";
     const urlPip = (await reentrar()) || url; // ainda na chamada daqui: o servidor libera a volta direta
     try { await chamada?.soltar(); } catch {} // sai daqui sem encerrar, para não ficar duas vezes na chamada
-    chamada = null; caixa.innerHTML = "";
+    chamada = null; caixa.innerHTML = ""; ctls.hidden = true; // (os botões vão junto para a janela)
     if (!pip) { ligar(urlPip); return; } // fecharam a janela antes de conectar
-    doc.body.textContent = ""; doc.body.style.display = "block";
-    const f = doc.createElement("iframe");
-    f.src = urlPip; f.title = "Aula ao vivo";
-    f.allow = "camera; microphone; fullscreen; speaker; display-capture; autoplay; clipboard-write";
-    f.style.cssText = "width:100%;height:100%;border:0;display:block";
-    doc.body.append(f);
+    // a janela carrega a própria chamada (video-pip.js), com os mesmos botões do painel
+    doc.body.style.cssText += ";display:flex;flex-direction:column;place-items:stretch";
+    doc.body.innerHTML = `<style>${CSS_PIP}</style><div id="pip-barra" hidden></div><div id="pip-caixa"></div>`;
+    pip.ispeakPip = { url: urlPip, prof, tema: TEMA, inicial: { desfocar: inicial.desfocar, querRuido: inicial.querRuido }, aoAviso, aoEstado: (e) => { inicial.desfocar = e.desfocar; inicial.querRuido = e.querRuido; } };
+    const sc = doc.createElement("script");
+    sc.type = "module"; sc.src = new URL("./video-pip.js", import.meta.url).href;
+    doc.head.append(sc);
     d.classList.add("is-fora");
     d.querySelector(".vd-fora-aviso").hidden = false;
     urlVolta = null;

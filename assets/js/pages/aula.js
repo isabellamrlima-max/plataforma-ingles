@@ -25,6 +25,10 @@ if (p) {
   let folha = null;
   try { folha = await carregarFolha(atual); } catch { msg("Board não encontrado."); }
   if (folha) {
+    // o que foi escrito por último não pode se perder na troca de Board (espera gravar, no máximo 3 s)
+    const terminarDeGravar = async () => {
+      try { await Promise.race([frame.contentWindow?.ispeakAntesDeSair?.(), new Promise((r) => setTimeout(r, 3000))]); } catch {}
+    };
     const mostrar = (id) => {
       atual = id;
       frame.src = `folha.html?id=${encodeURIComponent(id)}&aovivo=1`;
@@ -64,9 +68,11 @@ if (p) {
         pintarNav();
         topo.hidden = l.length < 2;
       });
-      sel.addEventListener("change", () => {
+      sel.addEventListener("change", async () => {
         const novo = sel.value;
         if (!novo || novo === atual) return;
+        await terminarDeGravar();
+        if (sel.value !== novo || novo === atual) return; // trocou de novo enquanto gravava
         irParaBoard(atual, novo).catch(() => {}); // o aluno vai junto
         mostrar(novo);
         toast("Board trocado. O aluno vai junto.");
@@ -78,11 +84,13 @@ if (p) {
       if (prof) return;
       pararSeguir?.();
       const deste = atual;
-      ouvirTrocaBoard(deste, (x) => {
+      ouvirTrocaBoard(deste, async (x) => {
         if (!x || x.foiPara === deste || atual !== deste) return;
         const em = new Date(x.em).getTime();
         if (em <= ultimaTroca || Date.now() - em > 3 * 3600e3) return; // já seguida, ou troca antiga (de outra aula)
         ultimaTroca = em;
+        await terminarDeGravar();
+        if (atual !== deste) return;
         toast("A teacher abriu outro Board.");
         mostrar(x.foiPara);
       }).then((f) => { pararSeguir = f; });

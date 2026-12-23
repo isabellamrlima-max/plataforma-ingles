@@ -97,6 +97,7 @@ if (p) {
     const timers = {};            // n → gravação agendada
     let gravando = 0;
     const sync = (t) => { $("sync").textContent = t; };
+    let mexeuNa = () => {};       // teacher: avisa em qual página ela está escrevendo (o aluno que segue vai para lá)
 
     // grava em pedacinhos enquanto a pessoa digita (no máximo ~3 vezes por segundo),
     // para o outro lado ver o texto aparecendo quase junto, e não só no fim
@@ -118,6 +119,7 @@ if (p) {
     lousa = montarLousa($("paginas"), paginas, {
       podeImagens: prof,
       aoMudarImagem: async (acao, im) => {
+        mexeuNa(im.n);
         sync("Salvando…");
         try {
           if (acao === "apagar") await apagarImagem(folha.id, im.id);
@@ -128,7 +130,7 @@ if (p) {
       aoMudar: (estado) => {
         const atual = porPagina(estado, paginas);
         for (const pg of paginas) {
-          if (!iguais(atual[pg.n], servidor[pg.n])) gravar(pg.n);
+          if (!iguais(atual[pg.n], servidor[pg.n])) { gravar(pg.n); mexeuNa(pg.n); }
         }
       },
     });
@@ -272,10 +274,21 @@ if (p) {
       let guiar = true;
       try { guiar = localStorage.getItem("ispeak-guiar") !== "0"; } catch {}
       let ultimaP = null, timerG = null;
+      // com duas páginas na tela, vale aquela em que ela está mexendo (e não a do meio), até ela rolar para outra
+      let emUso = null;
+      const paginaDaTeacher = () => {
+        const vis = lousa.paginaVisivel();
+        if (emUso && emUso.vis !== vis) emUso = null;
+        return emUso ? emUso.n : vis;
+      };
+      mexeuNa = (n) => { emUso = { n, vis: lousa.paginaVisivel() }; avisar(); };
+      $("paginas").addEventListener("focusin", (e) => { const pg = e.target.closest(".campo, .texto-livre")?.closest(".lousa-pg"); if (pg) mexeuNa(Number(pg.dataset.n)); });
+      $("paginas").addEventListener("pointerdown", (e) => { const pg = e.pointerType !== "touch" && e.target.closest(".lousa-pg"); if (pg) mexeuNa(Number(pg.dataset.n)); }, true); // (dedo também rola a tela: não conta)
+      $("paginas").addEventListener("click", (e) => { const pg = e.target.closest(".lv-capa, a.lousa-link[data-vk]")?.closest(".lousa-pg"); if (pg) mexeuNa(Number(pg.dataset.n)); }, true);
       const avisar = (forcar = false) => {
         if (!emAula()) return;
         const ativo = document.visibilityState === "visible";
-        const n = lousa.paginaVisivel();
+        const n = paginaDaTeacher();
         if (!forcar && ativo && n === ultimaP) return;
         ultimaP = ativo ? n : null;
         marcarPresencaProf(folha.id, n, ativo, guiar).catch(() => {});
@@ -298,7 +311,7 @@ if (p) {
       document.addEventListener("scroll", () => { clearTimeout(timerG); timerG = setTimeout(() => avisar(), 400); }, { passive: true, capture: true });
       setInterval(() => { pintarGuiar(); if (document.visibilityState === "visible") avisar(true); }, 25000);
       document.addEventListener("visibilitychange", () => avisar(true));
-      addEventListener("pagehide", () => { if (emAula()) marcarPresencaProf(folha.id, lousa.paginaVisivel(), false, guiar).catch(() => {}); });
+      addEventListener("pagehide", () => { if (emAula()) marcarPresencaProf(folha.id, paginaDaTeacher(), false, guiar).catch(() => {}); });
       // reações: palminhas e estrelinhas na tela (aparece para o aluno também)
       const tools = $("tools");
       if (tools && !$("reagir")) {

@@ -173,6 +173,17 @@ export async function ouvirFolha(id, aoMudar) {
   return F.onSnapshot(F.doc(fs, "folhas", id), (d) => { if (d.exists()) aoMudar(daBase(d)); });
 }
 
+/**
+ * Quando o Firestore dá erro num ouvinte, ele para de avisar para sempre (o Board ficaria parado até recarregar).
+ * Aqui ele liga de novo sozinho: 2 s, 4 s, 8 s… até 30 s.
+ */
+function ouvirFirme(assinar) {
+  let parar = null, fim = false, espera = 2000, t = null;
+  const ligar = () => { parar = assinar(() => { if (fim) return; t = setTimeout(ligar, espera); espera = Math.min(espera * 2, 30000); }, () => { espera = 2000; }); };
+  ligar();
+  return () => { fim = true; clearTimeout(t); parar?.(); };
+}
+
 /** Avisa a cada mudança no que foi escrito/riscado: aoMudar(n, pagina). */
 export async function ouvirEstado(id, aoMudar) {
   if (DEMO) {
@@ -181,13 +192,14 @@ export async function ouvirEstado(id, aoMudar) {
     return () => {};
   }
   const { fs, F } = await fb();
-  return F.onSnapshot(F.collection(fs, "folhas", id, "estado"), (snap) => {
+  return ouvirFirme((caiu, ok) => F.onSnapshot(F.collection(fs, "folhas", id, "estado"), (snap) => {
+    ok();
     snap.docs.forEach((d) => {
       // (inclui as versões com escrita nossa a caminho: elas já trazem o que o outro mudou)
       const pg = d.data();
       aoMudar(pg.n, { campos: pg.campos || {}, cores: pg.cores || {}, tams: pg.tams || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
     });
-  });
+  }, caiu));
 }
 
 /** Grava só o que mudou numa página (o resto, escrito pelo outro, fica como está). */
@@ -276,11 +288,12 @@ export async function reagirProf(id, tipo) {
 export async function ouvirPresenca(id, aoMudar, quem = "aluno") {
   if (DEMO) return () => {};
   const { fs, F } = await fb();
-  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", quem), (d) => {
+  return ouvirFirme((caiu, ok) => F.onSnapshot(F.doc(fs, "folhas", id, "presenca", quem), (d) => {
+    ok();
     if (!d.exists()) return aoMudar(null);
     const a = d.data();
     aoMudar({ pagina: a.pagina, ativo: !!a.ativo, guiar: !!a.guiar, reacao: a.reacao || null, em: iso(a.em) || new Date().toISOString() });
-  }, () => aoMudar(null));
+  }, () => { aoMudar(null); caiu(); }));
 }
 
 /**
@@ -310,10 +323,11 @@ export async function concluirFolha(id, concluida, liberado_ate = null) {
 export async function ouvirImagens(id, aoMudar) {
   if (DEMO) return () => {};
   const { fs, F } = await fb();
-  return F.onSnapshot(F.collection(fs, "folhas", id, "imagens"), (snap) => {
+  return ouvirFirme((caiu, ok) => F.onSnapshot(F.collection(fs, "folhas", id, "imagens"), (snap) => {
+    ok();
     if (snap.metadata?.hasPendingWrites) return;
     aoMudar(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-  });
+  }, caiu));
 }
 export async function salvarImagem(id, im, novo) {
   if (DEMO) return;

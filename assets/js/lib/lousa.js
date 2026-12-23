@@ -148,11 +148,42 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   let estado = { campos: {}, cores: {}, tams: {}, textos: [], tracos: [], selos: [] };
   let imagens = [];
   let tamanho = 1;
-  const historico = [];
+  const historico = [];                        // passos para desfazer: { s: estado antes, r: quantas mudanças do outro lado já tinham chegado }
+  const chegaram = [];                         // o que mudou por causa do outro lado: { lista|mapa, chave, valor } — não se desfaz
+  let antesDeDigitar = null;                   // passo guardado quando o cursor entra num campo
+  let pintando = false;                        // redesenhando a página: sair/entrar do campo agora não é a pessoa
   const porN = Object.fromEntries(paginas.map((p) => [p.n, p]));
 
   const snap = () => JSON.stringify(estado);
-  const guardar = () => { historico.push(snap()); if (historico.length > 80) historico.shift(); };
+  const passo = () => ({ s: snap(), r: chegaram.length });
+  const guardar = () => { historico.push(passo()); if (historico.length > 80) historico.shift(); };
+  const MAPAS = ["campos", "cores", "tams"], LISTAS = ["textos", "tracos", "selos"];
+  /** O pedaço do estado que é da página n (listas novas, mesmos objetos). */
+  const recorte = (n, ids) => ({
+    ...Object.fromEntries(MAPAS.map((k) => [k, Object.fromEntries(Object.entries(estado[k] || {}).filter(([id]) => ids.has(id)))])),
+    ...Object.fromEntries(LISTAS.map((k) => [k, new Map((estado[k] || []).filter((t) => t.n === n).map((t) => [t.id, t]))])),
+  });
+  /** Anota o que mudou de `a` para `b` (veio do outro lado). */
+  function anotarChegada(a, b) {
+    if (!historico.length && !antesDeDigitar) { chegaram.length = 0; return; } // nada para desfazer: não precisa lembrar
+    const dif = (x, y) => JSON.stringify(x) !== JSON.stringify(y);
+    for (const k of MAPAS) for (const id of new Set([...Object.keys(a[k]), ...Object.keys(b[k])]))
+      if (dif(a[k][id], b[k][id])) chegaram.push({ k, id, v: b[k][id] });
+    for (const k of LISTAS) for (const id of new Set([...a[k].keys(), ...b[k].keys()])) {
+      const v = b[k].get(id);
+      if (dif(a[k].get(id), v)) chegaram.push({ k, id, lista: true, v: v && { ...v } });
+    }
+  }
+  /** Um passo antigo + tudo o que o outro lado fez depois dele. */
+  function refazerPasso({ s, r }) {
+    const e = { campos: {}, cores: {}, tams: {}, textos: [], tracos: [], selos: [], ...JSON.parse(s) };
+    for (const m of chegaram.slice(r)) {
+      if (!m.lista) { if (m.v === undefined) delete e[m.k][m.id]; else e[m.k][m.id] = m.v; continue; }
+      const i = e[m.k].findIndex((t) => t.id === m.id);
+      if (m.v === undefined) { if (i >= 0) e[m.k].splice(i, 1); } else if (i >= 0) e[m.k][i] = { ...m.v }; else e[m.k].push({ ...m.v });
+    }
+    return e;
+  }
   const avisar = () => aoMudar?.(estado);
   /** Grava e mostra a cor de um campo (vermelho = padrão, não guarda nada). */
   const pintarCorCampo = (el, c) => {
@@ -196,6 +227,12 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   medir(); requestAnimationFrame(medir);
   addEventListener("resize", () => requestAnimationFrame(medir));
   new ResizeObserver(() => requestAnimationFrame(medir)).observe(raiz);
+  // página que estava escondida (aluno seguindo a teacher) ou mudou de largura: as respostas compridas são medidas de novo,
+  // senão ficariam cortadas numa linha só
+  const medirCampos = new ResizeObserver((l) => l.forEach(({ target, contentRect }) => {
+    if (contentRect.width) requestAnimationFrame(() => target.querySelectorAll(".campo.is-linha").forEach((el) => { if (el.value) caber(el); }));
+  }));
+  raiz.querySelectorAll(".lousa-stage").forEach((el) => medirCampos.observe(el));
   const altVB = (n) => Math.round(1000 * porN[n].h / porN[n].w);
 
   // ---------- desenho do estado ----------
@@ -273,6 +310,30 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       </div>`;
     }).join("");
     raiz.dispatchEvent(new CustomEvent("videos-pintados", { detail: { n } }));
+  }
+  /** Redesenha a página sem tirar o cursor de quem está digitando (nem mudar o cursor de lugar no texto). */
+  function repintar(n) {
+    const st = stage(n), ativo = document.activeElement;
+    const foco = st?.contains(ativo) && ativo.matches(".campo, .texto-livre") ? ativo : null;
+    let sel = null;
+    if (foco?.dataset.c) sel = [foco.selectionStart, foco.selectionEnd];
+    else if (foco) {
+      const s0 = getSelection(), r = s0.rangeCount ? s0.getRangeAt(0).cloneRange() : null;
+      if (r && foco.contains(r.endContainer)) { r.setStart(foco, 0); sel = r.toString().length; }
+    }
+    pintando = true;
+    try {
+      pintarPagina(n);
+      if (riscando && riscando.n === n) st.querySelector(".lousa-ink").appendChild(riscando.path);
+      const novo = foco && st.querySelector(foco.dataset.c ? `.campo[data-c="${CSS.escape(foco.dataset.c)}"]` : `.texto-livre[data-t="${CSS.escape(foco.dataset.t)}"]`);
+      if (!novo) return;
+      novo.focus({ preventScroll: true });
+      if (foco.dataset.c) { try { novo.setSelectionRange(sel[0], sel[1]); } catch {} return; }
+      const r = document.createRange(), tx = novo.firstChild;
+      if (tx?.nodeType === 3 && sel != null) { r.setStart(tx, Math.min(sel, tx.length)); r.collapse(true); }
+      else { r.selectNodeContents(novo); r.collapse(false); }
+      const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r);
+    } finally { pintando = false; }
   }
   const pintarTudo = () => paginas.forEach((p) => pintarPagina(p.n));
 
@@ -473,9 +534,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   }
 
   // ---------- campos e textos ----------
-  let antesDeDigitar = null;
   raiz.addEventListener("focusin", (ev) => {
-    if (ev.target.matches(".campo, .texto-livre")) antesDeDigitar = snap();
+    if (pintando) return;
+    if (ev.target.matches(".campo, .texto-livre")) antesDeDigitar = passo();
   });
   raiz.addEventListener("input", (ev) => {
     const c = ev.target.closest(".campo");
@@ -491,12 +552,13 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (t) { const it = estado.textos.find((x) => x.id === t.dataset.t); if (it) it.t = t.textContent; avisar(); }
   });
   raiz.addEventListener("focusout", (ev) => {
+    if (pintando) return; // a página foi redesenhada com o cursor dentro: a pessoa continua no texto
     const t = ev.target.closest(".texto-livre");
     if (t && !t.textContent.trim()) {
       estado.textos = estado.textos.filter((x) => x.id !== t.dataset.t);
       t.remove(); avisar();
     }
-    if (antesDeDigitar && antesDeDigitar !== snap()) historico.push(antesDeDigitar);
+    if (antesDeDigitar && antesDeDigitar.s !== snap()) historico.push(antesDeDigitar);
     antesDeDigitar = null;
   });
 
@@ -682,7 +744,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       const arrastando = arrastoImg?.img;
       imagens = lista.map((im) => (arrastando && im.id === arrastando.id ? arrastando : im));
       const ns = new Set([...lista.map((x) => x.n)]);
-      paginas.forEach((p) => { if (ns.has(p.n) || raiz.querySelector(`.lousa-pg[data-n="${p.n}"] .lousa-img`)) { if (!(arrastando && arrastando.n === p.n)) pintarPagina(p.n); } });
+      paginas.forEach((p) => { if (ns.has(p.n) || raiz.querySelector(`.lousa-pg[data-n="${p.n}"] .lousa-img`)) { if (!(arrastando && arrastando.n === p.n)) repintar(p.n); } });
     },
     /** Cola uma imagem na página n (centralizada). src = data URL; ar = altura/largura. */
     addImagem(n, src, ar) {
@@ -727,6 +789,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       const st = stage(n);
       const foco = st?.contains(ativo) && ativo.matches(".campo, .texto-livre") ? ativo : null;
       const ids = new Set((porN[n]?.campos || []).map((c) => c.id));
+      const antes = recorte(n, ids);
+      // texto que a pessoa acabou de abrir e ainda está vazio: só existe aqui, não pode sumir com o que chegou
+      const novoVazio = foco?.dataset.t ? estado.textos.find((t) => t.id === foco.dataset.t && !t.t) : null;
       for (const k of Object.keys(estado.campos)) if (ids.has(k)) delete estado.campos[k];
       Object.assign(estado.campos, parte.campos || {});
       estado.cores ||= {};
@@ -738,26 +803,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       estado.textos = estado.textos.filter((t) => t.n !== n).concat(parte.textos || []);
       estado.tracos = estado.tracos.filter((t) => t.n !== n).concat(parte.tracos || []);
       estado.selos = (estado.selos || []).filter((t) => t.n !== n).concat(parte.selos || []);
-      let sel = null;
-      if (foco) {
-        // o que está sendo digitado agora vale mais do que o que chegou
-        if (foco.dataset.c) estado.campos[foco.dataset.c] = foco.value;
-        else {
-          const t = estado.textos.find((x) => x.id === foco.dataset.t);
-          if (t) t.t = foco.textContent; else estado.textos.push({ id: foco.dataset.t, n, x: parseFloat(foco.style.left) / 100, y: parseFloat(foco.style.top) / 100, t: foco.textContent, s: Number(foco.style.getPropertyValue("--s")) || 1, ...(foco.style.color ? { c: rgbHex(foco.style.color) } : {}) });
-        }
-        sel = foco.dataset.c ? [foco.selectionStart, foco.selectionEnd] : null;
-      }
-      pintarPagina(n);
-      if (riscando && riscando.n === n) st.querySelector(".lousa-ink").appendChild(riscando.path);
-      if (foco) {
-        const novo = st.querySelector(foco.dataset.c ? `.campo[data-c="${foco.dataset.c}"]` : `.texto-livre[data-t="${foco.dataset.t}"]`);
-        if (novo) {
-          novo.focus({ preventScroll: true });
-          if (sel) try { novo.setSelectionRange(sel[0], sel[1]); } catch {}
-          else { const r = document.createRange(); r.selectNodeContents(novo); r.collapse(false); const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); }
-        }
-      }
+      if (novoVazio && !estado.textos.some((t) => t.id === novoVazio.id)) estado.textos.push(novoVazio);
+      anotarChegada(antes, recorte(n, ids));
+      repintar(n); // (`parte` já junta os dois lados — folhas-api.mesclar —: o que está sendo digitado aqui vem nela)
     },
     setModo(m) { modo = m; aplicarClasses(); pintarTudo(); },
     /** No modo ajustar: o que arrastar desenha — "campo" de resposta ou "link". */
@@ -790,10 +838,16 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     setCorMarca(c) { corMarca = c; },
     setTravada(v) { travada = !!v; aplicarClasses(); pintarTudo(); },
     desfazer() {
-      const ant = historico.pop();
-      if (!ant) return false;
-      estado = { selos: [], cores: {}, tams: {}, ...JSON.parse(ant) }; pintarTudo(); avisar();
-      return true;
+      // desfaz só o que foi feito aqui: o que o outro lado escreveu depois continua
+      const agora = snap();
+      let ant;
+      while ((ant = historico.pop())) {
+        const e = refazerPasso(ant);
+        if (JSON.stringify(e) === agora) continue; // esse passo já não muda nada
+        estado = e; pintarTudo(); avisar();
+        return true;
+      }
+      return false;
     },
     limparPagina(n) {
       guardar();
