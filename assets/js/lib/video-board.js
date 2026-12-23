@@ -23,14 +23,33 @@ function carregarApi() {
 
 const TOCANDO = 1, PAUSADO = 2, FIM = 0, CARREGANDO = 3;
 
+// O YouTube não deixa o site escolher a qualidade: ele decide pelo tamanho do player na tela.
+// Então o player é montado no tamanho de um vídeo 480p e ampliado até encher a caixa → bem menos peso para o computador.
+const LARGURA_480 = 848, LARGURA_MIN = 400, ALTURA_MIN = 200; // (abaixo disso os botões do YouTube não cabem)
+export function escala480(w, h, dpr = 1) {
+  const s = Math.min(w / Math.max(LARGURA_480 / (dpr || 1), LARGURA_MIN), h / ALTURA_MIN);
+  return s > 1.05 ? s : 1; // caixa pequena (celular): fica como está
+}
+function player480(caixa) {
+  const w = caixa.clientWidth, h = caixa.clientHeight;
+  if (!w || !h) return;
+  const s = escala480(w, h, window.devicePixelRatio);
+  caixa.classList.toggle("lv-menor", s > 1);
+  caixa.style.setProperty("--lv-w", `${(w / s).toFixed(2)}px`);
+  caixa.style.setProperty("--lv-h", `${(h / s).toFixed(2)}px`);
+  caixa.style.setProperty("--lv-s", s.toFixed(4));
+}
+const medidor = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((l) => l.forEach((x) => player480(x.target)));
+
 /**
  * opcoes:
  *  prof            — quem está usando é a teacher
  *  emAula()        — a aula está acontecendo (para o aluno: a teacher está com o Board aberto agora)
  *  marcar(estado)  — teacher: grava { k, estado, t } (o aluno acompanha)
  *  ouvir(cb)       — aluno: avisa a cada mudança da teacher
+ *  aoTocar(sim)    — aula ao vivo: o vídeo está tocando (ou parou) neste aparelho → a chamada fica leve
  */
-export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, marcar = null, ouvir = null } = {}) {
+export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, marcar = null, ouvir = null, aoTocar = null } = {}) {
   const players = new Map(); // k → { p: YT.Player, el, pronto }
   let ultimo = null;         // último estado vindo da teacher (aluno)
   const urlDe = (k) => {
@@ -56,6 +75,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     const reg = { p: null, el: caixa.querySelector(".lv-player"), caixa, pronto: false, k };
     players.set(k, reg);
     pintarTrava();
+    player480(caixa); medidor?.observe(caixa); // antes de carregar: o YouTube já começa na qualidade certa
     return carregarApi().then((YT) => new Promise((ok) => {
       reg.p = new YT.Player(alvo, {
         videoId: info.id,
@@ -68,6 +88,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
             // o dono do vídeo não deixa tocar fora do YouTube: abre o link normal
             caixa.innerHTML = `<a class="lv-fora" href="${urlDe(k) || "#"}" target="_blank" rel="noopener">▶ Abrir o vídeo no YouTube</a>`;
             players.delete(k);
+            verTocando();
           },
         },
       });
@@ -77,6 +98,8 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
   // ---------- teacher: o que ela faz vai para o aluno ----------
   let relogio = null;
   function mudouEstado(reg, st) {
+    reg.tocando = st === TOCANDO || (st === CARREGANDO && !!reg.tocando);
+    verTocando();
     if (prof) {
       if (!marcar || !emAula()) return;
       if (st === TOCANDO) enviar(reg, "play");
@@ -203,7 +226,17 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     document.querySelectorAll(".lousa-video, .vs-caixa").forEach((c) => c.classList.toggle("is-travado", t));
     sobre?.classList.toggle("is-travado", t);
   }
-  setInterval(pintarTrava, 3000);
+  setInterval(() => { pintarTrava(); verTocando(true); }, 3000);
+
+  // ---------- chamada mais leve enquanto o vídeo toca ----------
+  // avisa na hora que começa e que para; enquanto toca, repete a cada 3 s (a chamada volta ao normal se o Board sumir)
+  let tocava = false;
+  function verTocando(repetir = false) {
+    if (!aoTocar) return;
+    const toca = [...players.values()].some((r) => r.tocando && document.contains(r.caixa));
+    if (toca !== tocava || (toca && repetir)) aoTocar(toca);
+    tocava = toca;
+  }
 
   if (!prof && ouvir) {
     ouvir((s) => {

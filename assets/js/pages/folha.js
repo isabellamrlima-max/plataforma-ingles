@@ -14,6 +14,7 @@ const p = await requireRole(null);
 // dentro da aula ao vivo (moldura aula.html): sem topo do app; "Voltar" e tela cheia passam pela moldura
 const AO_VIVO = window.top !== window && new URLSearchParams(location.search).get("aovivo") === "1";
 const moldura = (m) => { try { window.parent.postMessage({ ispeak: m.ispeak, ...m }, location.origin); } catch {} };
+const videoToca = AO_VIVO ? (on) => moldura({ ispeak: "video", on }) : null; // vídeo do Board tocando → a chamada fica leve
 if (AO_VIVO) {
   document.body.classList.add("aovivo");
   document.addEventListener("click", (e) => {
@@ -356,14 +357,14 @@ if (p) {
       const profAqui = () => emAula() && guia && guia.ativo && Date.now() - new Date(guia.em).getTime() < 70000;
       import("../lib/video-board.js").then(async ({ ligarVideosBoard }) => {
         const { ouvirVideo } = await import("../lib/folhas-api.js");
-        ligarVideosBoard($("paginas"), { prof: false, emAula: profAqui, ouvir: (cb) => ouvirVideo(folha.id, cb) });
+        ligarVideosBoard($("paginas"), { prof: false, emAula: profAqui, ouvir: (cb) => ouvirVideo(folha.id, cb), aoTocar: videoToca });
       }).catch(() => {});
     }
     if (prof) {
       // vídeo do Board: play/pause/ponto da teacher vão para o aluno durante a aula
       import("../lib/video-board.js").then(async ({ ligarVideosBoard }) => {
         const { marcarVideo } = await import("../lib/folhas-api.js");
-        ligarVideosBoard($("paginas"), { prof: true, emAula: () => !folha.concluida && !folha.preparada && !folha.reabrir, marcar: (x) => marcarVideo(folha.id, x) });
+        ligarVideosBoard($("paginas"), { prof: true, emAula: () => !folha.concluida && !folha.preparada && !folha.reabrir, marcar: (x) => marcarVideo(folha.id, x), aoTocar: videoToca });
       }).catch(() => {});
     }
 

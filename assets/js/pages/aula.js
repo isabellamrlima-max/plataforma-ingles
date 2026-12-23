@@ -101,6 +101,8 @@ if (p) {
       const m = e.data || {};
       if (m.ispeak === "tela") { // tela cheia: a moldura inteira (vídeo + Board)
         try { if (m.on && !document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: "hide" }); else if (!m.on && document.fullscreenElement) await document.exitFullscreen(); } catch {}
+      } else if (m.ispeak === "video") { // vídeo do Board tocando neste aparelho: a chamada fica leve (video-leve.js)
+        dispatchEvent(new CustomEvent("ispeak-video-board", { detail: { on: !!m.on } }));
       } else if (m.ispeak === "sair") { // "Voltar" dentro do Board
         if (confirm(prof ? "Sair da aula ao vivo? O vídeo termina para todos." : "Sair da aula ao vivo?")) {
           document.querySelector('#video-dock [data-vd="sair"]') ? sairDaChamada() : voltar();

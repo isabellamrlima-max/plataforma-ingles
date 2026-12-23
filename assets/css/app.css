@@ -1822,7 +1822,7 @@ button.btn-whats { border: 0; cursor: pointer; }
 .vd-bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; color: #faf7f2; cursor: grab; touch-action: none; user-select: none; }
 .vd-bar:active { cursor: grabbing; }
 .vd-tit { flex: 1; display: inline-flex; align-items: center; gap: 8px; font: 600 .82rem var(--sans); }
-.vd-tit .pulso { width: 8px; height: 8px; border-radius: 50%; background: #2e9d5b; box-shadow: 0 0 0 3px rgba(46,157,91,.25); }
+.vd-tit .pulso { width: 8px; height: 8px; border-radius: 50%; background: #2e9d5b; box-shadow: 0 0 0 3px rgba(46,157,91,.25); animation: none; } /* parado: piscar a aula inteira gasta processador */
 .vd-b { width: 30px; height: 30px; border: 0; border-radius: 8px; background: rgba(255,255,255,.1); color: #faf7f2; font: 600 1rem var(--sans); cursor: pointer; }
 .vd-b:hover { background: rgba(255,255,255,.2); }
 .vd-sair:hover { background: #b3261e; }
@@ -1984,6 +1984,8 @@ body.aovivo .shell { padding-top: 14px; }
 .lousa-vids { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .lousa-video { position: absolute; pointer-events: auto; background: #111; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 24px rgba(30,27,27,.18); }
 .lousa-video .lv-player, .lousa-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+/* player no tamanho de um vídeo 480p, ampliado até encher a caixa (video-board.js) */
+.lousa-video.lv-menor > .lv-player, .lousa-video.lv-menor > iframe { inset: 0 auto auto 0; width: var(--lv-w); height: var(--lv-h); transform: scale(var(--lv-s)); transform-origin: 0 0; }
 .lv-capa { position: absolute; inset: 0; border: 0; padding: 0; cursor: pointer; background: #111 center / cover no-repeat; display: grid; place-items: center; }
 .lv-play { width: 68px; height: 48px; border-radius: 14px; background: #e9c3bd; box-shadow: 0 4px 18px rgba(0,0,0,.35); position: relative; transition: transform .15s; }
 .lv-play::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-35%, -50%); border-style: solid; border-width: 10px 0 10px 17px; border-color: transparent transparent transparent #1e1b1b; }
