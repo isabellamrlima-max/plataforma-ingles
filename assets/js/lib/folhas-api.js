@@ -269,6 +269,13 @@ export async function marcarVideo(id, { k, estado, t, cc = "" }) {
   try { await F.setDoc(F.doc(fs, "folhas", id, "presenca", "video"), { ...base, cc: String(cc || "").slice(0, 10) }); }
   catch { await F.setDoc(F.doc(fs, "folhas", id, "presenca", "video"), base); }
 }
+/** Teacher abriu o Board agora: nenhum vídeo está aberto. Se ficou um de antes (recarregou, fechou a aba), fecha para o aluno. */
+export async function limparVideo(id) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  const d = await F.getDoc(F.doc(fs, "folhas", id, "presenca", "video"));
+  if (d.exists() && d.data().estado !== "fechado") await marcarVideo(id, { k: d.data().k, estado: "fechado", t: 0 });
+}
 export async function ouvirVideo(id, aoMudar) {
   if (DEMO) return () => {};
   const { fs, F } = await fb();

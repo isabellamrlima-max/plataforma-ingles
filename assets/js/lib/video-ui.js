@@ -98,7 +98,7 @@ function aplicarEspaco(d) {
   d.dataset.tam = tam;
   // celular, tela de entrar na chamada: o painel abre alto para nada ficar cortado; depois de entrar, volta ao tamanho de sempre
   const entrando = m === "topo" && d.classList.contains("is-entrando");
-  const ocupado = entrando ? Math.round(innerHeight * ENTRADA_TOPO) : d.classList.contains("is-recolhido") ? RECOLHIDO[m] : tam;
+  const ocupado = d.classList.contains("is-recolhido") ? RECOLHIDO[m] : entrando ? Math.round(innerHeight * ENTRADA_TOPO) : tam;
   b.style.setProperty("--vd-w", m === "lado" ? `${ocupado}px` : "0px");
   b.style.setProperty("--vd-h", m === "topo" ? `${ocupado}px` : "0px");
 }
@@ -154,11 +154,21 @@ export async function ligarChamada(caixa, url, { prof = false, folha = "", aoFim
   // grade (rostos grandes) e não "palco": com a sala de espera, o join() volta antes de a pessoa entrar,
   // então a grade é pedida de novo quando ela entra de fato (e mais duas vezes, até o layout assentar)
   const grade = () => { try { call.setActiveSpeakerMode(false); } catch {} };
+  // "entrou" de verdade: para o aluno, o Daily avisa "joined-meeting" ainda na sala de espera. Só conta quando a teacher
+  // aprova (acesso "full") ou quando já chega som/imagem de alguém — até lá o painel fica alto, senão a tela de espera sai cortada
+  let conectou = false, dentro = false, nivel = null;
+  const chegaMidia = () => Object.values(call.participants?.() || {}).some((x) => !x.local && ["video", "audio"].some((t) => ["playable", "loading"].includes(x.tracks?.[t]?.state)));
+  const verEntrada = () => {
+    if (dentro || !conectou || !(prof || nivel === "full" || chegaMidia())) return;
+    dentro = true; aoEntrar(); grade(); setTimeout(grade, 1200); setTimeout(grade, 4000);
+  };
+  call.on("access-state-updated", (e) => { nivel = e?.access?.level || nivel; verEntrada(); });
+  call.on("participant-updated", verEntrada);
   call.on("joined-meeting", () => {
-    aoEntrar(); grade(); setTimeout(grade, 1200); setTimeout(grade, 4000);
+    conectou = true; verEntrada(); grade(); setTimeout(grade, 1200); setTimeout(grade, 4000);
     if (leve && !controle) controle = leve.otimizar(call, D, { prof, inicial, aoAviso, aoTela, aoEstado });
   });
-  call.on("participant-joined", () => setTimeout(grade, 600));
+  call.on("participant-joined", () => { verEntrada(); setTimeout(grade, 600); });
   call.on("left-meeting", () => fim());
   // aluno: a teacher (dona da sala) saiu e não voltou em 20 s (ex.: não foi só a internet) → sai junto.
   // Quando ela encerra de propósito, a sala é apagada e o Daily já tira todo mundo na hora.
@@ -218,7 +228,7 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
   const entrou = () => {
     if (!d.classList.contains("is-entrando")) return;
     d.classList.remove("is-entrando");
-    if (recolherDepois) d.classList.add("is-recolhido");
+    if (modo() === "topo") d.classList.toggle("is-recolhido", recolherDepois); // recolheu só para esperar: ao entrar, o vídeo aparece
     aplicarEspaco(d);
   };
   const caixa = d.querySelector(".vd-caixa");
@@ -310,7 +320,7 @@ function montar(url, { prof = false, folha = "", pai = null, topo = null, aoFech
   d.addEventListener("click", async (e) => {
     const a = e.target.closest("[data-vd]")?.dataset.vd;
     if (!a) return;
-    if (a === "rec") { d.classList.remove("is-entrando"); d.classList.toggle("is-recolhido"); aplicarEspaco(d); salvarPref(d); }
+    if (a === "rec") { d.classList.toggle("is-recolhido"); aplicarEspaco(d); if (!d.classList.contains("is-entrando")) salvarPref(d); } // (esperando entrar: recolhe para ver o Board; ao abrir de novo, volta alto)
     else if (a === "abrir") { if (d.classList.contains("is-recolhido")) abrir(); }
     else if (a === "pip") abrirPip();
     else if (a === "voltar") { try { pip?.close(); } catch {} }
@@ -333,9 +343,7 @@ function redimensionar(d) {
   alca.addEventListener("pointerdown", (e) => {
     if (d.classList.contains("is-recolhido")) return;
     e.preventDefault();
-    if (d.classList.contains("is-entrando")) { // a pessoa mesma ajustou: vale o tamanho dela daqui em diante
-      d.dataset.tam = limitar("topo", innerHeight * ENTRADA_TOPO); d.classList.remove("is-entrando"); aplicarEspaco(d);
-    }
+    if (modo() === "topo" && d.classList.contains("is-entrando")) return; // esperando entrar: o tamanho é fixo (menor, a tela do Daily sai cortada); para ver o Board, recolher
     ini = { x: e.clientX, y: e.clientY, tam: Number(d.dataset.tam) };
     alca.setPointerCapture(e.pointerId); d.classList.add("is-arrastando");
   });

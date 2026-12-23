@@ -138,9 +138,12 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
   // ---------- aluno: segue a teacher ----------
   function aplicar(s) {
     if (!s || !travado()) return;
+    players.forEach((r) => { if (r.k !== s.k && r.tocando) r.p.pauseVideo?.(); }); // a teacher passou para outro vídeo
     if (s.estado === "fechado") { fecharSobre(); players.forEach((r) => r.pronto && r.p.pauseVideo?.()); return; }
     let reg = players.get(s.k);
     if (!reg || !document.contains(reg.caixa)) {
+      // só abre sozinho quando está tocando: um vídeo parado (de antes, ou que a teacher já deixou) não aparece na tela do aluno
+      if (s.estado !== "play" || Date.now() - new Date(s.em).getTime() > 30 * 60e3) return;
       const inline = raiz.querySelector(`.lousa-video[data-vk="${CSS.escape(s.k)}"]`);
       const caixa = inline || abrirSobre(s.k);
       if (!caixa) return;
@@ -148,7 +151,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       return;
     }
     if (!reg.pronto) return; // onReady chama de novo
-    if (!raiz.querySelector(`.lousa-video[data-vk="${CSS.escape(s.k)}"]`) && !aberto()) abrirSobre(s.k);
+    if (!raiz.querySelector(`.lousa-video[data-vk="${CSS.escape(s.k)}"]`) && !aberto()) { if (s.estado !== "play") return; abrirSobre(s.k); }
     const passou = s.estado === "play" ? Math.min(Math.max((Date.now() - new Date(s.em).getTime()) / 1000, 0), 15) : 0;
     const alvo = s.t + passou;
     const agora = reg.p.getCurrentTime?.() || 0;
@@ -290,6 +293,11 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       aplicar(s);
     });
   }
+  // teacher saiu do Board com um vídeo aberto: fecha para o aluno também
+  if (prof && marcar) addEventListener("pagehide", () => {
+    const r = [...players.values()].find((x) => x.env && x.env.estado !== "fechado" && document.contains(x.caixa) && x.caixa.clientWidth);
+    if (r && emAula()) marcar({ k: r.k, estado: "fechado", t: r.env.t })?.catch?.(() => {});
+  });
   // páginas redesenhadas (vídeo trocado/novo): reaplica o estado da teacher
   raiz.addEventListener("videos-pintados", () => { pintarTrava(); if (ultimo) setTimeout(() => aplicar(ultimo), 50); });
 

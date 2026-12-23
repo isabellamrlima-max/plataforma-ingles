@@ -376,7 +376,8 @@ if (p) {
     if (prof) {
       // vídeo do Board: play/pause/ponto da teacher vão para o aluno durante a aula
       import("../lib/video-board.js").then(async ({ ligarVideosBoard }) => {
-        const { marcarVideo } = await import("../lib/folhas-api.js");
+        const { marcarVideo, limparVideo } = await import("../lib/folhas-api.js");
+        await Promise.race([limparVideo(folha.id).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
         ligarVideosBoard($("paginas"), { prof: true, emAula: () => !folha.concluida && !folha.preparada && !folha.reabrir, marcar: (x) => marcarVideo(folha.id, x), aoTocar: videoToca });
       }).catch(() => {});
     }
