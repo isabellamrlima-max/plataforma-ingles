@@ -3,7 +3,7 @@
 // Na aula, quem controla é a teacher: play, pause e o ponto do vídeo vão para a tela do aluno,
 // que só assiste (os controles ficam bloqueados para ele). Fora da aula, o aluno usa à vontade.
 // • Link grande na página → o vídeo toca ali mesmo (.lousa-video, desenhado pela lousa)
-// • Link pequeno (botão "▶ Vídeo") → o vídeo abre por cima do Board
+// • Link pequeno (botão "▶ Vídeo") → o vídeo abre num mini player flutuante, com o Board livre embaixo
 // ============================================================
 import { ytInfo } from "./lousa.js";
 
@@ -148,7 +148,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       return;
     }
     if (!reg.pronto) return; // onReady chama de novo
-    if (!raiz.querySelector(`.lousa-video[data-vk="${CSS.escape(s.k)}"]`) && !sobre?.open) abrirSobre(s.k);
+    if (!raiz.querySelector(`.lousa-video[data-vk="${CSS.escape(s.k)}"]`) && !aberto()) abrirSobre(s.k);
     const passou = s.estado === "play" ? Math.min(Math.max((Date.now() - new Date(s.em).getTime()) / 1000, 0), 15) : 0;
     const alvo = s.t + passou;
     const agora = reg.p.getCurrentTime?.() || 0;
@@ -162,16 +162,61 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     aplicarLegenda(reg, s.cc);
   }
 
-  // ---------- vídeo por cima do Board (link pequeno) ----------
+  // ---------- mini player (link pequeno) ----------
+  // Flutua num canto e não trava a página: dá para ouvir e responder ao mesmo tempo. Arrasta pelo topo; "Ampliar" quando a imagem importa.
+  // Em tela estreita (celular) fica preso no alto do Board e as questões rolam embaixo (app.css).
   let sobre = null;
+  const aberto = () => !!sobre && !sobre.hidden;
+  const KPOS = "ispeak-mini-video", SETAS = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`;
+  const ICO = { ampliar: `${SETAS}<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>`, reduzir: `${SETAS}<path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg>` };
+  function ampliar(sim) {
+    sobre.classList.toggle("is-amplo", sim);
+    const b = sobre.querySelector(".vs-tam");
+    b.innerHTML = `${sim ? ICO.reduzir : ICO.ampliar}<span>${sim ? "Reduzir" : "Ampliar"}</span>`;
+    b.setAttribute("aria-label", sim ? "Voltar o vídeo ao tamanho pequeno" : "Ampliar o vídeo");
+  }
+  /** Onde o mini player fica (distância da direita e de baixo), sempre inteiro dentro da tela. */
+  function posicionar(dir, baixo) {
+    const max = (v, m) => Math.min(Math.max(v, 8), Math.max(m, 8));
+    sobre.style.setProperty("--mv-r", `${Math.round(max(dir, innerWidth - sobre.offsetWidth - 8))}px`);
+    sobre.style.setProperty("--mv-b", `${Math.round(max(baixo, innerHeight - sobre.offsetHeight - 8))}px`);
+  }
+  const lerPos = () => { try { const p = JSON.parse(localStorage.getItem(KPOS)); if (Number.isFinite(p?.r) && Number.isFinite(p?.b)) return p; } catch {} return { r: 16, b: 16 }; };
+  function ligarArrasto() {
+    const topo = sobre.querySelector(".vs-topo");
+    let a = null;
+    topo.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button") || sobre.classList.contains("is-amplo") || getComputedStyle(sobre).position !== "fixed") return;
+      e.preventDefault(); // não tira o cursor do campo em que a pessoa está escrevendo
+      const r = sobre.getBoundingClientRect();
+      a = { x: e.clientX, y: e.clientY, r: innerWidth - r.right, b: innerHeight - r.bottom };
+      topo.setPointerCapture(e.pointerId); sobre.classList.add("is-arrastando");
+    });
+    topo.addEventListener("pointermove", (e) => { if (a) posicionar(a.r - (e.clientX - a.x), a.b - (e.clientY - a.y)); });
+    const fim = () => {
+      if (!a) return;
+      a = null; sobre.classList.remove("is-arrastando");
+      const r = sobre.getBoundingClientRect();
+      try { localStorage.setItem(KPOS, JSON.stringify({ r: Math.round(innerWidth - r.right), b: Math.round(innerHeight - r.bottom) })); } catch {}
+    };
+    topo.addEventListener("pointerup", fim); topo.addEventListener("pointercancel", fim);
+    const caber = () => { if (aberto() && !a) { const p = lerPos(); posicionar(p.r, p.b); } };
+    addEventListener("resize", caber);
+    return caber;
+  }
+  let caber = null;
   function abrirSobre(k) {
     if (!sobre) {
-      sobre = document.createElement("dialog");
-      sobre.className = "video-sobre";
-      sobre.innerHTML = `<div class="vs-topo"><b>▶ Vídeo</b><button type="button" class="vs-x" aria-label="Fechar vídeo">×</button></div><div class="vs-caixa lousa-video"></div>`;
-      document.body.append(sobre);
+      sobre = document.createElement("section");
+      sobre.className = "video-sobre"; sobre.hidden = true;
+      sobre.setAttribute("aria-label", "Vídeo do Board");
+      sobre.innerHTML = `<div class="vs-topo" title="Arraste para mudar de lugar"><b>▶ Vídeo</b><button type="button" class="vs-tam"></button><button type="button" class="vs-x" aria-label="Fechar vídeo">×</button></div><div class="vs-caixa lousa-video"></div>`;
+      (raiz.closest(".apresentacao") || document.body).prepend(sobre); // dentro do Board: aparece também na tela cheia
       sobre.querySelector(".vs-x").addEventListener("click", () => fecharSobre(true));
-      sobre.addEventListener("cancel", (e) => { if (travado()) e.preventDefault(); else fecharSobre(true); });
+      sobre.querySelectorAll("button").forEach((b) => b.addEventListener("pointerdown", (e) => e.preventDefault())); // o cursor continua no campo
+      sobre.querySelector(".vs-tam").addEventListener("click", () => { ampliar(!sobre.classList.contains("is-amplo")); caber(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && aberto() && sobre.classList.contains("is-amplo")) { ampliar(false); caber(); } });
+      caber = ligarArrasto();
     }
     const caixa = sobre.querySelector(".vs-caixa");
     if (caixa.dataset.vk !== k) {
@@ -179,16 +224,16 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       if (velho) { try { velho.p?.destroy?.(); } catch {} players.delete(caixa.dataset.vk); }
       caixa.innerHTML = ""; caixa.dataset.vk = k; caixa.dataset.url = urlDe(k);
     }
-    if (!sobre.open) sobre.showModal();
+    if (!aberto()) { ampliar(false); sobre.hidden = false; caber(); }
     pintarTrava();
     return caixa;
   }
   function fecharSobre(pelaPessoa = false) {
-    if (!sobre?.open) return;
+    if (!aberto()) return;
     const k = sobre.querySelector(".vs-caixa").dataset.vk;
     const reg = players.get(k);
     try { reg?.p?.pauseVideo?.(); } catch {}
-    sobre.close();
+    sobre.hidden = true;
     if (pelaPessoa && prof && marcar && emAula() && reg?.pronto) { reg.env = null; marcar({ k, estado: "fechado", t: reg.p.getCurrentTime?.() || 0 }).catch?.(() => {}); }
   }
 
@@ -208,7 +253,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       if (travado()) return;
       const k = link.dataset.vk;
       const caixa = abrirSobre(k);
-      criar(k, caixa, { tocar: true }).then((reg) => { if (prof && marcar && emAula()) enviar(reg, "pause"); }).catch(() => window.open(link.href, "_blank", "noopener"));
+      criar(k, caixa, { tocar: true }).then((reg) => { if (prof && marcar && emAula()) enviar(reg, reg.p.getPlayerState?.() === TOCANDO ? "play" : "pause"); }).catch(() => window.open(link.href, "_blank", "noopener"));
     }
   });
   // celular sem som automático: o toque do aluno dá o play (e volta a seguir a teacher)

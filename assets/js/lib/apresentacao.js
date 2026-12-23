@@ -18,16 +18,18 @@ export function ligarApresentacao(lousa) {
     if (ativa()) { el.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" }); return; }
     // fora da tela cheia a barra de ferramentas fica grudada no topo: a página começa logo abaixo dela
     const bar = box.querySelector(".lousa-bar");
-    const alt = bar && getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0;
+    const alt = (bar && getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0) + faixaVideo();
     scrollTo({ top: el.getBoundingClientRect().top + scrollY - alt - 10, behavior: suave ? "smooth" : "auto" });
   };
+  // celular: o mini player do vídeo fica preso no alto (video-board.js) e ocupa essa altura
+  const faixaVideo = () => { const v = box.querySelector(":scope > .video-sobre:not([hidden])"); return v && getComputedStyle(v).position === "sticky" ? v.offsetHeight : 0; };
   // no fim da rolagem, a última página conta como a da tela (ela pode não chegar ao meio)
   const atual = () => {
     const l = paginas();
     if (ativa() && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) return Number(l[l.length - 1]?.dataset.n);
     // a página "da vez" é a primeira que aparece logo abaixo da barra de ferramentas
     const barra = box.querySelector(".lousa-bar")?.getBoundingClientRect().bottom || 0;
-    const p = l.find((x) => x.getBoundingClientRect().bottom > Math.max(barra, 0) + 60);
+    const p = l.find((x) => x.getBoundingClientRect().bottom > Math.max(barra, faixaVideo()) + 60);
     return p ? Number(p.dataset.n) : lousa.paginaVisivel();
   };
   const numero = () => {

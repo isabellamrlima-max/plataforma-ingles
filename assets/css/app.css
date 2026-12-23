@@ -2011,12 +2011,37 @@ body.aovivo .shell { padding-top: 14px; }
 .lousa-video.precisa-toque::after, .vs-caixa.precisa-toque::after { content: "▶  Toque para assistir com a teacher"; position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(30,27,27,.55); color: #fff; font: 600 1rem var(--sans); cursor: pointer; }
 .lv-fora { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 600 1rem var(--sans); text-decoration: none; background: #1e1b1b; }
 .lousa[data-modo="ajustar"] .lousa-vids { display: none; }
-.video-sobre { width: min(960px, 94vw); padding: 0; border: 0; border-radius: 18px; background: #1e1b1b; color: #f5f1eb; overflow: hidden; }
-.video-sobre::backdrop { background: rgba(30,27,27,.6); }
-.video-sobre .vs-topo { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 16px; font-family: var(--sans); }
-.video-sobre .vs-x { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(245,241,235,.12); color: #f5f1eb; font-size: 1.4rem; cursor: pointer; }
+/* mini player: pequeno (o mínimo que o YouTube aceita é 200 de altura), num canto, sem travar a página */
+.video-sobre { position: fixed; z-index: 45; right: var(--mv-r, 16px); bottom: var(--mv-b, 16px); width: 372px; max-width: calc(100vw - 16px); border-radius: 16px; background: #1e1b1b; color: #f5f1eb; overflow: hidden; box-shadow: 0 16px 44px -12px rgba(30,27,27,.55); }
+.video-sobre[hidden] { display: none; }
+.video-sobre .vs-topo { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 14px; font: 600 .85rem var(--sans); cursor: grab; touch-action: none; user-select: none; }
+.video-sobre .vs-topo b { flex: 1; font-weight: 600; }
+.video-sobre .vs-topo button { height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 999px; background: rgba(245,241,235,.14); color: #f5f1eb; font: 600 .78rem var(--sans); cursor: pointer; }
+.video-sobre .vs-topo button:hover { background: rgba(245,241,235,.26); }
+.video-sobre .vs-tam { padding: 0 12px; }
+.video-sobre .vs-tam svg { width: 15px; height: 15px; }
+.video-sobre .vs-topo .vs-x { font-size: 1.3rem; }
 .video-sobre.is-travado .vs-x { display: none; }
 .video-sobre .vs-caixa { position: relative; aspect-ratio: 16 / 9; border-radius: 0; box-shadow: none; }
+.video-sobre.is-arrastando { cursor: grabbing; }
+.video-sobre.is-arrastando .vs-topo { cursor: grabbing; }
+.video-sobre.is-arrastando .vs-caixa { pointer-events: none; }
+.video-sobre.is-amplo { right: auto; bottom: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(960px, 94vw, calc((100vh - 70px) * 16 / 9)); max-width: none; }
+.video-sobre.is-amplo .vs-topo { cursor: default; }
+@media (max-width: 699px) {
+  /* celular: faixa presa no alto do Board; os botões vão para o lado, para sobrar tela para as questões */
+  .video-sobre { position: sticky; top: 0; right: auto; bottom: auto; width: auto; max-width: none; margin: 0 0 10px; border-radius: 14px; display: grid; grid-template-columns: minmax(0, 1fr) 44px; }
+  .video-sobre .vs-topo { order: 2; flex-direction: column; justify-content: flex-start; padding: 6px; cursor: default; touch-action: auto; }
+  .video-sobre .vs-topo b, .video-sobre .vs-tam span { display: none; }
+  .video-sobre .vs-tam { padding: 0; }
+  .video-sobre .vs-caixa { aspect-ratio: auto; height: 200px; }
+  .video-sobre.is-amplo { position: fixed; inset: 0; z-index: 90; transform: none; width: auto; margin: 0; border-radius: 0; }
+  .video-sobre.is-amplo .vs-caixa { height: 100%; }
+  .is-apresentacao > .video-sobre { border-radius: 0; margin: 0; }
+  .apresentacao:has(> .video-sobre:not([hidden])) .lousa-bar { position: static; }
+  .apresentacao:has(> .video-sobre:not([hidden])) .lousa-pg { scroll-margin-top: 212px; }
+}
+@media print { .video-sobre { display: none; } }
 
 /* ---------- Páginas em branco (montagem do Board) ---------- */
 .mat-paginas-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
