@@ -2120,6 +2120,8 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 .qa-barra { width: 100%; accent-color: #1e1b1b; margin: 0; height: 22px; }
 .qa-tempo { font: 500 .78rem var(--sans); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qa-voltar, .q-audio-vel { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 10px; font: 600 .78rem var(--sans); cursor: pointer; color: var(--ink); }
+.qa-voltar { display: inline-flex; align-items: center; gap: 5px; }
+.qa-voltar svg { width: 15px; height: 15px; flex: none; }
 .q-audio .q-audio-erro { flex-basis: 100%; }
 .q-audio:has(.q-audio-erro) { flex-wrap: wrap; }
 @media (max-width: 420px) { .qa-voltar { display: none; } }
@@ -2135,7 +2137,7 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 .q-video.carregando video { opacity: 0; }
 .qv-barra { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .qv-barra .q-audio-tag { flex: 1; }
-.qv-barra .qa-voltar { display: inline-block; }
+.qv-barra .qa-voltar { display: inline-flex; }
 .q-video .q-audio-erro { display: block; padding: 0 12px 10px; }
 .hw-listening .q-video { margin: 8px 0 0; background: #fff; }
 .q-audio-mesmo { margin: 4px 0 10px; font-size: .82rem; color: var(--ink-2); }

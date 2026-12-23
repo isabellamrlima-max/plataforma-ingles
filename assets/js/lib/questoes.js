@@ -176,6 +176,7 @@ export const urlAudio = (a) => (!a ? "" : /^(https?:|data:|blob:|\/|assets\/)/i.
 /** É vídeo? (vídeo enviado no app, "vid:<id>", ou um endereço que termina em .mp4, .webm…) */
 export const ehVideo = (a) => /^vid:/.test(a || "") || /\.(mp4|m4v|mov|webm)([?#]|$)/i.test(a || "");
 const fonteMidia = (src) => (/^(aud|vid):/.test(src) ? `data-aud="${esc(src)}"` : `src="${esc(urlAudio(src))}"`);
+const ICONE_VOLTAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5M5 9.3A8 8 0 1 1 4.2 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const playerVideo = (src) => `<div class="q-video" data-player>
     <div class="qv-tela">
       <video controls controlslist="nodownload" preload="metadata" playsinline ${fonteMidia(src)}></video>
@@ -183,7 +184,7 @@ const playerVideo = (src) => `<div class="q-video" data-player>
       <span class="qv-carga" role="status">Carregando o vídeo…</span>
     </div>
     <div class="qv-barra"><span class="q-audio-tag">🎬 Vídeo</span>
-      <button type="button" class="qa-voltar" data-qa="voltar" aria-label="Voltar 5 segundos" title="Voltar 5 s">↺5</button>
+      <button type="button" class="qa-voltar" data-qa="voltar" aria-label="Voltar 5 segundos" title="Voltar 5 s">${ICONE_VOLTAR}5 s</button>
       <button type="button" class="q-audio-vel" data-vel title="Velocidade do vídeo">1×</button></div>
   </div>`;
 /** Player do Listening (com velocidade mais lenta para quem precisa). */
@@ -196,7 +197,7 @@ export const playerAudio = (src) => ehVideo(src) ? playerVideo(src) : `<div clas
       <input class="qa-barra" type="range" min="0" max="1000" value="0" step="1" aria-label="Posição do áudio" data-qa="barra">
       <span class="qa-tempo"><span data-qa="agora">0:00</span> / <span data-qa="total">–:––</span></span>
     </div>
-    <button type="button" class="qa-voltar" data-qa="voltar" aria-label="Voltar 5 segundos" title="Voltar 5 s">↺5</button>
+    <button type="button" class="qa-voltar" data-qa="voltar" aria-label="Voltar 5 segundos" title="Voltar 5 s">${ICONE_VOLTAR}5 s</button>
     <button type="button" class="q-audio-vel" data-vel title="Velocidade do áudio">1×</button>
     <audio preload="metadata" playsinline ${fonteMidia(String(src))}></audio>
   </div>`;
