@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir as telas sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
 // os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v165";
+const CACHE = "ispeak-v166";
 const SHELL = [
   "./",
   "aluno-agenda.html",
@@ -171,9 +171,22 @@ function fresco(url) {
   return u.href;
 }
 
+// Áudio ou vídeo do Listening já guardado no aparelho, entregue em pedaços (o iPhone pede vídeo assim)
+async function midiaGuardada(req, url) {
+  const r = await (await caches.open("ispeak-audios")).match(url.origin + url.pathname);
+  if (!r) return new Response(null, { status: 404 });
+  const b = await r.blob(), h = { "content-type": b.type, "accept-ranges": "bytes" };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") || "");
+  if (!m || (!m[1] && !m[2])) return new Response(b, { headers: { ...h, "content-length": String(b.size) } });
+  const ini = m[1] ? Number(m[1]) : Math.max(0, b.size - Number(m[2])), fim = m[1] && m[2] ? Math.min(Number(m[2]), b.size - 1) : b.size - 1;
+  if (ini > fim) return new Response(null, { status: 416, headers: { "content-range": `bytes */${b.size}` } });
+  return new Response(b.slice(ini, fim + 1, b.type), { status: 206, headers: { ...h, "content-range": `bytes ${ini}-${fim}/${b.size}`, "content-length": String(fim - ini + 1) } });
+}
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  if (url.pathname.startsWith("/__audios/")) return e.respondWith(midiaGuardada(e.request, url));
   const pagina = e.request.mode === "navigate";
   e.respondWith(
     fetch(fresco(url), { cache: "no-store", credentials: "same-origin", redirect: pagina ? "manual" : "follow" })

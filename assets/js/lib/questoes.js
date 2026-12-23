@@ -172,11 +172,24 @@ export function corrigirLocal(questoes, respostas) {
 // ---------- Desenhar a questão para o aluno ----------
 // q = { id, tipo, enunciado, dados }
 /** Endereço do áudio: nome solto (ex.: "listening-1.mp3") fica na pasta de áudios do site. */
-export const urlAudio = (a) => (!a ? "" : /^(https?:|data:|\/|assets\/)/i.test(a) ? a : `assets/audio/${a}`);
+export const urlAudio = (a) => (!a ? "" : /^(https?:|data:|blob:|\/|assets\/)/i.test(a) ? a : `assets/audio/${a}`);
+/** É vídeo? (vídeo enviado no app, "vid:<id>", ou um endereço que termina em .mp4, .webm…) */
+export const ehVideo = (a) => /^vid:/.test(a || "") || /\.(mp4|m4v|mov|webm)([?#]|$)/i.test(a || "");
+const fonteMidia = (src) => (/^(aud|vid):/.test(src) ? `data-aud="${esc(src)}"` : `src="${esc(urlAudio(src))}"`);
+const playerVideo = (src) => `<div class="q-video" data-player>
+    <div class="qv-tela">
+      <video controls controlslist="nodownload" preload="metadata" playsinline ${fonteMidia(src)}></video>
+      <button type="button" class="qv-play" data-qa="play" aria-label="Assistir ao vídeo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
+      <span class="qv-carga" role="status">Carregando o vídeo…</span>
+    </div>
+    <div class="qv-barra"><span class="q-audio-tag">🎬 Vídeo</span>
+      <button type="button" class="qa-voltar" data-qa="voltar" aria-label="Voltar 5 segundos" title="Voltar 5 s">↺5</button>
+      <button type="button" class="q-audio-vel" data-vel title="Velocidade do vídeo">1×</button></div>
+  </div>`;
 /** Player do Listening (com velocidade mais lenta para quem precisa). */
 // (áudio escolhido no app, "aud:<id>": o endereço vem depois — prepararAudios() em audios-api.js)
 // Player nosso (o do navegador muda muito de um aparelho para outro — no iPhone vira só um botão cinza)
-export const playerAudio = (src) => `<div class="q-audio" data-player>
+export const playerAudio = (src) => ehVideo(src) ? playerVideo(src) : `<div class="q-audio" data-player>
     <button type="button" class="qa-play" data-qa="play" aria-label="Ouvir o áudio"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="qa-i-play" d="M8 5.5v13l11-6.5z" fill="currentColor"/><g class="qa-i-pause" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></g></svg></button>
     <div class="qa-meio">
       <span class="q-audio-tag">🎧 Listening</span>
@@ -185,13 +198,13 @@ export const playerAudio = (src) => `<div class="q-audio" data-player>
     </div>
     <button type="button" class="qa-voltar" data-qa="voltar" aria-label="Voltar 5 segundos" title="Voltar 5 s">↺5</button>
     <button type="button" class="q-audio-vel" data-vel title="Velocidade do áudio">1×</button>
-    <audio preload="metadata" playsinline ${String(src).startsWith("aud:") ? `data-aud="${esc(src)}"` : `src="${esc(urlAudio(src))}"`}></audio>
+    <audio preload="metadata" playsinline ${fonteMidia(String(src))}></audio>
   </div>`;
 /** Listening do homework inteiro: o áudio no início, para todas as questões; a transcrição só depois de enviar. */
 export const blocoListening = (hw) => !hw?.audio ? "" : `<section class="hw-listening">
-    <p class="hw-listening-tit">Ouça o áudio e responda às questões. Pode ouvir quantas vezes quiser.</p>
+    <p class="hw-listening-tit">${ehVideo(hw.audio) ? "Assista ao vídeo e responda às questões. Pode ver" : "Ouça o áudio e responda às questões. Pode ouvir"} quantas vezes quiser.</p>
     ${playerAudio(hw.audio)}
-    ${hw.transcricao ? `<details class="q-transcricao" hidden><summary>Ver a transcrição do áudio</summary><p>${esc(hw.transcricao).replace(/\n/g, "<br>")}</p></details>` : ""}
+    ${hw.transcricao ? `<details class="q-transcricao" hidden><summary>Ver a transcrição do ${ehVideo(hw.audio) ? "vídeo" : "áudio"}</summary><p>${esc(hw.transcricao).replace(/\n/g, "<br>")}</p></details>` : ""}
   </section>`;
 // (ant = a questão anterior: várias questões seguidas do mesmo áudio mostram o player uma vez só)
 export function renderQuestao(q, n, ant = null) {
@@ -244,10 +257,10 @@ export function renderQuestao(q, n, ant = null) {
   return `<article class="q" data-q="${q.id}" data-tipo="${q.tipo}">
     <header class="q-head"><span class="eyebrow">Questão ${n}</span><span class="q-type">${TIPOS[q.tipo]?.label || ""}</span></header>
     ${q.enunciado ? `<h3 class="q-title">${esc(q.enunciado)}</h3>` : ""}
-    ${d.audio ? (mesmoAudio ? `<p class="q-audio-mesmo">🎧 Sobre o mesmo áudio da questão anterior</p>` : playerAudio(d.audio)) : ""}
+    ${d.audio ? (mesmoAudio ? `<p class="q-audio-mesmo">${ehVideo(d.audio) ? "🎬 Sobre o mesmo vídeo" : "🎧 Sobre o mesmo áudio"} da questão anterior</p>` : playerAudio(d.audio)) : ""}
     ${d.imagem ? `<img class="q-img" src="${esc(d.imagem)}" alt="" loading="lazy">` : ""}
     <div class="q-body">${body}</div>
-    ${d.transcricao && !mesmoAudio ? `<details class="q-transcricao" hidden><summary>Ver a transcrição do áudio</summary><p>${esc(d.transcricao).replace(/\n/g, "<br>")}</p></details>` : ""}
+    ${d.transcricao && !mesmoAudio ? `<details class="q-transcricao" hidden><summary>Ver a transcrição do ${ehVideo(d.audio) ? "vídeo" : "áudio"}</summary><p>${esc(d.transcricao).replace(/\n/g, "<br>")}</p></details>` : ""}
     <div class="q-feedback" hidden></div>
   </article>`;
 }
@@ -265,15 +278,20 @@ const pintarPlayer = (a) => {
 };
 ["timeupdate", "loadedmetadata", "durationchange", "play", "pause", "ended"].forEach((ev) =>
   document.addEventListener(ev, (e) => { if (e.target?.tagName === "AUDIO") pintarPlayer(e.target); }, true));
+// começou a tocar (por qualquer botão): para os outros e, no vídeo, tira o botão grande da frente
+document.addEventListener("play", (e) => {
+  const box = e.target?.closest?.(".q-audio, .q-video"); if (!box) return;
+  document.querySelectorAll(".q-audio audio, .q-video video").forEach((o) => { if (o !== e.target) o.pause(); });
+  if (box.matches(".q-video")) box.classList.add("tocou");
+}, true);
 document.addEventListener("click", (e) => {
-  const box = e.target.closest?.(".q-audio[data-player]"); if (!box) return;
-  const a = box.querySelector("audio");
+  const box = e.target.closest?.(".q-audio[data-player], .q-video[data-player]"); if (!box) return;
+  const a = box.querySelector("audio, video");
   if (e.target.closest("[data-vel]")) {
     const prox = { 1: 0.75, 0.75: 0.5, 0.5: 1 }[a.playbackRate] || 1;
     a.playbackRate = prox; e.target.closest("[data-vel]").textContent = `${String(prox).replace(".", ",")}×`;
   } else if (e.target.closest('[data-qa="play"]')) {
     if (a.paused) {
-      document.querySelectorAll(".q-audio audio").forEach((o) => { if (o !== a) o.pause(); }); // um de cada vez
       if (!a.src) { box.classList.add("carregando"); a.dataset.tocar = "1"; return; } // ainda chegando: toca assim que estiver pronto
       a.play().catch(() => box.classList.add("com-erro"));
     } else a.pause();

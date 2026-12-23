@@ -11,7 +11,7 @@
 //       "nivel": "Intermediário",
 //       "conteudo": "Unit 7 – Present Perfect",
 //       "instrucoes": "Read each question carefully.",
-//       "listening": true,              (opcional: Listening — o áudio é anexado na tela de importar)
+//       "listening": true,              (opcional: Listening — o áudio ou vídeo é anexado na tela de importar)
 //       "transcricao": "…",             (opcional: o aluno vê depois de enviar)
 //       "questoes": [
 //         { "tipo": "multipla",  "enunciado": "...", "opcoes": ["a", "b", "c"], "correta": 1 },
@@ -158,7 +158,7 @@ export function lerArquivo(texto) {
     const tipos = [...new Set(questoes.map((q) => TIPOS[q.tipo].label))];
     // Listening: o áudio do homework (no início, vale para todas as questões). Pode vir no arquivo
     // (nome ou link) ou ser anexado na tela de importar; "listening": true só lembra de anexar.
-    const audio = txt(h?.audio ?? h?.audio_url) || null;
+    const audio = txt(h?.audio ?? h?.audio_url ?? h?.video) || null;
     const listening = !!audio || h?.listening === true || /listening/i.test(`${titulo} ${conteudo}`);
     return { titulo, nivel: nivel || NIVEIS[0], nivelTexto: nivel || txt(h?.nivel) || "sem nível", conteudo, instrucoes: txt(h?.instrucoes), questoes, tipos, erros,
       audio, listening, transcricao: txt(h?.transcricao ?? h?.transcript) };

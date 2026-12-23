@@ -122,9 +122,9 @@ if (p) {
             <div class="hw-meta" style="margin-top:4px"><span>${esc(h.nivelTexto)}</span><span>${esc(h.conteudo || "—")}</span><span>${plural(h.questoes.length, "questão", "questões")}</span></div>
             ${h.tipos.length ? `<div class="imp-tipos">${esc(h.tipos.join(" · "))}</div>` : ""}
             ${h.erros.length ? "" : `<div class="imp-audio${h.listening && !h.arquivo && !h.audio ? " falta" : ""}">
-              ${h.arquivo ? `🎧 <b>${esc(h.arquivo.name)}</b>${h.duracaoTxt ? ` · ${h.duracaoTxt}` : ""} <button class="text-link" type="button" data-aud-tirar="${i}">tirar</button>`
-                : h.audio ? `🎧 Áudio do arquivo: <b>${esc(h.audio)}</b> <button class="text-link" type="button" data-aud="${i}">trocar</button>`
-                : `<button class="add-row" type="button" data-aud="${i}">🎧 ${h.listening ? "Anexar o áudio do Listening" : "Anexar áudio (Listening)"}</button>${h.listening ? `<small>Este homework é de Listening: anexe o áudio.</small>` : ""}`}
+              ${h.arquivo ? `${h.arquivoVideo ? "🎬" : "🎧"} <b>${esc(h.arquivo.name)}</b>${h.duracaoTxt ? ` · ${h.duracaoTxt}` : ""} <button class="text-link" type="button" data-aud-tirar="${i}">tirar</button>`
+                : h.audio ? `🎧 Áudio ou vídeo do arquivo: <b>${esc(h.audio)}</b> <button class="text-link" type="button" data-aud="${i}">trocar</button>`
+                : `<button class="add-row" type="button" data-aud="${i}">🎧 ${h.listening ? "Anexar o áudio ou vídeo do Listening" : "Anexar áudio ou vídeo (Listening)"}</button>${h.listening ? `<small>Este homework é de Listening: anexe o áudio (MP3) ou o vídeo (MP4, até 15 MB).</small>` : ""}`}
             </div>`}
             ${h.erros.length ? `<b style="display:block;margin-top:8px;color:var(--err);font-size:.88rem">Não será importado:</b><ul class="imp-errors">${h.erros.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}
           </div>
@@ -155,9 +155,9 @@ if (p) {
     renderImport();
     dlg.showModal();
   });
-  // Listening: anexar o áudio a um homework específico da lista
+  // Listening: anexar o áudio ou o vídeo a um homework específico da lista
   let audioPara = null;
-  const audIn = Object.assign(document.createElement("input"), { type: "file", accept: "audio/*,.mp3,.m4a,.wav", hidden: true });
+  const audIn = Object.assign(document.createElement("input"), { type: "file", accept: "audio/*,video/mp4,video/quicktime,video/webm,.mp3,.m4a,.wav,.mp4,.mov,.webm", hidden: true });
   document.body.append(audIn);
   $("imp-body").addEventListener("click", (e) => {
     const t = e.target.closest("[data-aud-tirar]");
@@ -168,9 +168,10 @@ if (p) {
   audIn.addEventListener("change", async () => {
     const f = audIn.files?.[0]; audIn.value = ""; if (!f || audioPara == null) return;
     const h = pacote[audioPara];
-    const { duracao } = await import("../lib/audios-api.js");
-    const s2 = await duracao(f);
-    h.arquivo = f; h.listening = true; h.duracaoTxt = s2 ? `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, "0")}` : "";
+    const { conferirMidia, arquivoVideo } = await import("../lib/audios-api.js");
+    let s2;
+    try { s2 = await conferirMidia(f); } catch (err) { return toast(err.message); }
+    h.arquivo = f; h.arquivoVideo = arquivoVideo(f); h.listening = true; h.duracaoTxt = s2 ? `${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, "0")}` : "";
     renderImport();
   });
   $("imp-body").addEventListener("change", (e) => {
@@ -183,7 +184,7 @@ if (p) {
   $("imp-go").addEventListener("click", async () => {
     const lista = selecionados();
     const semAudio = lista.filter((h) => h.listening && !h.arquivo && !h.audio);
-    if (semAudio.length && !confirm(`${semAudio.map((h) => `“${h.titulo}”`).join(", ")} ${semAudio.length === 1 ? "parece ser" : "parecem ser"} de Listening e ${semAudio.length === 1 ? "está" : "estão"} sem áudio. Importar mesmo assim? (Dá para anexar depois, no editor.)`)) return;
+    if (semAudio.length && !confirm(`${semAudio.map((h) => `“${h.titulo}”`).join(", ")} ${semAudio.length === 1 ? "parece ser" : "parecem ser"} de Listening e ${semAudio.length === 1 ? "está" : "estão"} sem áudio nem vídeo. Importar mesmo assim? (Dá para anexar depois, no editor.)`)) return;
     const btn = $("imp-go");
     btn.disabled = true;
     let ok = 0;
@@ -192,8 +193,8 @@ if (p) {
         btn.innerHTML = `<span class="spin"></span>Importando ${ok + 1} de ${lista.length}…`;
         let audio = h.audio || null;
         if (h.arquivo) {
-          const { enviarAudio } = await import("../lib/audios-api.js");
-          audio = await enviarAudio(h.arquivo, { aoProgresso: (a, n) => { btn.innerHTML = `<span class="spin"></span>Enviando o áudio de “${esc(h.titulo)}”… ${Math.round((a / n) * 100)}%`; } });
+          const { enviarMidia } = await import("../lib/audios-api.js");
+          audio = await enviarMidia(h.arquivo, { aoProgresso: (a, n) => { btn.innerHTML = `<span class="spin"></span>Enviando o ${h.arquivoVideo ? "vídeo" : "áudio"} de “${esc(h.titulo)}”… ${Math.round((a / n) * 100)}%`; } });
         }
         await salvar({ titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, audio, transcricao: h.transcricao, publicado: false }, h.questoes);
         ok++;

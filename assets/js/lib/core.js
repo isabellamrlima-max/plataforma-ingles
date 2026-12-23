@@ -161,7 +161,7 @@ export function toast(msg) {
   if (el.popover) { try { el.hidePopover(); el.showPopover(); el.offsetWidth; } catch {} }
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  toastTimer = setTimeout(() => el.classList.remove("show"), Math.max(2600, String(msg).length * 60));
 }
 
 /** Cards marcados com data-soon mostram aviso até a página existir. */

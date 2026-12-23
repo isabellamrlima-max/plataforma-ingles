@@ -2123,6 +2123,21 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 .q-audio .q-audio-erro { flex-basis: 100%; }
 .q-audio:has(.q-audio-erro) { flex-wrap: wrap; }
 @media (max-width: 420px) { .qa-voltar { display: none; } }
+.q-video { margin: 8px 0 12px; background: var(--blush-soft, #fbefec); border-radius: 16px; overflow: hidden; }
+.qv-tela { position: relative; background: #1e1b1b; aspect-ratio: 16 / 9; max-height: 70vh; width: 100%; }
+.qv-tela video { display: block; width: 100%; height: 100%; max-height: 70vh; object-fit: contain; }
+.qv-play { position: absolute; inset: 0; margin: auto; width: 68px; height: 68px; border: 0; border-radius: 50%; background: #1e1b1be0; color: #f5f1eb; display: grid; place-items: center; cursor: pointer; box-shadow: 0 0 0 3px #f5f1eb66; }
+.qv-play svg { width: 32px; height: 32px; }
+.q-video.tocou .qv-play, .q-video.com-erro .qv-play { display: none; }
+.q-video.carregando .qv-play { opacity: .55; animation: pulso 1.2s infinite; }
+.qv-carga { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; color: #f5f1eb; font: 500 .84rem var(--sans); display: none; }
+.q-video.carregando .qv-carga { display: block; }
+.q-video.carregando video { opacity: 0; }
+.qv-barra { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.qv-barra .q-audio-tag { flex: 1; }
+.qv-barra .qa-voltar { display: inline-block; }
+.q-video .q-audio-erro { display: block; padding: 0 12px 10px; }
+.hw-listening .q-video { margin: 8px 0 0; background: #fff; }
 .q-audio-mesmo { margin: 4px 0 10px; font-size: .82rem; color: var(--ink-2); }
 .q-transcricao { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
 .q-transcricao summary { cursor: pointer; font-weight: 600; font-size: .88rem; color: #96726a; }
