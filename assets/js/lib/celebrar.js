@@ -15,8 +15,8 @@ function audio() {
     return ctx;
   } catch { return null; }
 }
-// aplausos de verdade (arquivo de ~3 s, cortado para acompanhar a animação)
-const URL_PALMAS = new URL("../../sons/palmas.mp3", import.meta.url).href;
+// palminhas de um grupo pequeno (arquivo de ~2 s, acompanha a animação)
+const URL_PALMAS = new URL("../../sons/palminhas.mp3", import.meta.url).href;
 let palmasBuf = null, palmasCarregando = null;
 function carregarPalmas() {
   const a = audio(); if (!a) return Promise.resolve(null);
