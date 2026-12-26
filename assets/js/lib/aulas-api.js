@@ -5,6 +5,7 @@
 // ============================================================
 import { DEMO, store } from "./core.js";
 import { fb, iso } from "./firebase.js";
+import { listaComCopia, tirarDaCopia } from "./copia-local.js";
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
 const ordenar = (l) => l.sort((a, b) => b.data.localeCompare(a.data) || String(b.criado_em).localeCompare(String(a.criado_em)));
@@ -28,9 +29,7 @@ const daBase = (d) => {
 /** Professora: todas as aulas, da mais recente para a mais antiga. */
 export async function listarAulas() {
   if (DEMO) return ordenar(demoList());
-  const { fs, F } = await fb();
-  const snap = await F.getDocs(F.collection(fs, "aulas"));
-  return ordenar(snap.docs.map(daBase));
+  return ordenar(await listaComCopia("aulas", daBase));
 }
 
 /** Professora: cria ou atualiza uma aula. Devolve o id. */
@@ -71,6 +70,7 @@ export async function excluirAula(id) {
   if (DEMO) return demoSave(demoList().filter((x) => x.id !== id));
   const { fs, F } = await fb();
   await F.deleteDoc(F.doc(fs, "aulas", id));
+  await tirarDaCopia("aulas", id);
 }
 
 /** Aluno: só as aulas em que ele foi incluído. */

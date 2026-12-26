@@ -187,6 +187,7 @@ export async function limparHistorico(uid, { homework = false, aulas = false, fi
     [...pac.docs, ...men.docs].forEach((d) => ops.push((b) => b.delete(d.ref)));
   }
   await emLotes(ops);
+  if (aulas) await (await import("./copia-local.js")).esquecerCopia("aulas");
   return { apagados: ops.length };
 }
 

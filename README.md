@@ -188,7 +188,7 @@ plataforma-ingles/
 - Tudo que fala com o Firebase fica em `assets/js/lib/` (as páginas não usam o Firebase direto).
 - Cores e fontes só em `brand.css`. Ícones novos só em `sprite.svg`.
 - Mudou as regras? Atualize `firebase/firestore.rules` **e** cole de novo no console do Firebase.
-- Ao publicar mudanças, aumente a versão em `sw.js` (ex.: `ispeak-v10` → `ispeak-v11`): é isso que dispara a atualização automática nos aparelhos.
+- Não é preciso mudar número de versão: a publicação roda `scripts/versao.mjs`, que calcula a impressão digital de cada arquivo e escreve em `sw.js` e `versao.json`. Arquivo novo entra sozinho na lista.
 
 ## Configuração do Firebase (passo a passo)
 
@@ -238,8 +238,7 @@ Por dia: 50 mil leituras, 20 mil gravações, 20 mil exclusões. Total: 1 GB de 
 
 - **Publicação:** cada envio para o GitHub é publicado em cerca de 20 segundos (acompanhe na aba *Actions* → *Publicar site*).
 
-- O app **sempre confere com o servidor** antes de usar a cópia guardada: o que muda no GitHub aparece na próxima vez que a página abre.
-- Ao abrir o app, ao voltar para ele e a cada 10 minutos, o site verifica se há **versão nova** (a versão em `sw.js`). Havendo, **atualiza sozinho**.
+- O app abre com a **cópia guardada no aparelho**. Ao abrir, ao voltar para ele e a cada 10 minutos, confere `versao.json`; se há versão nova, baixa **só os arquivos que mudaram** e **atualiza sozinho** (ou mostra o aviso “Atualizar”, se a pessoa estiver escrevendo). No Board e na aula ao vivo nunca recarrega no meio: a próxima página já abre na nova. Emergência: qualquer página com `?atualizar=1`.
 - Se a pessoa estiver **digitando** ou no meio de um **homework / editor não salvo**, aparece o aviso *“Nova versão do ISpeak disponível — Atualizar”*, para não perder nada.
 - **Perfil → Atualizar o app**: força a atualização na hora.
 - **Link de emergência:** qualquer página com `?atualizar=1` no fim (ex.: `…/plataforma-ingles/?atualizar=1`) apaga as cópias guardadas e carrega a versão nova.

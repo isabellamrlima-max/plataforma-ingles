@@ -7,7 +7,7 @@ import { imagemParaTexto } from "../lib/firebase.js";
 import { boardAtivo, carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, marcarPresencaProf, ouvirPresenca, reagirProf, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
-registerSW();
+registerSW({ quieto: true });
 
 const $ = (id) => document.getElementById(id);
 const p = await requireRole(null);

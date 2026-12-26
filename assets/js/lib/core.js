@@ -104,6 +104,7 @@ export async function requireRole(papel) {
 
 export async function logout() {
   try { sessionStorage.removeItem("ispeak-acesso-registrado"); } catch {} // entrar de novo conta como novo acesso
+  try { Object.keys(localStorage).filter((k) => k.startsWith("ispeak-copia:")).forEach((k) => localStorage.removeItem(k)); } catch {} // listas guardadas (copia-local.js)
   if (DEMO) store.del("demo_papel");
   else await (await fb()).auth.signOut();
   location.replace("index.html");
@@ -233,7 +234,7 @@ export async function forceUpdate() {
     const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
     await Promise.all(regs.map((r) => r.update().catch(() => {})));
     const keys = await caches?.keys?.() || [];
-    await Promise.all(keys.map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== "ispeak-boards" && k !== "ispeak-audios").map((k) => caches.delete(k))); // Boards e áudios já baixados ficam
   } catch {}
   const u = new URL(location.href);
   u.searchParams.delete("atualizar");
@@ -242,15 +243,23 @@ export async function forceUpdate() {
 }
 
 let digitou = false;
+/** A versão nova já está inteira no aparelho: basta recarregar. */
+function abrirNova() {
+  try { sessionStorage.setItem("ispeak-recarregou", String(Date.now())); } catch {}
+  location.reload();
+}
 function avisarNovaVersao() {
-  if (!unsaved && !digitou) return forceUpdate();
+  let ha = Infinity;
+  try { ha = Date.now() - Number(sessionStorage.getItem("ispeak-recarregou") || 0); } catch {}
+  // acabou de recarregar por isso mesmo: não entra em círculo, só avisa
+  if (!unsaved && !digitou && ha > 20000) return abrirNova();
   if (document.querySelector(".update-bar")) return;
   const bar = document.createElement("div");
   bar.className = "update-bar";
   bar.setAttribute("role", "status");
   bar.innerHTML = `<span>Nova versão do ISpeak disponível.</span><button type="button">Atualizar</button>`;
   bar.querySelector("button").addEventListener("click", () => {
-    if (!unsaved || confirm("Atualizar agora? O que não foi salvo nesta página será perdido.")) forceUpdate();
+    if (!unsaved || confirm("Atualizar agora? O que não foi salvo nesta página será perdido.")) abrirNova();
   });
   document.body.appendChild(bar);
 }
@@ -272,7 +281,8 @@ if (typeof window !== "undefined") {
   });
 }
 
-export function registerSW() {
+/** quieto: Board e aula ao vivo — nunca recarrega nem avisa no meio; a próxima página já abre na versão nova. */
+export function registerSW({ quieto = false } = {}) {
   const params = new URLSearchParams(location.search);
   if (params.has("atualizar")) { forceUpdate(); return; }
   // limpa o ?v= usado para furar o cache, sem recarregar
@@ -287,16 +297,26 @@ export function registerSW() {
   document.addEventListener("input", () => (digitou = true), true);
   const tinhaVersao = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (tinhaVersao) avisarNovaVersao(); // na primeira instalação não precisa
+    if (tinhaVersao && !quieto) avisarNovaVersao(); // na primeira instalação não precisa
   });
 
-  const start = async () => {
+  // versao.json é minúsculo e vem sempre direto do servidor. Mudou → instala o sw.js daquela versão (que baixa só o que mudou).
+  const conferir = async () => {
     try {
-      const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
-      const check = () => reg.update().catch(() => {});
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
-      setInterval(check, 10 * 60 * 1000);
+      let v = null;
+      try {
+        const r = await fetch(`versao.json?_v=${Date.now().toString(36)}`, { cache: "no-store" });
+        v = r.ok ? (await r.json()).v : null;
+      } catch { if (navigator.serviceWorker.controller) return; } // sem internet: segue com a que está guardada
+      // já é a última? (a ficha só é gravada quando todos os arquivos chegaram — sw.js)
+      if (v && navigator.serviceWorker.controller && await caches.match(new URL("__arquivos", location.href).href, { cacheName: `ispeak-${v}` })) return;
+      await navigator.serviceWorker.register(v ? `sw.js?v=${encodeURIComponent(v)}` : "sw.js", { updateViaCache: "none" });
     } catch {}
+  };
+  const start = () => {
+    conferir();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") conferir(); });
+    setInterval(conferir, 10 * 60 * 1000);
   };
   if (document.readyState === "complete") start();
   else addEventListener("load", start);

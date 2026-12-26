@@ -1,170 +1,78 @@
-// Service worker: permite instalar o app e abrir as telas sem internet.
-// Ao publicar uma versão nova, aumente o número abaixo: é isso que faz
-// os celulares e computadores avisarem "nova versão" e atualizarem sozinhos.
-const CACHE = "ispeak-v173";
-const SHELL = [
-  "./",
-  "aluno-agenda.html",
-  "aluno-conteudos.html",
-  "aluno-financeiro.html",
-  "aluno-homework-fazer.html",
-  "aluno-homework.html",
-  "aluno-materiais.html",
-  "aluno-tips.html",
-  "aluno.html",
-  "assets/css/app.css",
-  "assets/css/brand.css",
-  "assets/css/site.css",
-  "assets/fonts/bodoni-moda-latin-400-italic.woff2",
-  "assets/fonts/bodoni-moda-latin-400-normal.woff2",
-  "assets/fonts/bodoni-moda-latin-500-italic.woff2",
-  "assets/fonts/bodoni-moda-latin-500-normal.woff2",
-  "assets/fonts/bodoni-moda-latin-600-normal.woff2",
-  "assets/fonts/jost-latin-300-normal.woff2",
-  "assets/fonts/jost-latin-400-normal.woff2",
-  "assets/fonts/jost-latin-500-normal.woff2",
-  "assets/icons/icon-192.png",
-  "assets/icons/icon-512.png",
-  "assets/icons/sprite.svg",
-  "assets/img/isabella.jpg",
-  "assets/js/config.js",
-  "assets/js/lib/agenda-api.js",
-  "assets/js/lib/alunos-api.js",
-  "assets/js/lib/apresentacao.js",
-  "assets/js/lib/aulas-api.js",
-  "assets/js/lib/busca-homework.js",
-  "assets/js/lib/celebrar.js",
-  "assets/js/lib/video-board.js",
-  "assets/js/lib/video-leve.js",
-  "assets/js/lib/video-pip.js",
-  "assets/js/lib/level-up.js",
-  "assets/js/lib/aniversarios-api.js",
-  "assets/js/lib/acessos-api.js", "assets/js/lib/seguranca-api.js",
-  "assets/js/lib/relatorios-api.js",
-  "assets/js/lib/audios-api.js",
-  "assets/js/pages/prof-relatorios.js",
-  "prof-relatorios.html",
-  "assets/js/lib/caminho.js",
-  "assets/sons/palminhas.mp3",
-  "assets/js/lib/convites-api.js",
-  "assets/js/lib/core.js",
-  "assets/js/lib/comentarios-ui.js",
-  "assets/js/lib/comunidade-api.js",
-  "assets/js/lib/correcao-ui.js",
-  "assets/js/lib/encerrar-aula.js",
-  "assets/js/lib/enviar-hw-ui.js",
-  "assets/js/lib/envios-api.js",
-  "assets/js/lib/externos-api.js",
-  "assets/js/lib/financeiro-api.js",
-  "assets/js/lib/financeiro-ui.js",
-  "assets/js/lib/firebase.js",
-  "assets/js/lib/folhas-api.js",
-  "assets/js/lib/foto-ui.js",
-  "assets/js/lib/homework-api.js",
-  "assets/js/lib/importar.js",
-  "assets/js/lib/instalar.js",
-  "assets/js/lib/gcal.js",
-  "assets/js/lib/lista-ui.js",
-  "assets/js/lib/lousa.js",
-  "assets/js/lib/materiais-api.js",
-  "assets/js/lib/mensal-api.js",
-  "assets/js/lib/mural-api.js",
-  "assets/js/lib/pendencias-api.js",
-  "assets/js/lib/pix.js",
-  "assets/js/lib/plano-ui.js",
-  "assets/js/lib/push-ui.js",
-  "assets/js/lib/questoes.js",
-  "assets/js/lib/relatorio-api.js",
-  "assets/js/lib/rotina-api.js",
-  "assets/js/lib/seletor-alunos.js",
-  "assets/js/lib/senha-ui.js",
-  "assets/js/lib/sininho.js",
-  "assets/js/lib/tip-whats.js",
-  "assets/js/lib/video-ui.js",
-  "assets/js/lib/whats-ui.js",
-  "assets/js/pages/aluno-agenda.js",
-  "assets/js/pages/aluno-conteudos.js",
-  "assets/js/pages/aluno-financeiro.js",
-  "assets/js/pages/aluno-homework-fazer.js",
-  "assets/js/pages/aluno-homework.js",
-  "assets/js/pages/aluno-materiais.js",
-  "assets/js/pages/aluno-tips.js",
-  "assets/js/pages/aluno.js",
-  "assets/js/pages/configurar.js",
-  "assets/js/pages/confirmar.js",
-  "assets/js/pages/folha.js",
-  "assets/js/pages/login.js",
-  "assets/js/pages/perfil.js",
-  "assets/js/pages/pix.js",
-  "assets/js/pages/prof-agenda.js",
-  "assets/js/pages/prof-aluno.js",
-  "assets/js/pages/prof-alunos.js",
-  "assets/js/pages/prof-conteudos.js",
-  "assets/js/pages/prof-convites.js",
-  "assets/js/pages/prof-financeiro.js",
-  "assets/js/pages/prof-homework-editor.js",
-  "assets/js/pages/prof-homework.js",
-  "assets/js/pages/prof-materiais.js",
-  "assets/js/pages/prof-material.js",
-  "assets/js/pages/prof-pendencias.js",
-  "assets/js/pages/prof-tips.js",
-  "assets/js/pages/professora.js",
-  "assets/js/pages/relatorio.js",
-  "assets/js/pages/aula.js",
-  "assets/js/pages/video.js",
-  "assets/js/vendor/qrcode.js",
-  "assets/js/vigia.js",
-  "confirmar.html",
-  "folha.html",
-  "index.html",
-  "manifest.webmanifest",
-  "perfil.html",
-  "pix.html",
-  "privacidade.html",
-  "prof-agenda.html",
-  "prof-aluno.html",
-  "prof-alunos.html",
-  "prof-conteudos.html",
-  "prof-convites.html",
-  "prof-financeiro.html",
-  "prof-homework-editor.html",
-  "prof-homework.html",
-  "prof-materiais.html",
-  "prof-material.html",
-  "prof-pendencias.html",
-  "prof-tips.html",
-  "professora.html",
-  "relatorio.html",
-  "aula.html",
-  "video.html",
-];
+// Service worker: o app abre com a cópia guardada no aparelho (rápido, e também sem internet).
+// NÃO é preciso mudar número de versão: a publicação (scripts/versao.mjs, chamado em .github/workflows/publicar.yml)
+// preenche as duas linhas abaixo com a "impressão digital" de cada arquivo do site.
+//  • abrir uma página → vem da cópia guardada, sem esperar a rede
+//  • publicou algo novo → o app confere a cada abertura (core.js › registerSW), baixa SÓ os arquivos que mudaram,
+//    confere um por um e troca todos de uma vez (nunca mistura versão velha com nova)
+const VERSAO = "local";
+const ARQUIVOS = null; // { "caminho": "impressão" } · com "~" na frente: guarda só depois do primeiro uso (arquivos grandes)
+const CACHE = `ispeak-${VERSAO}`;
+const FICAM = ["ispeak-boards", "ispeak-audios"]; // páginas dos Boards e Listening: não saem a cada atualização do site
+const BASE = new URL("./", self.location.href).href;
+const FICHA = `${BASE}__arquivos`; // dentro de cada cache: a lista de impressões daquela versão
 
-// Instala: baixa a versão nova ignorando o cache do navegador.
+const impressao = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].slice(0, 6).map((x) => x.toString(16).padStart(2, "0")).join("");
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Um arquivo da versão nova: aproveita o que já está no aparelho se for igual; senão baixa e confere. */
+async function trazer(nome, imp, nova, velhas) {
+  const url = BASE + nome;
+  for (const v of velhas) {
+    if (v.lista[nome]?.replace("~", "") !== imp) continue;
+    const r = await v.cache.match(url);
+    if (r && await impressao(await r.clone().arrayBuffer()) === imp) return nova.put(url, r);
+  }
+  return null;
+}
+async function baixar(nome, imp, nova) {
+  const url = BASE + nome;
+  for (const pausa of [0, 1500, 4000]) {
+    if (pausa) await esperar(pausa);
+    const r = await fetch(`${url}?_v=${Date.now().toString(36)}`, { cache: "no-store" }).catch(() => null); // sempre direto do servidor
+    if (!r?.ok || r.redirected) continue;
+    if (await impressao(await r.clone().arrayBuffer()) === imp) return nova.put(url, r);
+  }
+  throw new Error(`não veio: ${nome}`); // a instalação para aqui e a versão antiga continua valendo, inteira
+}
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE)
-      .then((c) => Promise.all(SHELL.map((u) => fetch(fresco(new URL(u, location.href)), { cache: "no-store" }).then((r) => { if (r.ok && !r.redirected) return c.put(new URL(u, location.href).href.split("?")[0], r); }).catch(() => {}))))
-      .then(() => self.skipWaiting())
-  );
+  e.waitUntil((async () => {
+    if (ARQUIVOS) {
+      // o endereço pede uma versão (?v=) e o servidor ainda entregou a que já está aqui: tenta de novo na próxima conferida
+      const pedida = new URL(self.location.href).searchParams.get("v");
+      if (pedida && pedida !== VERSAO && await caches.has(CACHE)) throw new Error("versão antiga");
+      const velhas = [];
+      for (const k of await caches.keys()) {
+        if (!k.startsWith("ispeak-") || FICAM.includes(k)) continue;
+        const cache = await caches.open(k), f = await cache.match(FICHA);
+        if (f) velhas.push({ cache, lista: await f.json().catch(() => ({})) });
+      }
+      const nova = await caches.open(CACHE);
+      try {
+        await Promise.all(Object.entries(ARQUIVOS).map(async ([nome, v]) => {
+          const depois = v.startsWith("~"), imp = v.replace("~", "");
+          if (await trazer(nome, imp, nova, velhas) === null && !depois) await baixar(nome, imp, nova);
+        }));
+      } catch (err) { if (!velhas.some((v) => v.lista.__versao === VERSAO)) await caches.delete(CACHE); throw err; }
+      await nova.put(FICHA, new Response(JSON.stringify({ ...ARQUIVOS, __versao: VERSAO }), { headers: { "content-type": "application/json" } }));
+    }
+    await self.skipWaiting();
+  })());
 });
 
 // Ativa: apaga versões antigas e assume as páginas abertas na hora.
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      // "ispeak-boards" (páginas dos Boards) e "ispeak-audios" (Listening): não apaga a cada atualização do site
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== "ispeak-boards" && k !== "ispeak-audios").map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !FICAM.includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Rede primeiro, sempre conferindo com o servidor ("no-cache"): se o arquivo
-// mudou no GitHub, vem o novo na hora; se não mudou, a conferência é rápida.
-// Sem internet, usa a cópia guardada. Firebase e outros sites nunca são guardados.
 // O servidor do GitHub guarda cada arquivo por até 10 min. Um parâmetro único
 // faz cada pedido ir direto à versão publicada, então mudanças aparecem na hora.
 // Fontes e imagens quase nunca mudam: essas continuam vindo do cache normal.
-const MUDA = /\.(html|js|css|webmanifest|svg|json)$|\/$/i;
+const MUDA = /\.(html|m?js|css|webmanifest|svg|json|mp3)$|\/$/i;
 function fresco(url) {
   if (!MUDA.test(url.pathname)) return url.href;
   const u = new URL(url.href);
@@ -188,22 +96,31 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/__audios/")) return e.respondWith(midiaGuardada(e.request, url));
-  const pagina = e.request.mode === "navigate";
-  e.respondWith(
-    fetch(fresco(url), { cache: "no-store", credentials: "same-origin", redirect: pagina ? "manual" : "follow" })
-      .then((res) => {
-        // O site mudou de endereço (ex.: domínio próprio): o navegador segue o desvio sozinho.
-        // Pede de novo sem o _v, para o endereço final ficar limpo.
-        if (res.type === "opaqueredirect") return fetch(url.href, { cache: "no-store", redirect: "manual" });
-        if (res.ok && !res.redirected) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(url.origin + url.pathname, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(url.origin + url.pathname).then((r) => r || caches.match(e.request, { ignoreSearch: true }) || Response.error()))
-  );
+  let chave = url.origin + url.pathname;
+  if (chave.endsWith("/")) chave += "index.html";
+  if (ARQUIVOS) {
+    const nome = chave.startsWith(BASE) ? decodeURIComponent(chave.slice(BASE.length)) : "";
+    if (!(nome in ARQUIVOS)) return; // fora da lista (ex.: versao.json): direto da internet
+    e.respondWith(caches.open(CACHE).then((c) => c.match(chave)).catch(() => null).then((guardado) => guardado || daRede(e.request, url, chave)));
+  } else e.respondWith(daRede(e.request, url, chave)); // no computador de quem desenvolve: sempre o arquivo atual
 });
+
+/** Pela internet, guardando a cópia. Sem internet, o que houver guardado. */
+function daRede(req, url, chave) {
+  const pagina = req.mode === "navigate";
+  return fetch(fresco(url), { cache: "no-store", credentials: "same-origin", redirect: pagina ? "manual" : "follow" })
+    .then((res) => {
+      // O site mudou de endereço (ex.: domínio próprio): o navegador segue o desvio sozinho.
+      // Pede de novo sem o _v, para o endereço final ficar limpo.
+      if (res.type === "opaqueredirect") return fetch(url.href, { cache: "no-store", redirect: "manual" });
+      if (res.ok && !res.redirected) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(chave, copy)).catch(() => {});
+      }
+      return res;
+    })
+    .catch(() => caches.match(chave).then((r) => r || caches.match(req, { ignoreSearch: true }) || Response.error()));
+}
 
 // ---------- Avisos no celular (enviados pelas funções do servidor e pelo lembrete diário) ----------
 self.addEventListener("push", (e) => {

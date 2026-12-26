@@ -20,7 +20,14 @@
       (ultimo ? "<small>Detalhe: " + ultimo.replace(/[<>&]/g, "") + "</small>" : "") +
       '<button type="button">Tentar de novo</button>';
     msg.querySelector("button").onclick = function () {
-      var u = new URL(location.href); u.searchParams.set("atualizar", "1"); location.replace(u.href);
+      // apaga a cópia guardada (pode ser ela o problema) e abre de novo, direto da internet
+      var ir = function () { var u = new URL(location.href); u.searchParams.set("atualizar", "1"); location.replace(u.href); };
+      setTimeout(ir, 2500);
+      try {
+        caches.keys().then(function (l) {
+          return Promise.all(l.filter(function (k) { return k !== "ispeak-boards" && k !== "ispeak-audios"; }).map(function (k) { return caches.delete(k); }));
+        }).then(ir, ir);
+      } catch (e) { ir(); }
     };
     box.appendChild(msg);
   }, 15000);

@@ -11,6 +11,7 @@
 // ============================================================
 import { DEMO, store } from "./core.js";
 import { fb, iso, imagemParaTexto } from "./firebase.js";
+import { listaComCopia, tirarDaCopia } from "./copia-local.js";
 import { compilar, corrigirLocal } from "./questoes.js";
 
 export const NIVEIS = ["Iniciante", "Básico", "Intermediário", "Avançado"];
@@ -118,9 +119,8 @@ const meta = (id, h) => ({
 /** Professora: todos os homeworks (resumo). */
 export async function listarTodos() {
   if (DEMO) return demoAll().map(resumo).sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
-  const { fs, F } = await fb();
-  const snap = await F.getDocs(F.collection(fs, "homeworks"));
-  return snap.docs.map((d) => meta(d.id, d.data())).sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
+  const l = await listaComCopia("homeworks", (d) => meta(d.id, d.data())); // só o resumo fica no aparelho (sem as questões)
+  return l.sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
 }
 
 /** Professora: homework completo, com gabarito (para editar). */
@@ -186,6 +186,7 @@ export async function excluir(id) {
   batch.delete(F.doc(fs, "homeworks", id));
   batch.delete(F.doc(fs, "gabaritos", id));
   await batch.commit();
+  await tirarDaCopia("homeworks", id);
 }
 
 /** Professora: cópia em rascunho. */
