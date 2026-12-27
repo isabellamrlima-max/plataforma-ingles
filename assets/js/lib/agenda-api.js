@@ -234,3 +234,10 @@ export async function definirStatus(...args) { const r = await _definirStatus(..
 export async function registrarDada(...args) { const r = await _registrarDada(...args); avisarGoogle(); return r; }
 export async function excluirItem(...args) { const r = await _excluirItem(...args); avisarGoogle(); return r; }
 export async function copiarSemanaAnterior(...args) { const r = await _copiarSemanaAnterior(...args); avisarGoogle(); return r; }
+
+/** A aula já começou (ou já passou)? Antes disso não aparece "Encerrar" em destaque. */
+export function jaComecou(a) {
+  const d = new Date(), z = (n) => String(n).padStart(2, "0");
+  const hoje = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+  return a.data < hoje || (a.data === hoje && a.hora <= `${z(d.getHours())}:${z(d.getMinutes())}`);
+}

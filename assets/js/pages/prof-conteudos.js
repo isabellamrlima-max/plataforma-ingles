@@ -5,7 +5,8 @@ import { esc, icon } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { criarBuscaHomework } from "../lib/busca-homework.js";
 import { listarTodos } from "../lib/homework-api.js";
-import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME, listarPeriodo } from "../lib/agenda-api.js";
+import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME, listarPeriodo, jaComecou } from "../lib/agenda-api.js";
+import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
 import { todasAsFolhas, daAula } from "../lib/folhas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
@@ -39,7 +40,6 @@ let aulas = [];
 let seletor = null;
 let buscaHw = null;   // exercícios do banco ligados à aula
 let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "Marcar como dada"
-let daAgendaStatus = null;
 let pendentes = [];      // aulas dadas na Agenda (e as de hoje) que ainda não têm tema registrado
 let statusDoConteudo = {}; // id do conteúdo -> "realizada" | "falta"
 let agendaDe = {};         // id do conteúdo -> item da agenda ligado (o que desconta do pacote)
@@ -79,11 +79,12 @@ function renderAulas() {
   $("list").innerHTML = itens.length ? itens.map((a) => a.tipo === "pend" ? `
     <article class="lesson-card is-pending" data-busca="${buscaData(a.data)}">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
-      <h3 class="hw-title muted">Tema ainda não registrado</h3>
+      <h3 class="hw-title muted">${a.status === "falta" ? "O aluno faltou" : "Tema ainda não registrado"}</h3>
+      ${a.status === "falta" && a.obs ? `<p class="lesson-obs">${esc(a.obs)}</p>` : ""}
       ${folhasDaAula(a, a.id)}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
-        <button class="act primary" type="button" data-reg="${a.id}">${icon("edit")}Registrar tema</button>
+        <button class="act primary" type="button" data-reg="${a.id}">${icon(a.status === "agendada" && jaComecou(a) ? "check" : "edit")}${a.status === "falta" ? "Registro da aula" : a.status !== "agendada" ? "Completar registro" : jaComecou(a) ? "Encerrar aula" : "Adiantar tema"}</button>
         <a class="act" href="prof-materiais.html?aula=${encodeURIComponent(a.id)}">${icon("plus")}Board</a>
         ${a.status === "agendada" ? "" : `<button class="act danger" type="button" data-del-pend="${a.id}">${icon("trash")}Excluir</button>`}
       </div>
@@ -140,20 +141,19 @@ function modoAgenda(g) {
   if (g) $("a-boards").innerHTML = bs.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")
     + `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(g.id)}">${icon("plus")}${bs.length ? "Outro Board" : "Usar um Board nesta aula"}</a>`;
 }
-let planejar = false; // "Registrar tema" de uma aula ainda agendada (Minhas Aulas): só adianta o tema
-function abrirRegistro(g, adiantar = false) {
+let planejar = false; // "Adiantar tema" de uma aula que ainda não começou: a aula continua agendada
+function abrirRegistro(g) {
   limparCampos();
-  planejar = adiantar && g.status === "agendada";
+  planejar = true;
   $("a-data").value = g.data;
   $("a-hora").value = g.hora;
   daAgenda = g.id;
-  daAgendaStatus = g.status;
   daAgendaItem = g;
   seletor.set(g.alunos);
   modoAgenda(g);
   if (g.tema && !$("a-tema").value) $("a-tema").value = g.tema;
-  $("t-form").textContent = "Registrar tema";
-  $("form-lead").textContent = planejar ? "Planejamento: a aula continua agendada. Ao encerrar, tudo já vem preenchido." : g.status === "agendada" ? "Ao salvar, a aula fica como dada" : "Aula dada";
+  $("t-form").textContent = "Adiantar tema";
+  $("form-lead").textContent = "Planejamento: a aula continua agendada. Ao encerrar, tudo já vem preenchido.";
   $("btn-save").textContent = "Salvar";
   if (!dlgAula().open) dlgAula().showModal();
   $("a-tema").focus();
@@ -161,7 +161,6 @@ function abrirRegistro(g, adiantar = false) {
 function limparCampos() {
   editando = null;
   daAgenda = null;
-  daAgendaStatus = null;
   daAgendaItem = null;
   seletor.set([]);
   buscaHw?.set([]);
@@ -175,7 +174,6 @@ function limparForm() {
   if (dlgAula().open) dlgAula().close();
   editando = null;
   daAgenda = null;
-  daAgendaStatus = null;
   daAgendaItem = null;
   seletor.set([]);
   buscaHw?.set([]);
@@ -241,9 +239,10 @@ if (p) {
       const g = await obterItem(daAgenda);
       if (g) {
         history.replaceState(null, "", location.pathname);
-        abrirRegistro(g);
-      } else daAgenda = null;
-    } catch { daAgenda = null; }
+        abrirEncerrar(g, { alunos, aoSalvar: carregar });
+      }
+    } catch { /* aula não encontrada: fica na lista */ }
+    daAgenda = null;
   }
 
   $("f-aula").addEventListener("input", () => setUnsaved(true));
@@ -281,14 +280,10 @@ if (p) {
       } else if (daAgendaItem && planejada) {
         await salvarItem({ ...daAgendaItem, alunos: sel, data, hora, tema });
         await definirStatus(daAgendaItem.id, "agendada", conteudoId);
-      } else if (daAgendaItem) {
-        const status = CONSOME.includes(daAgendaStatus) ? daAgendaStatus : "realizada";
-        await salvarItem({ ...daAgendaItem, alunos: sel, data, hora, status });
-        await definirStatus(daAgendaItem.id, status, conteudoId);
       } else {
         await registrarDada({ data, hora, alunos: sel, conteudo_id: conteudoId });
       }
-      toast(editando ? "Aula atualizada." : planejada ? "Planejamento salvo. A aula continua agendada; ao encerrar, tudo já vem preenchido." : daAgendaStatus === "agendada" ? "Tema registrado e aula marcada como dada." : "Tema registrado.");
+      toast(editando ? "Aula atualizada." : planejada ? "Planejamento salvo. A aula continua agendada; ao encerrar, tudo já vem preenchido." : "Tema registrado.");
       limparForm();
       await carregar();
     } catch (err) {
@@ -307,7 +302,12 @@ if (p) {
 
   $("list").addEventListener("click", async (e) => {
     const reg = e.target.closest("[data-reg]");
-    if (reg) { const g = pendentes.find((x) => x.id === reg.dataset.reg); if (g) abrirRegistro(g, true); return; }
+    if (reg) {
+      const g = pendentes.find((x) => x.id === reg.dataset.reg);
+      if (!g) return;
+      if (g.status === "agendada" && !jaComecou(g)) return abrirRegistro(g); // ainda não começou: só adianta o tema
+      return abrirEncerrar(g, { alunos, aoSalvar: carregar });
+    }
     const ed = e.target.closest("[data-edit]");
     if (ed) return editar(ed.dataset.edit);
     const desc = e.target.closest("[data-descontar]");

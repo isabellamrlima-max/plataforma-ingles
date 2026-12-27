@@ -39,11 +39,11 @@ async function carregar() {
         `<span class="pend-acoes"><a class="act btn-whats" target="_blank" rel="noopener" href="${esc(parabens(a))}">${ICONE_WHATS}Parabenizar</a>
         <button class="act" type="button" data-aniv="${esc(a.uid)}">Tirar aviso</button></span>`))),
     bloco("Aulas sem presença", "Já passaram e ninguém marcou como dada ou falta.", g.encerrar.map((a) =>
-      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}`, `<button class="act act-forte" type="button" data-encerrar="${esc(a.id)}">${icon("check")}Encerrar</button>`))),
+      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}`, `<button class="act act-forte" type="button" data-encerrar="${esc(a.id)}">${icon("check")}Encerrar aula</button>`))),
     bloco("Pedidos para remarcar", "O aluno respondeu à confirmação pedindo outro horário.", g.remarcar.map((a) =>
       linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(Object.entries(a.confirmacoes).filter(([, v]) => v === "remarcar").map(([u]) => u)))}`, `<a class="act" href="prof-agenda.html?semana=${a.data}">Agenda</a>`))),
-    bloco("Aulas dadas sem tema", "Registre o tema, as observações e o homework.", g.semTema.map((a) =>
-      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}${a.status === "falta" ? " · falta" : ""}`, `<a class="act" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("edit")}Registrar tema</a>`))),
+    bloco("Aulas dadas sem tema", "Complete com o tema, as observações e o homework.", g.semTema.map((a) =>
+      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}${a.status === "falta" ? " · falta" : ""}`, `<button class="act" type="button" data-encerrar="${esc(a.id)}">${icon("edit")}Completar registro</button>`))),
     bloco("Boards em andamento", "Aulas que já passaram com o Board ainda aberto.", g.boards.map((f) =>
       linha(`<b>${esc(f.titulo)}</b>${esc(f.aluno_nome)} · aula de ${f.data.split("-").reverse().join("/")}`, `<a class="act" href="folha.html?id=${encodeURIComponent(f.id)}">Abrir Board</a>`))),
     bloco("Pix para conferir", "O aluno avisou que pagou. Confira no app do banco e marque como pago.", g.pix.map(({ uid }) =>
@@ -87,7 +87,7 @@ if (p) {
     }
     const b = e.target.closest("[data-encerrar]");
     if (!b) return;
-    const aula = dados.grupos.encerrar.find((x) => x.id === b.dataset.encerrar);
+    const aula = [...dados.grupos.encerrar, ...dados.grupos.semTema].find((x) => x.id === b.dataset.encerrar);
     await abrirEncerrar(aula, { alunos, aoSalvar: carregar });
   });
 }

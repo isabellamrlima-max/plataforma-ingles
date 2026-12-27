@@ -3,8 +3,7 @@ import * as gcal from "../lib/gcal.js";
 import { listarParaAgenda, listarExternos, salvarExterno, excluirExterno, listarSalas, salvarSalaDoAluno, ehExterno } from "../lib/externos-api.js";
 import {
   STATUS, listarPeriodo, salvarItem, definirStatus, excluirItem, copiarSemanaAnterior,
-  hojeTexto, segundaDe, somarDias, deTexto, horaFim, ehLink,
-} from "../lib/agenda-api.js";
+  hojeTexto, segundaDe, somarDias, deTexto, horaFim, ehLink, jaComecou } from "../lib/agenda-api.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { esc, icon } from "../lib/questoes.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
@@ -133,7 +132,7 @@ function renderGrade(hoje) {
           <span class="ag-aula-hora">${a.hora} – ${horaFim(a.hora, a.duracao)}</span>
           ${tagDaAula(a)}
         </button>
-        ${a.status === "agendada" && !soExternos(a.alunos) ? `<button type="button" class="ag-ok" data-ok="${a.id}" aria-label="Marcar aula das ${a.hora} como dada" title="Marcar como dada">${icon("check")}</button>` : ""}
+        ${a.status === "agendada" && jaComecou(a) && !soExternos(a.alunos) ? `<button type="button" class="ag-ok" data-ok="${a.id}" aria-label="Encerrar a aula das ${a.hora}" title="Encerrar aula">${icon("check")}</button>` : ""}
       </div>`;
     }).join("");
   }).join("");
@@ -184,24 +183,11 @@ function render() {
             : a.alunos.length && a.alunos.every((u) => a.confirmacoes?.[u] === "confirmada") ? `<span class="slot-tag ok">Confirmada ✓</span>`
             : a.local ? `<span class="slot-tag soft">${ehLink(a.local) ? "Online" : "Presencial"}</span>` : ""}
         </button>
-        ${a.status === "agendada" ? `<button type="button" class="slot-ok" data-ok="${a.id}" aria-label="Marcar aula das ${a.hora} como dada">${icon("check")}<span>Pronto</span></button>` : ""}
+        ${a.status === "agendada" && jaComecou(a) && !soExternos(a.alunos) ? `<button type="button" class="slot-ok" data-ok="${a.id}" aria-label="Encerrar a aula das ${a.hora}">${icon("check")}<span>Encerrar aula</span></button>` : ""}
         </div>`).join("") : `<p class="day-free">Livre</p>`}
     </section>`;
   }).join("");
   $("week").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
-}
-
-// ---------- Pacote: aula só é descontada se o aluno tiver pacote ativo ----------
-async function exigirPacote(uids) {
-  const falta = await alunosSemPacote(uids);
-  if (!falta.length) return true;
-  const n = falta.map((id) => firstName(mapa[id]?.nome || "Aluno")).join(", ");
-  const verbo = falta.length > 1 ? "não têm" : "não tem";
-  toast(`Não foi possível marcar como dada: ${n} ${verbo} pacote ativo.`);
-  if (confirm(`${n} ${verbo} pacote ativo (ou o pacote acabou). É preciso criar um pacote para a aula ser descontada.\n\nIr para o Financeiro criar o pacote agora?`)) {
-    location.href = `prof-financeiro.html?novo=${encodeURIComponent(falta[0])}`;
-  }
-  return false;
 }
 
 // ---------- Formulário (agendar / editar) ----------
@@ -291,10 +277,12 @@ $("f-ag").addEventListener("submit", async (e) => {
   try {
     const novoId = await salvarItem(dados);
     if (jaDada) {
-      await definirStatus(novoId, "realizada");
+      // vai direto para a janela de encerrar (presença, tema, homework)
       dlgForm.close();
-      toast("Aula registrada como dada. Agora registre o tema.");
-      setTimeout(() => location.assign(`prof-conteudos.html?agenda=${encodeURIComponent(novoId)}`), 700);
+      if (segundaDe(dados.data) !== segunda) segunda = segundaDe(dados.data);
+      await carregar();
+      const nova = itens.find((x) => x.id === novoId);
+      if (nova) abrirEncerrar(nova, { alunos, aoSalvar: carregar });
       return;
     }
     dlgForm.close();
@@ -381,15 +369,12 @@ function abrirItem(id) {
   $("i-body").querySelectorAll("[data-av]").forEach((el) => { const s = mapa[el.dataset.av]; if (s) renderAvatar(el, s); });
   const acts = {
     agendada: `
-      <button class="btn btn-primary" type="button" data-do="encerrar">${icon("check")}Encerrar aula</button>
-      <button class="act" type="button" data-do="dada">${icon("check")}Só marcar como dada</button>
-      <a class="btn btn-soft" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Dada + tema</a>
-      <button class="act" type="button" data-do="falta" title="Faltou ou avisou em cima da hora: consome aula do pacote">Faltou / avisou tarde</button>
+      <button class="${jaComecou(a) ? "btn btn-primary" : "act"}" type="button" data-do="encerrar">${icon("check")}Encerrar aula</button>
       <button class="act" type="button" data-do="cancelar" title="Avisou com antecedência: não consome aula do pacote">Cancelar (avisou antes)</button>
       <button class="act" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
       <button class="act" type="button" data-do="enviarhw">${icon("homework")}Enviar homework</button>
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
-      <p class="hint item-rule">Faltou ou avisou em cima da hora: conta como aula dada. Avisou antes: cancele e reagende.</p>`,
+      <p class="hint item-rule">Faltou ou avisou em cima da hora: toque em Encerrar aula e escolha “Faltou” (conta como dada). Avisou antes: cancele e reagende.</p>`,
     cancelada: `
       <button class="btn btn-soft" type="button" data-do="enviarhw">${icon("homework")}Enviar homework mesmo assim</button>
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
@@ -397,15 +382,11 @@ function abrirItem(id) {
     realizada: `
       <button class="act" type="button" data-do="editar">${icon("edit")}Editar data e horário</button>
       <button class="act" type="button" data-do="reativar">Desfazer “dada”</button>
-      ${a.conteudo_id
-        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Minhas Aulas</a>`
-        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar tema</a>`}`,
+      <button class="btn btn-primary" type="button" data-do="encerrar">${icon("book")}Registro da aula</button>`,
     falta: `
       <button class="act" type="button" data-do="editar">${icon("edit")}Editar data e horário</button>
       <button class="act" type="button" data-do="reativar">Desfazer “falta”</button>
-      ${a.conteudo_id
-        ? `<a class="btn btn-primary" href="prof-conteudos.html">${icon("book")}Ver em Minhas Aulas</a>`
-        : `<a class="btn btn-primary" href="prof-conteudos.html?agenda=${encodeURIComponent(a.id)}">${icon("book")}Registrar tema</a>`}`,
+      <button class="btn btn-primary" type="button" data-do="encerrar">${icon("book")}Registro da aula</button>`,
   };
   if (soExternos(a.alunos)) {
     acts.agendada = `
@@ -413,8 +394,8 @@ function abrirItem(id) {
       <button class="act" type="button" data-do="cancelar">Cancelar aula</button>
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
       <p class="hint item-rule">Aluno sem app: a aula acontece fora do app (sem tema, Board ou encerrar). Ela fica só na agenda e no Google Agenda.</p>`;
-    acts.realizada = acts.realizada.replace(/<a class="btn btn-primary"[\s\S]*$/, "");
-    acts.falta = acts.falta.replace(/<a class="btn btn-primary"[\s\S]*$/, "");
+    acts.realizada = acts.realizada.replace(/<button class="btn btn-primary"[\s\S]*$/, "");
+    acts.falta = acts.falta.replace(/<button class="btn btn-primary"[\s\S]*$/, "");
   }
   $("i-actions").innerHTML = acts[a.status];
   // aluno sem app: sem homework nem Board
@@ -435,13 +416,7 @@ $("i-actions").addEventListener("click", async (e) => {
     return abrirEnviarHomework({ alunos, para: a.alunos, agenda: a.id, titulo: `Aula de ${a.data.split("-").reverse().join("/")} · ${a.hora}` });
   }
   try {
-    if ((acao === "dada" || acao === "falta") && !(await exigirPacote(a.alunos))) return;
-    if (acao === "dada") {
-      await definirStatus(a.id, "realizada"); toast("Aula marcada como dada.");
-    } else if (acao === "falta") {
-      if (!confirm("Marcar como falta? Pelo contrato, a aula conta como dada e é descontada do pacote.")) return;
-      await definirStatus(a.id, "falta"); toast("Falta registrada: aula descontada do pacote.");
-    } else if (acao === "cancelar") {
+    if (acao === "cancelar") {
       if (!confirm(`Cancelar a aula de ${longa(a.data)} às ${a.hora}? Ela NÃO será descontada do pacote, e os alunos verão como cancelada.`)) return;
       await definirStatus(a.id, "cancelada"); toast("Aula cancelada.");
     } else if (acao === "reativar") {
@@ -719,15 +694,7 @@ if (p) {
     const add = e.target.closest("[data-add]");
     if (add) return abrirForm(null, add.dataset.add, add.dataset.hora || "");
     const ok = e.target.closest("[data-ok]");
-    if (ok) {
-      ok.disabled = true;
-      const item = itens.find((x) => x.id === ok.dataset.ok);
-      return exigirPacote(item?.alunos || [])
-        .then((pode) => { if (!pode) { ok.disabled = false; throw null; } })
-        .then(() => definirStatus(ok.dataset.ok, "realizada"))
-        .then(() => { toast("Aula marcada como dada."); return carregar(); })
-        .catch((err) => { ok.disabled = false; if (err) toast(friendlyError(err)); });
-    }
+    if (ok) return abrirEncerrar(itens.find((x) => x.id === ok.dataset.ok), { alunos, aoSalvar: carregar });
     const it = e.target.closest("[data-item]");
     if (it) abrirItem(it.dataset.item);
   });

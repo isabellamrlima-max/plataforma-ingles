@@ -169,7 +169,7 @@ if (p) {
       $("bar").hidden = trava && !prof;
       $("btn-concluir").hidden = !prof;
       $("btn-enviar-board").hidden = !(prof && folha.aluno && boardAtivo(folha)) || AO_VIVO;
-      $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : prep ? "Iniciar aula" : "Concluir aula";
+      $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : prep ? "Iniciar aula" : folha.aula ? "Encerrar aula" : "Concluir Board";
       $("btn-concluir").classList.toggle("is-iniciar", prep);
       $("btn-lib").hidden = !(prof && trava) || !!folha.reabrir;
       $("btn-lib").textContent = folha.liberado_ate && folha.liberado_ate < total ? `Aluno vê até a página ${folha.liberado_ate} · alterar` : "Aluno vê todas as páginas · alterar";
@@ -382,30 +382,35 @@ if (p) {
       }).catch(() => {});
     }
 
-    // ---------- concluir (com até qual página o aluno vê) / reabrir ----------
+    // ---------- encerrar a aula (janela única: encerrar-aula.js) / páginas liberadas / reabrir ----------
     const dlgC = $("dlg-concluir");
     dlgC.querySelectorAll("[data-close]").forEach((x) => x.addEventListener("click", () => dlgC.close()));
-    let soAlterar = false, aulaParaDar = null;
-    async function abrirConcluir(alterar) {
-      soAlterar = alterar;
-      // sugestão: a última página em que alguém escreveu ou riscou
+    let soAlterar = false;
+    // sugestão: a última página em que alguém escreveu ou riscou
+    const paginaSugerida = () => {
       const est = porPagina(lousa.getEstado(), paginas);
       const usadas = Object.entries(est).filter(([, v]) => !iguais(v, vazia())).map(([n]) => Number(n));
-      const sugestao = folha.liberado_ate || (usadas.length ? Math.max(...usadas.map(lousa.posDe)) : lousa.posDe(lousa.paginaVisivel()));
+      return folha.liberado_ate || (usadas.length ? Math.max(...usadas.map(lousa.posDe)) : lousa.posDe(lousa.paginaVisivel()));
+    };
+    /** Board ligado a uma aula da Agenda: a mesma janela "Encerrar aula" do resto do app (presença, tema, homework e Boards). */
+    async function encerrarAula() {
+      const [{ obterItem }, { listarParaAgenda }] = await Promise.all([import("../lib/agenda-api.js"), import("../lib/externos-api.js")]);
+      const aula = folha.aula ? await obterItem(folha.aula) : null;
+      if (!aula || aula.status === "cancelada") return abrirConcluir(false); // Board solto: só o Board
+      const [{ abrirEncerrar }, alunos] = await Promise.all([import("../lib/encerrar-aula.js"), listarParaAgenda().catch(() => [{ id: folha.aluno, nome: folha.aluno_nome }])]);
+      return abrirEncerrar(aula, { alunos, sugestoes: { [folha.id]: paginaSugerida() }, aoSalvar: ({ status, boards }) => {
+        if (status === "falta") return; // faltou: o Board fica como estava, para a próxima aula
+        if (folha.id in boards) { Object.assign(folha, { concluida: true, preparada: false, reabrir: false, liberado_ate: boards[folha.id] }); aplicarTrava(); }
+        if (AO_VIVO) moldura({ ispeak: "concluiu", aula: true });
+      } });
+    }
+    function abrirConcluir(alterar) {
+      soAlterar = alterar;
+      const sugestao = paginaSugerida();
       $("c-ate").innerHTML = mat.paginasDados.map((x, i) => `<option value="${i + 1}" ${i + 1 === sugestao ? "selected" : ""}>Até a página ${i + 1}${i + 1 === total ? " (todas)" : ""}</option>`).join("");
-      $("c-title").textContent = alterar ? "Páginas liberadas" : "Concluir aula";
-      $("c-save").textContent = alterar ? "Salvar" : "Concluir aula";
-      $("c-aula").hidden = true; aulaParaDar = null;
+      $("c-title").textContent = alterar ? "Páginas liberadas" : "Concluir Board";
+      $("c-save").textContent = alterar ? "Salvar" : "Concluir Board";
       dlgC.showModal();
-      if (!alterar && folha.aula) {
-        const { obterItem } = await import("../lib/agenda-api.js");
-        const aula = await obterItem(folha.aula).catch(() => null);
-        if (aula?.status === "agendada") {
-          aulaParaDar = aula;
-          $("c-aula").hidden = false;
-          $("c-aula").textContent = `A aula de ${dataBr(aula.data)} às ${aula.hora} também será marcada como dada na Agenda (desconta 1 aula do pacote).`;
-        }
-      }
     }
     $("f-concluir").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -413,17 +418,10 @@ if (p) {
       const liberado = ate >= total ? null : ate;
       $("c-save").disabled = true;
       try {
-        if (!soAlterar && aulaParaDar) {
-          const { alunosSemPacoteParaAula } = await import("../lib/financeiro-api.js");
-          const falta = await alunosSemPacoteParaAula(aulaParaDar);
-          if (falta.length) { toast("Sem pacote ativo para esta aula. Crie o pacote em Financeiro."); setTimeout(() => location.assign(`prof-financeiro.html?novo=${encodeURIComponent(falta[0])}`), 1200); return; }
-          const { definirStatus } = await import("../lib/agenda-api.js");
-          await definirStatus(aulaParaDar.id, "realizada");
-        }
         await concluirFolha(folha.id, true, liberado);
         Object.assign(folha, { concluida: true, liberado_ate: liberado });
         aplicarTrava(); dlgC.close();
-        toast(soAlterar ? "Páginas liberadas atualizadas." : aulaParaDar ? "Aula concluída e marcada como dada." : "Aula concluída. Board guardado.");
+        toast(soAlterar ? "Páginas liberadas atualizadas." : "Board concluído e guardado.");
         if (AO_VIVO && !soAlterar) moldura({ ispeak: "concluiu" });
       } catch (err) { toast(friendlyError(err)); }
       finally { $("c-save").disabled = false; }
@@ -444,7 +442,12 @@ if (p) {
         finally { $("btn-concluir").disabled = false; }
         return;
       }
-      if (!folha.concluida) return abrirConcluir(false);
+      if (!folha.concluida) {
+        $("btn-concluir").disabled = true;
+        try { await Promise.race([encerrarAula(), new Promise((r) => setTimeout(r, 1500))]); } catch (err) { toast(friendlyError(err)); }
+        $("btn-concluir").disabled = false;
+        return;
+      }
       if (!confirm("Reabrir o Board? O aluno volta a poder escrever e vê todas as páginas.")) return;
       $("btn-concluir").disabled = true;
       try { await concluirFolha(folha.id, false); Object.assign(folha, { concluida: false, liberado_ate: null }); aplicarTrava(); ligarVideo(); toast("Board reaberto para o aluno."); }

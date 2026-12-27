@@ -1,7 +1,7 @@
 import { convidarInstalacao } from "../lib/instalar.js";
 import { requireRole, logout, renderAvatar, firstName, bindSoon, registerSW, setTitle } from "../lib/core.js";
 import { contarPendentes } from "../lib/convites-api.js";
-import { listarPeriodo, hojeTexto, horaFim } from "../lib/agenda-api.js";
+import { listarPeriodo, hojeTexto, horaFim, jaComecou } from "../lib/agenda-api.js";
 import { todasAsFolhas, daAula } from "../lib/folhas-api.js";
 import { lerSala, linkDaAula } from "../lib/rotina-api.js";
 import { resumoGeral } from "../lib/financeiro-api.js";
@@ -88,7 +88,7 @@ if (p) {
             ${link && aberta && a.alunos.some((u) => String(u).startsWith("ext_")) ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
             ${aberta ? `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>
               <button class="act" type="button" data-whats="link" data-id="${esc(a.id)}">${ICONE_WHATS}Enviar link</button>` : ""}
-            ${soExt ? `<span class="hint">Aluno sem app · aula fora do app</span>` : `<button class="act ${aberta ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Ver registro"}</button>`}
+            ${soExt ? `<span class="hint">Aluno sem app · aula fora do app</span>` : `<button class="act ${aberta && jaComecou(a) ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Registro da aula"}</button>`}
           </div>
         </article>`;
       }).join("") : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui, com o Board, o WhatsApp e “Encerrar aula”.</div>`;

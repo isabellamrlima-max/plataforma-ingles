@@ -118,8 +118,8 @@ if (p) {
       } else if (m.ispeak === "concluiu" && prof) {
         // concluiu o último Board da aula? pergunta se encerra o vídeo também
         const opts = sel ? [...sel.options] : [];
-        const todos = opts.length ? opts.every((o) => o.value === atual || o.textContent.includes("concluído")) : true;
-        if (todos && confirm("Board concluído. Encerrar também a aula ao vivo para todos?")) sairDaChamada();
+        const todos = m.aula || !opts.length ? true : opts.every((o) => o.value === atual || o.textContent.includes("concluído"));
+        if (todos && confirm(m.aula ? "Aula encerrada e salva. Fechar também a chamada, para todos?" : "Board concluído. Encerrar também a aula ao vivo para todos?")) sairDaChamada();
       }
     });
     document.addEventListener("fullscreenchange", () => {

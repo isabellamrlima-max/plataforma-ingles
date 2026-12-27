@@ -3,11 +3,12 @@
 // presença (dada / falta), até qual página cada aluno vê no Board,
 // tema, observações e homework. Um "Salvar" e tudo fica ligado:
 // Agenda (desconta do pacote), Minhas Aulas e Boards.
-// Usada no painel "Hoje", na Agenda e em Pendências.
+// É o ÚNICO jeito de dar uma aula como dada: Hoje, Agenda, Pendências, Minhas Aulas e dentro do Board
+// abrem esta mesma janela.
 // ============================================================
 import { toast, friendlyError, firstName } from "./core.js";
 import { esc, icon } from "./questoes.js";
-import { definirStatus, CONSOME, deTexto, horaFim } from "./agenda-api.js";
+import { definirStatus, CONSOME, deTexto, horaFim, jaComecou } from "./agenda-api.js";
 import { listarAulas, salvarAula } from "./aulas-api.js";
 import { todasAsFolhas, concluirFolha, ultimaPaginaUsada } from "./folhas-api.js";
 import { listarMateriais } from "./materiais-api.js";
@@ -33,6 +34,7 @@ function montar() {
       </div>
       <div class="pv-body form">
         <p class="ea-quem" id="ea-quem"></p>
+        <p class="aula-aviso" id="ea-antes" hidden></p>
         <div class="field">
           <span class="lbl">Presença</span>
           <div class="seg ea-seg" role="radiogroup" aria-label="Presença">
@@ -80,9 +82,10 @@ function montar() {
 
 /**
  * Abre a janela para a aula da agenda `aula`. alunos = lista básica (nome, id).
- * aoSalvar() é chamado depois de gravar.
+ * sugestoes = { idDoBoard: página } quando quem chama já sabe até onde a aula foi.
+ * aoSalvar({ status, boards: { idDoBoard: página | null (todas) } }) é chamado depois de gravar.
  */
-export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
+export async function abrirEncerrar(aula, { alunos = [], sugestoes = {}, aoSalvar } = {}) {
   const d = montar();
   const $ = (id) => d.querySelector(`#${id}`);
   const nome = (uid) => alunos.find((a) => a.id === uid)?.nome || "Aluno";
@@ -91,6 +94,10 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
   $("ea-title").textContent = CONSOME.includes(aula.status) ? "Registro da aula" : "Encerrar aula";
   $("ea-quem").textContent = aula.alunos.map(nome).join(", ");
   $("ea-alert").className = "alert";
+  const agendada = !CONSOME.includes(aula.status), rotulo = agendada ? "Salvar e encerrar" : "Salvar";
+  $("ea-save").textContent = rotulo;
+  $("ea-antes").hidden = !(agendada && !jaComecou(aula));
+  $("ea-antes").textContent = "Esta aula ainda não aconteceu. Encerre só se ela foi adiantada ou se o aluno avisou em cima da hora.";
   $("ea-form").reset();
   d.querySelector(`input[name="ea-pres"][value="${aula.status === "falta" ? "falta" : "realizada"}"]`).checked = true;
   $("ea-boards-box").hidden = true;
@@ -108,6 +115,7 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
   d.querySelectorAll('input[name="ea-pres"]').forEach((r) => { r.onchange = modo; });
   modo();
   d.showModal();
+  $("ea-save").disabled = true; // até carregar o registro e os Boards: salvar antes disso criaria um registro repetido
 
   // dados da aula: registro já feito, Boards, banco de homework
   let conteudo = null, folhas = [], mats = [];
@@ -145,18 +153,21 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
     temBoards = true;
     $("ea-boards").innerHTML = folhas.map((f, i) => {
       const n = total[f.material] || 0;
-      const sug = Math.min(f.liberado_ate || usadas[i] || n, n); // (sugestão: com páginas acrescentadas o número pode passar do total)
+      const sug = Math.min(sugestoes[f.id] || f.liberado_ate || usadas[i] || n, n); // (sugestão: com páginas acrescentadas o número pode passar do total)
       return `<div class="ea-board">
         <a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>
         <label class="ea-ate">O aluno vê
           <select class="input" data-folha="${esc(f.id)}">
-            ${Array.from({ length: n }, (_, k) => k + 1).map((k) => `<option value="${k}" ${k === sug ? "selected" : ""}>até a página ${k}${k === n ? " (todas)" : ""}</option>`).join("")}
+            ${(f.preparada || f.reabrir) && !sugestoes[f.id] ? `<option value="" selected>não usei nesta aula</option>` : ""}${Array.from({ length: n }, (_, k) => k + 1).map((k) => `<option value="${k}" ${k === sug && !((f.preparada || f.reabrir) && !sugestoes[f.id]) ? "selected" : ""}>até a página ${k}${k === n ? " (todas)" : ""}</option>`).join("")}
           </select>
         </label>
       </div>`;
     }).join("");
   }
   modo();
+  $("ea-save").disabled = false;
+  let semTemaOk = false;
+  $("ea-tema").oninput = () => { if (semTemaOk) { semTemaOk = false; $("ea-save").textContent = rotulo; $("ea-alert").className = "alert"; } };
 
   return new Promise((resolve) => {
     const form = $("ea-form");
@@ -181,8 +192,17 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
           await definirStatus(aula.id, status, null, $("ea-obs-falta").value.trim());
           d.close();
           toast("Falta registrada (conta como aula dada).");
-          await aoSalvar?.();
+          await aoSalvar?.({ status, boards: {} });
           resolve(true);
+          return;
+        }
+        // sem tema: avisa uma vez (o aluno veria "Tema em breve") e deixa salvar assim mesmo
+        if (!tema && !conteudo && !semTemaOk) {
+          semTemaOk = true;
+          $("ea-alert").className = "alert warn show";
+          $("ea-alert").innerHTML = "<b>Falta o tema da aula.</b> Sem ele, o aluno vê “Tema em breve” e a aula fica nas Pendências.";
+          $("ea-save").textContent = "Salvar sem tema";
+          $("ea-tema").focus();
           return;
         }
         let conteudoId = conteudo?.id || null;
@@ -192,13 +212,16 @@ export async function abrirEncerrar(aula, { alunos = [], aoSalvar } = {}) {
           conteudoId = await salvarAula({ id: conteudo?.id || null, tema, data: aula.data, alunos: aula.alunos, observacoes: $("ea-obs").value, homeworks: busca.get(), planejada: false });
         }
         await definirStatus(aula.id, status, conteudoId);
+        const boards = {};
         for (const sel of d.querySelectorAll("[data-folha]")) {
-          const n = Number(sel.value), max = sel.options.length;
-          await concluirFolha(sel.dataset.folha, true, n >= max ? null : n);
+          if (!sel.value) continue; // Board separado e não usado: continua como estava
+          const n = Number(sel.value), max = Number(sel.options[sel.options.length - 1].value);
+          boards[sel.dataset.folha] = n >= max ? null : n;
+          await concluirFolha(sel.dataset.folha, true, boards[sel.dataset.folha]);
         }
         d.close();
-        toast(status === "falta" ? "Falta registrada (conta como aula dada)." : "Aula encerrada. Tudo salvo.");
-        await aoSalvar?.();
+        toast(agendada ? "Aula encerrada. Tudo salvo." : "Registro da aula salvo.");
+        await aoSalvar?.({ status, boards });
         resolve(true);
       } catch (err) { alerta(esc(friendlyError(err))); }
       finally { $("ea-save").disabled = false; }
