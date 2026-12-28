@@ -21,6 +21,7 @@ let mensalidades = [];
 let filtro = "";
 let busca = "";
 const semAcento = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+let voltarPendencias = false; // aberto pelo "Aluno novo" das Pendências
 let editando = null;
 const abertos = new Set();
 
@@ -154,6 +155,7 @@ $("f-pac").addEventListener("submit", async (e) => {
   try {
     await salvarPacote(dados);
     dlg.close();
+    if (voltarPendencias && !editando) return history.back(); // veio do "Aluno novo": segue para o próximo passo
     toast(editando ? "Pacote atualizado." : dados.pago ? "Pacote criado." : "Pacote criado com pagamento pendente. O aluno verá o aviso.");
     await carregar();
   } catch (err) { say(friendlyError(err)); }
@@ -161,6 +163,7 @@ $("f-pac").addEventListener("submit", async (e) => {
 });
 
 // ---------- Plano de cobrança (pacote x mensal) ----------
+dlg.addEventListener("close", () => { voltarPendencias = false; }); // fechou sem salvar: fica no Financeiro
 const dlgPlano = $("dlg-plano");
 let planoUid = null;
 $("pl-box").innerHTML = camposPlanoHtml("fp");
@@ -240,6 +243,7 @@ if (p) {
   // Atalho vindo de Conteúdos/Agenda: já abre "Novo pacote" para o aluno
   const novoPara = new URLSearchParams(location.search).get("novo");
   if (novoPara && alunos.some((a) => a.id === novoPara)) {
+    voltarPendencias = new URLSearchParams(location.search).get("volta") === "1" && history.length > 1;
     history.replaceState(null, "", location.pathname);
     abrir({ uid: novoPara });
   }

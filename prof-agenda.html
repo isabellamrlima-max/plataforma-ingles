@@ -33,12 +33,17 @@
       <h1 class="page-title">Agenda</h1>
       <p class="hello-sub">Monte a semana e ajuste quando precisar.</p>
     </div>
-    <div class="head-actions stack-sm">
-      <button class="btn btn-soft btn-new" type="button" id="btn-rotina"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg>Horários de costume</button>
-      <button class="btn btn-soft btn-new" type="button" id="btn-sala"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#link"/></svg>Sala Teams</button>
-      <button class="btn btn-soft btn-new" type="button" id="btn-ext"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg>Alunos sem app</button>
-      <button class="btn btn-soft btn-new" type="button" id="btn-gcal"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg><span id="gcal-txt">Google Agenda</span></button>
-      <button class="btn btn-soft btn-new" type="button" id="btn-copy"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#copy"/></svg>Copiar semana anterior</button>
+    <div class="head-actions">
+      <details class="mais-menu" id="ag-mais">
+        <summary class="btn btn-soft btn-new" id="btn-mais"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#dots-v"/></svg>Mais</summary>
+        <div class="mais-pop">
+          <button type="button" id="btn-rotina"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg>Horários de costume</button>
+          <button type="button" id="btn-copy"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#copy"/></svg>Copiar semana anterior</button>
+          <button type="button" id="btn-sala"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#link"/></svg>Sala Teams</button>
+          <button type="button" id="btn-ext"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg>Alunos sem app</button>
+          <button type="button" id="btn-gcal"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#globe"/></svg><span id="gcal-txt">Google Agenda</span></button>
+        </div>
+      </details>
       <button class="btn btn-primary btn-new" type="button" id="btn-new"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Agendar aula</button>
     </div>
   </div>

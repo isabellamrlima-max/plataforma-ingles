@@ -51,6 +51,12 @@ $("btn-entrar")?.addEventListener("click", (e) => {
 // Navegação entre telas
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));
 
+// Link do convite (WhatsApp): abre direto em "Primeiro acesso"
+if (location.hash === "#primeiro-acesso") {
+  show("v-check");
+  $("entrar")?.scrollIntoView({ block: "center" });
+}
+
 // Mostrar / ocultar senha
 document.querySelectorAll("[data-peek]").forEach((b) =>
   b.addEventListener("click", () => {

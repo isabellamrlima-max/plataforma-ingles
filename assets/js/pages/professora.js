@@ -12,7 +12,7 @@ import { esc, icon } from "../lib/questoes.js";
 import { listarParaAgenda } from "../lib/externos-api.js";
 import("../lib/gcal.js").then(async (g) => { await g.statusAutomatico(); g.instalarAviso(); return g.sincronizarJanela(); }).catch(() => {}); // Google Agenda em dia (sem abrir janela)
 
-setTitle("Área da professora");
+setTitle("Área da teacher");
 registerSW();
 
 const p = await requireRole("professora");

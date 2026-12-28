@@ -739,7 +739,6 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 
 a.btn { text-decoration: none; }
 .btn-new { white-space: nowrap; }
-@media (max-width: 520px) { .head-actions.stack-sm { flex-direction: column-reverse; } .head-actions.stack-sm .btn-new { width: 100%; flex: none; } }
 .ag-card.st-realizada .ag-when strong { color: var(--ink-2); }
 .slot-tag.ok { background: var(--ok); }
 
@@ -1450,6 +1449,7 @@ body.em-apresentacao { overflow: hidden; }
 .shell-agenda { max-width: 1320px; }
 .wk-hoje { width: auto; height: 42px; padding: 0 24px; flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); letter-spacing: .02em; }
 .wk-hoje.is-atual { opacity: .55; }
+@media (max-width: 520px) { .wk-hoje.is-atual { display: none; } } /* já está na semana de hoje: a semana sobe */
 .ag-legenda { margin-left: auto; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .ag-leg { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--ink-2); }
 .ag-leg i { width: 22px; height: 22px; border-radius: 6px; background: var(--ag-bg); }
@@ -1492,12 +1492,6 @@ body.em-apresentacao { overflow: hidden; }
 .ag-ok { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(30, 27, 27, .18); background: rgba(255, 255, 255, .7); display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--ink); }
 .ag-ok:hover { background: #fff; }
 .ag-ok svg { width: 14px; height: 14px; }
-@media (min-width: 900px) {
-  .shell-agenda .head-actions { align-items: center; gap: 26px; }
-  .shell-agenda .head-actions .btn-soft { background: none; border: 0; padding: 0; min-height: 0; text-decoration: underline; text-underline-offset: 4px; box-shadow: none; font-weight: 400; }
-  .shell-agenda .head-actions .btn-soft svg { display: none; }
-  .shell-agenda #btn-sala::after { content: "↗"; margin-left: 4px; text-decoration: none; display: inline-block; }
-}
 .ag-aula-hora { white-space: nowrap; }
 .ag-aula.is-estreita .ag-aula-btn { padding: 6px 8px; }
 .ag-aula.is-estreita .ag-ok { display: none; }
@@ -2203,3 +2197,53 @@ body.vd-lado .lousa-pg > .lousa-num, body.vd-topo .lousa-pg > .lousa-num, body.a
 @media (min-width: 1000px) { .dash { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 .feitos-fora { margin-top: 18px; }
 .feitos-fora summary { cursor: pointer; font-weight: 600; font-size: .92rem; color: var(--ink-2); padding: 8px 0; }
+
+/* ---------- Início da teacher: "Mais" (o que não é de todo dia) ---------- */
+.tiles-mais-t { margin: 26px 0 10px; font-family: var(--sans); }
+.tiles-mais { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.tile.linha { flex-direction: row; align-items: center; gap: 14px; min-height: 0; padding: 12px 18px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.tile.linha + .tile.linha { border-top: 1px solid var(--line); }
+.tile.linha:hover { transform: none; box-shadow: none; background: var(--blush-soft); }
+.tile.linha:focus-visible { outline-offset: -3px; }
+.tile.linha .bubble { width: 40px; height: 40px; }
+.tile.linha .bubble svg { width: 20px; height: 20px; }
+.tile.linha .tile-label { flex: 1; font-size: 1.08rem; }
+.tile.linha .tile-sub { font-size: .8rem; margin-top: 1px; }
+@media (max-width: 520px) { .tiles .tile:not(.wide) { min-height: 136px; padding: 16px 16px 18px; } .tiles .tile:not(.wide) .bubble { width: 52px; height: 52px; } }
+
+/* ---------- Agenda: menu "Mais" ---------- */
+.mais-menu { position: relative; }
+.mais-menu > summary { list-style: none; cursor: pointer; }
+.mais-menu > summary::-webkit-details-marker { display: none; }
+.mais-pop { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; min-width: 258px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px -16px rgba(30, 27, 27, .35); padding: 6px; display: grid; }
+.mais-pop button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 14px; border: 0; border-radius: 11px; background: none; color: var(--ink); font: 400 .98rem var(--sans); text-align: left; cursor: pointer; }
+.mais-pop button:hover { background: var(--blush-soft); }
+.mais-pop button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.mais-pop button svg { width: 18px; height: 18px; flex: none; color: var(--ink-2); }
+.mais-pop button.gc-atencao { background: #fdf7ec; }
+@media (max-width: 520px) { .mais-menu { flex: 1; } .mais-menu > summary { width: 100%; } .mais-pop { right: auto; left: 0; } }
+
+/* ---------- Aluno novo: passo a passo ---------- */
+.convite-passos { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
+.convite-passos ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: passo; }
+.convite-passos li { counter-increment: passo; position: relative; padding-left: 40px; display: grid; gap: 2px; min-height: 28px; }
+.convite-passos li::before { content: counter(passo); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--taupe-soft); font: 500 .85rem/28px var(--sans); text-align: center; }
+.convite-passos b { font-weight: 500; }
+.convite-passos small { color: var(--ink-2); font-size: .86rem; overflow-wrap: anywhere; }
+.cp-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.cp-acoes .act svg { width: 15px; height: 15px; }
+.pend-item.novo:has(.passos) { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 10px; }
+.novo-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.novo-topo > span { display: grid; gap: 2px; font-size: .9rem; color: var(--ink-2); min-width: 0; }
+.novo-topo > span b { color: var(--ink); font-weight: 500; }
+.pend-item.novo b { overflow-wrap: anywhere; }
+.passos { display: flex; flex-wrap: wrap; gap: 8px; }
+.passo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 999px; background: var(--card); color: var(--ink); font: 500 .88rem var(--sans); text-decoration: none; }
+select.passo { cursor: pointer; }
+.passo:hover { background: var(--blush-soft); }
+.passo svg { width: 15px; height: 15px; flex: none; }
+.passo.is-ok { border-color: transparent; background: var(--ok-bg); color: var(--ok); font-weight: 400; }
+@media (max-width: 520px) {
+  .invite .btn-whats { grid-column: 2 / -1; grid-row: 3; justify-self: start; }
+  .pend-item.novo:not(:has(.passos)) { flex-wrap: wrap; }
+}

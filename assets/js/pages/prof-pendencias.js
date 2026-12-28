@@ -10,6 +10,9 @@ import { abrirCorrecao } from "../lib/correcao-ui.js";
 import { dispensar } from "../lib/envios-api.js";
 import { dispensarAniversario, parabens } from "../lib/aniversarios-api.js";
 import { ICONE_WHATS } from "../lib/whats-ui.js";
+import { tirarDosNovos, whatsLembrete } from "../lib/aluno-novo.js";
+import { definirNivel } from "../lib/alunos-api.js";
+import { NIVEIS } from "../lib/homework-api.js";
 
 setTitle("Pendências");
 registerSW();
@@ -22,6 +25,25 @@ let alunos = [];
 let dados = null;
 const nome = (uid) => alunos.find((a) => a.id === uid)?.nome || "Aluno";
 const nomes = (l) => l.map((u) => firstName(nome(u))).join(", ");
+
+// Aluno novo: os três passos, cada um com o botão que resolve
+const feito = (txt) => `<span class="passo is-ok">${icon("check")}${esc(txt)}</span>`;
+function cartaoNovo(a) {
+  if (a.tipo === "convite") return `<div class="pend-item novo" data-novo="${esc(a.id)}">
+      <span><b>${esc(a.email)}</b>Convite de ${a.dias} dias atrás: ainda não entrou no app</span>
+      <span class="pend-acoes"><a class="act btn-whats" data-lembrar target="_blank" rel="noopener" href="${esc(whatsLembrete(a))}">${ICONE_WHATS}Lembrar</a>
+      <button class="act" type="button" data-novo-fora>Tirar aviso</button></span></div>`;
+  const s = a.passos, id = encodeURIComponent(a.id);
+  const faltam = [s.nivel, s.plano, s.aula].filter((x) => !x).length;
+  return `<div class="pend-item novo" data-novo="${esc(a.id)}">
+      <div class="novo-topo"><span><b>${esc(a.nome)}</b>${faltam === 1 ? "Falta 1 passo" : `Faltam ${faltam} passos`}</span>
+        <button class="act" type="button" data-novo-fora>Tirar aviso</button></div>
+      <div class="passos">
+        ${s.nivel ? feito(`Nível: ${s.nivel}`) : `<select class="passo" data-nivel aria-label="Nível de ${esc(a.nome)}"><option value="">Definir nível</option>${NIVEIS.map((n) => `<option>${n}</option>`).join("")}</select>`}
+        ${s.plano ? feito(s.plano) : `<a class="passo" href="prof-financeiro.html?novo=${id}&volta=1">${icon("plus")}Novo pacote</a>`}
+        ${s.aula ? feito("Primeira aula") : `<a class="passo" href="prof-agenda.html?nova=1&aluno=${id}">${icon("calendar")}Agendar aula</a>`}
+      </div></div>`;
+}
 
 async function carregar() {
   try { dados = await calcularPendencias(); } catch (err) { toast(friendlyError(err)); return; }
@@ -42,6 +64,7 @@ async function carregar() {
       linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}`, `<button class="act act-forte" type="button" data-encerrar="${esc(a.id)}">${icon("check")}Encerrar aula</button>`))),
     bloco("Pedidos para remarcar", "O aluno respondeu à confirmação pedindo outro horário.", g.remarcar.map((a) =>
       linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(Object.entries(a.confirmacoes).filter(([, v]) => v === "remarcar").map(([u]) => u)))}`, `<a class="act" href="prof-agenda.html?semana=${a.data}">Agenda</a>`))),
+    bloco("Aluno novo", "Deixe tudo pronto para ele começar: nível, pacote e a primeira aula.", g.novos.map(cartaoNovo)),
     bloco("Aulas dadas sem tema", "Complete com o tema, as observações e o homework.", g.semTema.map((a) =>
       linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}${a.status === "falta" ? " · falta" : ""}`, `<button class="act" type="button" data-encerrar="${esc(a.id)}">${icon("edit")}Completar registro</button>`))),
     bloco("Boards em andamento", "Aulas que já passaram com o Board ainda aberto.", g.boards.map((f) =>
@@ -70,7 +93,23 @@ if (p) {
   $("logout").addEventListener("click", logout);
   try { alunos = await listarParaAgenda(); } catch {}
   await carregar();
+  addEventListener("pageshow", (e) => { if (e.persisted) carregar(); }); // voltou do Financeiro ou da Agenda
+  $("grupos").addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-nivel]");
+    if (!sel?.value) return;
+    sel.disabled = true;
+    try { await definirNivel(sel.closest("[data-novo]").dataset.novo, sel.value); toast(`Nível definido: ${sel.value}.`); await carregar(); }
+    catch (err) { toast(friendlyError(err)); sel.disabled = false; }
+  });
   $("grupos").addEventListener("click", async (e) => {
+    const nv = e.target.closest("[data-novo-fora], [data-lembrar]");
+    if (nv) {
+      const lembrou = nv.dataset.lembrar !== undefined; // lembrou agora: volta a avisar em 3 dias se o aluno não entrar
+      tirarDosNovos(nv.closest("[data-novo]").dataset.novo, lembrou ? 3 : undefined);
+      if (!lembrou) toast("Aviso tirado.");
+      setTimeout(carregar, lembrou ? 400 : 0); // deixa o WhatsApp abrir antes de tirar o botão da tela
+      return;
+    }
     const an = e.target.closest("[data-aniv]");
     if (an) { an.disabled = true; try { await dispensarAniversario(an.dataset.aniv); toast("Aviso de aniversário tirado."); await carregar(); } catch (err) { toast(friendlyError(err)); an.disabled = false; } return; }
     const ds = e.target.closest("[data-dispensar]");

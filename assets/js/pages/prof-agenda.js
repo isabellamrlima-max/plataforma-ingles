@@ -29,6 +29,7 @@ const mesCurto = (s) => deTexto(s).toLocaleDateString("pt-BR", { day: "numeric",
 
 let segunda = segundaDe(new URLSearchParams(location.search).get("semana") || hojeTexto());
 const pedidoDada = new URLSearchParams(location.search).get("nova") === "dada"; // guardado antes de carregar() limpar o endereço
+const pedidoAluno = new URLSearchParams(location.search).get("nova") === "1" ? new URLSearchParams(location.search).get("aluno") : null;
 let itens = [];
 let alunos = [];
 let mapa = {};
@@ -501,7 +502,9 @@ if (p) {
   // ---------- Google Agenda ----------
   const gcTexto = () => {
     $("gcal-txt").textContent = gcal.automatico() ? "Google Agenda ✓" : !gcal.ligado() ? "Google Agenda" : gcal.temToken() ? "Google Agenda ✓" : "Google Agenda · atualizar";
-    $("btn-gcal").classList.toggle("gc-atencao", !gcal.automatico() && gcal.ligado() && !gcal.temToken());
+    const atencao = !gcal.automatico() && gcal.ligado() && !gcal.temToken();
+    $("btn-gcal").classList.toggle("gc-atencao", atencao);
+    $("btn-mais").classList.toggle("gc-atencao", atencao); // o aviso também aparece com o menu fechado
   };
   const gcStatus = (t, erro = false) => { $("gc-alert").className = erro ? "alert err show" : "alert"; $("gc-alert").textContent = erro ? t : ""; if (!erro) $("gc-status").textContent = t; };
   const pintarGcal = () => {
@@ -684,12 +687,19 @@ if (p) {
     } catch (err) { $("rt-alert").className = "alert err show"; $("rt-alert").textContent = friendlyError(err); }
     $("rt-gerar").disabled = false;
   });
+  // Menu "Mais": fecha ao escolher, ao tocar fora e com Esc
+  const mais = $("ag-mais");
+  mais.addEventListener("click", (e) => { if (e.target.closest(".mais-pop button")) mais.open = false; });
+  document.addEventListener("click", (e) => { if (mais.open && !mais.contains(e.target)) mais.open = false; });
+  mais.addEventListener("keydown", (e) => { if (e.key === "Escape" && mais.open) { mais.open = false; $("btn-mais").focus(); } });
   // Minhas Aulas → "Aula dada agora": já abre com hoje, a hora atual e "já dada" marcado
   if (pedidoDada) {
     abrirForm(null, hojeTexto());
     const d = new Date(); $("g-hora").value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes() - (d.getMinutes() % 5)).padStart(2, "0")}`;
     $("g-dada").checked = true;
   }
+  // Pendências → "Aluno novo": já abre com o aluno escolhido
+  if (pedidoAluno && mapa[pedidoAluno]) { abrirForm(null, hojeTexto()); seletor.set([pedidoAluno]); }
   $("week").addEventListener("click", (e) => {
     const add = e.target.closest("[data-add]");
     if (add) return abrirForm(null, add.dataset.add, add.dataset.hora || "");

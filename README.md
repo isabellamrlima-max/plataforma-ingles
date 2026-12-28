@@ -167,6 +167,7 @@ plataforma-ingles/
 │       │   ├── firebase.js     conexão com o Firebase (único lugar que o carrega)
 │       │   ├── core.js         login, perfil, avisos (todas as páginas)
 │       │   ├── convites-api.js pré-cadastro e criação de conta
+│       │   ├── aluno-novo.js   passo a passo do aluno novo (convite no WhatsApp e o que falta)
 │       │   ├── alunos-api.js   desempenho dos alunos (área da professora)
 │       │   ├── homework-api.js leitura e gravação de homework
 │       │   ├── importar.js     importar homework de arquivo .json
@@ -206,7 +207,9 @@ plataforma-ingles/
 
 - A **professora** é cadastrada uma única vez em `configurar.html` e ativa a conta em "Primeiro acesso".
 - Ela cadastra os **alunos** em *Pré-cadastrar aluno* (e-mail + nascimento + nível).
+- O convite vai pelo WhatsApp com o link `…/#primeiro-acesso` (já abre na tela certa).
 - O aluno usa "Primeiro acesso", confirma esses dados e cria a senha.
+- Depois disso, *Pendências → Aluno novo* mostra o que falta: nível, pacote e primeira aula.
 - O banco só aceita criar um perfil que bata com um convite livre, e só a professora vê a lista de convites.
 
 ## Níveis

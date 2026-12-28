@@ -2,6 +2,8 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from 
 import { listarConvites, criarConvite, apagarConvite, atualizarConvite } from "../lib/convites-api.js";
 import { camposPlanoHtml, ligarPlano, preencherPlano, lerPlano } from "../lib/plano-ui.js";
 import { brl } from "../lib/financeiro-api.js";
+import { mensagemConvite, whatsConvite } from "../lib/aluno-novo.js";
+import { ICONE_WHATS } from "../lib/whats-ui.js";
 
 setTitle("Pré-cadastro");
 registerSW();
@@ -41,6 +43,7 @@ function render() {
             <small class="plano-tag ${i.plano?.cobranca === "mensal" ? "mensal" : ""}">${i.plano?.cobranca === "mensal" ? `Mensal · ${brl(i.plano.valor)} · vence dia ${i.plano.dia} · ${i.plano.aulas} aulas/mês` : "Por pacote"}</small>
           </div>
           <span class="status ${active ? "active" : "pending"}">${active ? "Conta ativa" : "Aguardando"}</span>
+          ${active ? "" : `<a class="btn-whats" target="_blank" rel="noopener" href="${esc(whatsConvite(i))}" aria-label="Enviar o convite de ${esc(i.email)} pelo WhatsApp">${ICONE_WHATS}Enviar</a>`}
           <button class="del" type="button" data-edit="${i.id}" aria-label="Editar ${esc(i.email)}" title="Editar"><svg><use href="assets/icons/sprite.svg#edit"/></svg></button>
           ${active ? "" : `<button class="del" type="button" data-del="${i.id}" aria-label="Apagar convite de ${esc(i.email)}"><svg><use href="assets/icons/sprite.svg#trash"/></svg></button>`}
         </div>`;
@@ -48,6 +51,24 @@ function render() {
     : `<div class="empty"><strong>${all.length ? "Nada encontrado" : "Nenhum convite ainda"}</strong>${all.length ? "Tente outro filtro ou busca." : "Cadastre o primeiro aluno ao lado."}</div>`;
 
   $("count").textContent = all.length ? `${all.length} convite(s) · ${pend} aguardando primeiro acesso` : "";
+}
+
+/** Convite criado: o que fazer agora (enviar) e o que vem depois. */
+function mostrarPassos(c) {
+  const box = $("convite-passos");
+  box.hidden = false;
+  box.innerHTML = `
+    <ol>
+      <li><b>Envie o convite</b><small>A mensagem já vai com o link e o passo a passo.</small>
+        <span class="cp-acoes"><a class="btn-whats" target="_blank" rel="noopener" href="${esc(whatsConvite(c))}">${ICONE_WHATS}Enviar pelo WhatsApp</a>
+        <button class="act" type="button" id="cp-copiar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#copy"/></svg>Copiar</button></span></li>
+      <li><b>Quando ele entrar</b><small>Em <a href="prof-pendencias.html">Pendências</a> aparece o que falta: ${c.nivel ? "" : "nível, "}${c.plano?.cobranca === "mensal" ? "" : "pacote e "}primeira aula.</small></li>
+    </ol>`;
+  $("cp-copiar").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(mensagemConvite(c)); toast("Mensagem copiada."); }
+    catch { toast("Não deu para copiar. Use “Enviar pelo WhatsApp”."); }
+  });
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 async function load() {
@@ -121,6 +142,7 @@ if (p) {
 
   $("f-invite").addEventListener("submit", async (e) => {
     e.preventDefault();
+    $("convite-passos").hidden = true;
     const email = $("i-email").value.trim().toLowerCase();
     const data_nascimento = $("i-birth").value;
     const nivel = $("i-level").value || null;
@@ -133,7 +155,8 @@ if (p) {
     btn.disabled = true;
     try {
       await criarConvite({ email, data_nascimento, nivel, plano: rp.plano });
-      say(`Convite criado! Avise o aluno para entrar em “Primeiro acesso” com ${email}.`, "ok");
+      say(`Convite criado para ${email}. Agora:`, "ok");
+      mostrarPassos({ email, nivel, plano: rp.plano });
       e.target.reset();
       preencherPlano("ip", { cobranca: "pacote" });
       load();

@@ -3,6 +3,7 @@
 // Calculado na hora a partir da Agenda, Minhas Aulas, Boards,
 // Financeiro e Homework (nada é gravado).
 // ============================================================
+import { alunosNovos, cadastrosRecentes } from "./aluno-novo.js";
 import { fb } from "./firebase.js";
 import { DEMO } from "./core.js";
 import { listarPeriodo, aulasConsumidas, hojeTexto, somarDias } from "./agenda-api.js";
@@ -74,7 +75,7 @@ export async function marcarVisto(ids) {
 
 export async function calcularPendencias() {
   const hoje = hojeTexto();
-  let [agenda, consumidas, aulas, folhas, fin, feitos, corrigir, atrasados, aniversarios] = await Promise.all([
+  let [agenda, consumidas, aulas, folhas, fin, feitos, corrigir, atrasados, aniversarios, recentes] = await Promise.all([
     listarPeriodo(somarDias(hoje, -60), somarDias(hoje, 30)),
     aulasConsumidas(),
     listarAulas(),
@@ -84,6 +85,7 @@ export async function calcularPendencias() {
     aCorrigir().catch(() => []),
     enviosAtrasados(hoje).catch(() => []),
     aniversariosHoje().catch(() => []),
+    cadastrosRecentes().catch(() => ({ perfis: [], convites: [] })),
   ]);
   const temTema = new Set(aulas.map((a) => a.id));
   // aulas só de alunos sem app (empresa): acontecem fora do app — não geram pendência
@@ -98,6 +100,8 @@ export async function calcularPendencias() {
     encerrar: agenda.filter((g) => g.status === "agendada" && (g.data < hoje || (g.data === hoje && terminou(g)))),
     // aluno pediu para remarcar (pela confirmação)
     remarcar: agenda.filter((g) => g.status === "agendada" && g.data >= hoje && Object.values(g.confirmacoes || {}).includes("remarcar")),
+    // aluno que acabou de chegar: falta nível, pacote ou a primeira aula (ou o convite está parado)
+    novos: alunosNovos(recentes, { porAluno, aulas: [...agenda, ...consumidas] }),
     // falta não tem tema: não entra aqui
     semTema: consumidas.filter((g) => g.status !== "falta" && (!g.conteudo_id || !temTema.has(g.conteudo_id))),
     // Board aberto de aula que já passou (vale a data atual da aula na Agenda: remarcada não conta)

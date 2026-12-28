@@ -28,59 +28,61 @@
   </header>
 
   <div class="greet greet-top">
-    <h1 class="hello">Olá, professora!</h1>
+    <h1 class="hello">Olá, teacher!</h1>
     <p class="hello-sub">Vamos organizar suas aulas?</p>
   </div>
   <div class="dash">
     <div>
-      <nav class="tiles" aria-label="Menu da professora">
+      <!-- O que se usa todo dia: pendências, agenda, Boards, homework e alunos. O resto fica em "Mais". -->
+      <nav class="tiles" aria-label="Todo dia">
         <a class="tile wide tile-pend" href="prof-pendencias.html">
           <span class="bubble blush"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bell"/></svg></span>
           <span class="tile-label">Pendências<small class="tile-sub" id="pend-sub">Carregando…</small></span>
           <span class="pend-num" id="pend-num" hidden></span>
           <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
         </a>
-        <a class="tile" href="prof-alunos.html">
-          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg></span>
-          <span class="tile-foot"><span class="tile-label">Meus Alunos</span><svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></span>
-        </a>
         <a class="tile" href="prof-agenda.html">
           <span class="bubble blush"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg></span>
           <span class="tile-foot"><span class="tile-label">Agenda</span><svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></span>
         </a>
-        <a class="tile wide" href="prof-conteudos.html">
-          <span class="bubble blush"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#book"/></svg></span>
+        <a class="tile" href="prof-materiais.html">
+          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#book"/></svg></span>
+          <span class="tile-foot"><span class="tile-label">Boards</span><svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></span>
+        </a>
+        <a class="tile" href="prof-homework.html">
+          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#homework-plus"/></svg></span>
+          <span class="tile-foot"><span class="tile-label">Cadastrar Homework</span><svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></span>
+        </a>
+        <a class="tile" href="prof-alunos.html">
+          <span class="bubble blush"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg></span>
+          <span class="tile-foot"><span class="tile-label">Meus Alunos</span><svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></span>
+        </a>
+      </nav>
+      <h2 class="eyebrow tiles-mais-t" id="t-mais">Mais</h2>
+      <nav class="tiles-mais" aria-labelledby="t-mais">
+        <a class="tile linha" href="prof-conteudos.html">
+          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#book"/></svg></span>
           <span class="tile-label">Minhas Aulas<small class="tile-sub">Registro das aulas dadas</small></span>
           <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
         </a>
-        <a class="tile wide" href="prof-financeiro.html">
-          <span class="bubble"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#coins"/></svg></span>
+        <a class="tile linha" href="prof-financeiro.html">
+          <span class="bubble blush"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#coins"/></svg></span>
           <span class="tile-label">Financeiro<small class="tile-sub" id="fin-sub">Pacotes e pagamentos</small></span>
           <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
         </a>
-        <a class="tile wide" href="prof-relatorios.html">
-          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#chart"/></svg></span>
-          <span class="tile-label">Relatórios<small class="tile-sub">Faturamento e acessos dos alunos</small></span>
+        <a class="tile linha" href="prof-convites.html">
+          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#user-plus"/></svg></span>
+          <span class="tile-label">Pré-cadastrar aluno<small class="tile-sub" id="pend-count">Convite para o primeiro acesso</small></span>
           <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
         </a>
-        <a class="tile wide" href="prof-materiais.html">
-          <span class="bubble"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#book"/></svg></span>
-          <span class="tile-label">Boards<small class="tile-sub">PDFs viram atividades na web</small></span>
-          <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
-        </a>
-        <a class="tile wide" href="prof-tips.html">
+        <a class="tile linha" href="prof-tips.html">
           <span class="bubble blush"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#bulb"/></svg></span>
           <span class="tile-label">Tips e Avisos<small class="tile-sub">Dicas e recados para os alunos</small></span>
           <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
         </a>
-        <a class="tile wide" href="prof-convites.html">
-          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#user-plus"/></svg></span>
-          <span class="tile-label">Pré-cadastrar aluno<small class="tile-sub" id="pend-count"></small></span>
-          <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
-        </a>
-        <a class="tile wide" href="prof-homework.html">
-          <span class="bubble"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#homework-plus"/></svg></span>
-          <span class="tile-label">Cadastrar Homework<small class="tile-sub">Banco de exercícios autocorrigidos</small></span>
+        <a class="tile linha" href="prof-relatorios.html">
+          <span class="bubble taupe"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#chart"/></svg></span>
+          <span class="tile-label">Relatórios<small class="tile-sub">Faturamento e acessos dos alunos</small></span>
           <svg class="chev" aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg>
         </a>
       </nav>
