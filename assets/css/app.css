@@ -1497,6 +1497,13 @@ body.em-apresentacao { overflow: hidden; }
 .ag-aula.is-estreita .ag-aula-btn { padding: 6px 8px; }
 .ag-aula.is-estreita .ag-ok { display: none; }
 .ag-aula.is-estreita .ag-aula-hora { font-size: .78rem; }
+/* cartão estreito (aulas no mesmo horário ou tela menor): encolhe por inteiro em vez de cortar no meio */
+.ag-aula { container-type: inline-size; }
+.ag-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 118px) { .ag-aula-btn { padding: 6px 8px !important; } .ag-aula-hora { font-size: .78rem; } .ag-aula-btn:has(+ .ag-ok) .ag-ate { display: none; } }
+@container (max-width: 96px) { .ag-aula-btn { padding: 6px !important; } .ag-aula-hora .ag-ate { display: none; } .ag-aula-hora { font-size: .84rem; } .ag-tag { font-size: .68rem; padding: 1px 5px; } }
+@container (max-width: 72px) { .ag-aula-btn { padding: 6px !important; } .ag-aula-btn strong { font-size: .86rem; } .ag-tag { display: none; } }
+@container (max-width: 44px) { .ag-aula-btn { padding: 6px 4px !important; } .ag-aula-btn strong { font-size: .78rem; } .ag-aula-hora { display: none; } }
 .whats-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 /* só na tela da professora: o aviso "você está compartilhando" do Teams/Meet fica no alto */
 @media (min-width: 900px) { .sou-prof .is-apresentacao .lousa-bar { padding-top: 76px; } .sou-prof .is-apresentacao .lousa-pg { scroll-margin-top: 140px; } .sou-prof .is-apresentacao .lousa-stage { width: min(100%, calc((100dvh - 160px) * var(--ar))); } .sou-prof .is-apresentacao .lousa-pg { min-height: calc(100dvh - 140px); } }

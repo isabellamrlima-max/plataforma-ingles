@@ -114,23 +114,25 @@ function renderGrade(hoje) {
     : `<div class="ag-linha" style="top:${l.top}px;height:${ALT_H}px"><span class="ag-hora">${hh(l.h)}</span>${dias.map((d) =>
         `<button type="button" class="ag-cel ${d.dia === hoje ? "is-hoje" : ""}" data-add="${d.dia}" data-hora="${hh(l.h)}" aria-label="Agendar ${longa(d.dia)} às ${hh(l.h)}"></button>`).join("")}</div>`).join("");
 
-  // aulas: posição pela hora; aulas que se cruzam no mesmo dia dividem a coluna
+  // aulas: posição pela hora. Só as que se cruzam dividem a coluna; as outras do dia ficam inteiras
   const cartoes = dias.map((d) => {
     const doDia = itens.filter((x) => x.data === d.dia).sort((a, b) => minutos(a.hora) - minutos(b.hora));
-    const faixas = [];
+    let grupo = null; // aulas seguidas que se cruzam: { faixas: fim de cada faixa }
     const pos = doDia.map((a) => {
       const ini = minutos(a.hora), fim = ini + Number(a.duracao || 60);
-      let k = faixas.findIndex((f) => f <= ini);
-      if (k < 0) { k = faixas.length; faixas.push(fim); } else faixas[k] = fim;
-      return { a, ini, fim, k };
+      if (!grupo || ini >= Math.max(...grupo.faixas)) grupo = { faixas: [] };
+      let k = grupo.faixas.findIndex((f) => f <= ini);
+      if (k < 0) k = grupo.faixas.length;
+      grupo.faixas[k] = fim;
+      return { a, ini, fim, k, grupo };
     });
-    const nf = Math.max(1, faixas.length);
-    return pos.map(({ a, ini, fim, k }) => {
+    return pos.map(({ a, ini, fim, k, grupo: g }) => {
+      const nf = g.faixas.length;
       const y = yDe(ini), alt = Math.max(30, yDe(fim) - y - 4);
-      return `<div class="ag-aula st-${a.status} ${a.alunos.length && a.alunos.every(ehExterno) ? "is-ext" : ""} ${alt < 70 ? "is-curta" : ""} ${nf > 1 ? "is-estreita" : ""}" style="top:${y + 2}px;height:${alt}px;left:calc(${d.i} * 100% / 7 + ${k} * 100% / 7 / ${nf} + 4px);width:calc(100% / 7 / ${nf} - 8px)">
-        <button type="button" class="ag-aula-btn" data-item="${a.id}">
+      return `<div class="ag-aula st-${a.status} ${a.alunos.length && a.alunos.every(ehExterno) ? "is-ext" : ""} ${alt < 70 ? "is-curta" : ""} ${nf > 1 ? "is-estreita" : ""}" style="top:${y + 2}px;height:${alt}px;left:calc(${d.i} * 100% / 7 + 4px + ${k} * (100% / 7 - 4px) / ${nf});width:calc((100% / 7 - 4px) / ${nf} - 4px)">
+        <button type="button" class="ag-aula-btn" data-item="${a.id}" title="${esc(nomes(a.alunos))} · ${a.hora} – ${horaFim(a.hora, a.duracao)}">
           <strong>${esc(nomes(a.alunos))}</strong>
-          <span class="ag-aula-hora">${a.hora} – ${horaFim(a.hora, a.duracao)}</span>
+          <span class="ag-aula-hora">${a.hora}<span class="ag-ate"> – ${horaFim(a.hora, a.duracao)}</span></span>
           ${tagDaAula(a)}
         </button>
         ${a.status === "agendada" && jaComecou(a) && !soExternos(a.alunos) ? `<button type="button" class="ag-ok" data-ok="${a.id}" aria-label="Encerrar a aula das ${a.hora}" title="Encerrar aula">${icon("check")}</button>` : ""}
