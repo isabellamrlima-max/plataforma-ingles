@@ -1,11 +1,11 @@
 // ============================================================
-// VÍDEO NO BOARD — vídeos do YouTube tocam dentro do Board.
+// VÍDEO NO BOARD — vídeos do YouTube (e arquivos .mp4 nossos) tocam dentro do Board.
 // Na aula, quem controla é a teacher: play, pause e o ponto do vídeo vão para a tela do aluno,
 // que só assiste (os controles ficam bloqueados para ele). Fora da aula, o aluno usa à vontade.
 // • Link grande na página → o vídeo toca ali mesmo (.lousa-video, desenhado pela lousa)
 // • Link pequeno (botão "▶ Vídeo") → o vídeo abre num mini player flutuante, com o Board livre embaixo
 // ============================================================
-import { ytInfo } from "./lousa.js";
+import { ytInfo, arquivoVideo } from "./lousa.js";
 
 let apiPronta = null;
 function carregarApi() {
@@ -22,6 +22,18 @@ function carregarApi() {
 }
 
 const TOCANDO = 1, PAUSADO = 2, FIM = 0, CARREGANDO = 3;
+
+/** Arquivo de vídeo (.mp4) com os mesmos comandos do player do YouTube: o resto do código não vê diferença. */
+function playerArquivo(alvo, url, { tocar, aoAbrir, aoMudar, aoErro }) {
+  const v = Object.assign(document.createElement("video"), { className: "lv-arquivo", src: url, controls: true, playsInline: true, preload: "auto" });
+  const estado = () => (v.ended ? FIM : v.paused ? PAUSADO : v.readyState < 3 ? CARREGANDO : TOCANDO);
+  v.addEventListener("loadedmetadata", () => { aoAbrir(); if (tocar) v.play().catch(() => {}); }, { once: true });
+  for (const t of ["playing", "waiting", "pause", "ended"]) v.addEventListener(t, () => aoMudar(estado()));
+  v.addEventListener("error", aoErro);
+  alvo.replaceWith(v);
+  return { el: v, playVideo: () => v.play().catch(() => {}), pauseVideo: () => v.pause(), seekTo: (t) => { v.currentTime = t; },
+    getCurrentTime: () => v.currentTime, getPlayerState: estado, destroy: () => { v.pause(); v.remove(); } };
+}
 
 // O YouTube não deixa o site escolher a qualidade: ele decide pelo tamanho do player na tela.
 // Então o player é montado no tamanho de um vídeo 480p e ampliado até encher a caixa → bem menos peso para o computador.
@@ -62,8 +74,8 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
   function criar(k, caixa, { tocar = false } = {}) {
     const ja = players.get(k);
     if (ja && caixa.contains(ja.el)) return Promise.resolve(ja);
-    const info = ytInfo(urlDe(k) || caixa.dataset.url || "");
-    if (!info) return Promise.reject(new Error("Link de vídeo inválido."));
+    const url = urlDe(k) || caixa.dataset.url || "", info = ytInfo(url), arquivo = info ? null : arquivoVideo(url);
+    if (!info && !arquivo) return Promise.reject(new Error("Link de vídeo inválido."));
     caixa.querySelector(".lv-capa")?.remove();
     const alvo = document.createElement("div");
     alvo.className = "lv-player";
@@ -75,6 +87,17 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     const reg = { p: null, el: caixa.querySelector(".lv-player"), caixa, pronto: false, k };
     players.set(k, reg);
     pintarTrava();
+    // o dono do vídeo não deixa tocar fora do YouTube (ou o arquivo não abriu): mostra o link normal
+    const falhou = () => {
+      caixa.innerHTML = `<a class="lv-fora" href="${urlDe(k) || "#"}" target="_blank" rel="noopener">▶ Abrir o vídeo${arquivo ? "" : " no YouTube"}</a>`;
+      players.delete(k);
+      verTocando();
+    };
+    if (arquivo) return new Promise((ok) => {
+      reg.p = playerArquivo(alvo, arquivo, { tocar, aoErro: falhou, aoMudar: (st) => mudouEstado(reg, st),
+        aoAbrir: () => { reg.pronto = true; ok(reg); if (!prof && ultimo?.k === k) aplicar(ultimo); } });
+      reg.el = reg.p.el;
+    });
     player480(caixa); medidor?.observe(caixa); // antes de carregar: o YouTube já começa na qualidade certa
     return carregarApi().then((YT) => new Promise((ok) => {
       reg.p = new YT.Player(alvo, {
@@ -84,12 +107,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
         events: {
           onReady: () => { reg.pronto = true; reg.el = caixa.querySelector("iframe") || reg.el; ok(reg); if (!prof && ultimo?.k === k) aplicar(ultimo); },
           onStateChange: (e) => mudouEstado(reg, e.data),
-          onError: () => {
-            // o dono do vídeo não deixa tocar fora do YouTube: abre o link normal
-            caixa.innerHTML = `<a class="lv-fora" href="${urlDe(k) || "#"}" target="_blank" rel="noopener">▶ Abrir o vídeo no YouTube</a>`;
-            players.delete(k);
-            verTocando();
-          },
+          onError: falhou,
         },
       });
     }));

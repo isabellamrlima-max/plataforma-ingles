@@ -38,8 +38,12 @@ export function ytInfo(url) {
     return { id, inicio };
   } catch { return null; }
 }
+/** Vídeo próprio (arquivo .mp4 na internet): toca no Board como os do YouTube. A capa é a imagem de mesmo nome (.jpg). */
+export const arquivoVideo = (url) => { try { const u = new URL(url); return u.protocol === "https:" && /\.(mp4|webm|m4v)$/i.test(u.pathname) ? u.href : null; } catch { return null; } };
+const ehVideo = (url) => !!ytInfo(url) || !!arquivoVideo(url);
+const capaVideo = (url) => { const yt = ytInfo(url); return yt ? `https://i.ytimg.com/vi/${yt.id}/hqdefault.jpg` : arquivoVideo(url).replace(/\.\w+$/, ".jpg"); };
 /** Link de vídeo grande o bastante para tocar dentro da página (senão vira botão que abre o vídeo por cima). */
-export const videoNaPagina = (l) => !!ytInfo(l.url) && l.w >= 0.3 && l.h >= 0.2;
+export const videoNaPagina = (l) => ehVideo(l.url) && l.w >= 0.3 && l.h >= 0.2;
 /** Link de áudio (.mp3 e afins): toca na própria página, sem abrir outra aba no meio da aula. */
 export const ehAudio = (url) => { try { return /\.(mp3|m4a|wav|ogg)$/i.test(new URL(url, location.href).pathname); } catch { return false; } };
 let som = null, somDe = ""; // um áudio por vez
@@ -276,7 +280,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
       + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre${classeCor(t.c)}" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1};${estiloCor(t.c)}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
-      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ytInfo(l.url) ? ` data-vk="${n}:${i}"` : ""}${ehAudio(l.url) ? ` data-som="${n}:${i}"` : ""}
+      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ehVideo(l.url) ? ` data-vk="${n}:${i}"` : ""}${ehAudio(l.url) ? ` data-som="${n}:${i}"` : ""}
           style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="${esc(l.url)}">${esc(rotuloLink(l))}</a>`).join("");
     pintarVideos(n);
     // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
@@ -323,9 +327,8 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (box.dataset.chave === chave) return;
     box.dataset.chave = chave;
     box.innerHTML = lista.map(({ l, i }) => {
-      const yt = ytInfo(l.url);
       return `<div class="lousa-video" data-vk="${n}:${i}" data-url="${esc(l.url)}" style="left:${l.x * 100}%;top:${l.y * 100}%;width:${l.w * 100}%;height:${l.h * 100}%">
-        <button type="button" class="lv-capa" style="background-image:url('https://i.ytimg.com/vi/${esc(yt.id)}/hqdefault.jpg')" aria-label="Assistir ao vídeo"><span class="lv-play" aria-hidden="true"></span></button>
+        <button type="button" class="lv-capa" style="background-image:url('${esc(capaVideo(l.url).replace(/['()\\]/g, encodeURIComponent))}')" aria-label="Assistir ao vídeo"><span class="lv-play" aria-hidden="true"></span></button>
       </div>`;
     }).join("");
     raiz.dispatchEvent(new CustomEvent("videos-pintados", { detail: { n } }));
