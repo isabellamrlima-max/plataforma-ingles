@@ -33,7 +33,7 @@ for (const n of paginas) {
 
 // 2. lista de arquivos. Os grandes, ou que poucos usam, só ficam guardados depois do primeiro uso ("~")
 const DEPOIS = /vendor\/(pdfjs\/|daily-iframe)|icon-maskable|apple-touch|icons\/vd-|og-ispeak/;
-const FORA = /(^|\/)\.|LICENSE|\.md$/;
+const FORA = /(^|\/)\.|LICENSE|\.md$|^assets\/aulas\//; // áudios das aulas: só baixa quem apertar o play
 const arquivos = {};
 for (const n of [...paginas, "manifest.webmanifest", ...andar("assets")]) if (!FORA.test(n)) arquivos[n] = (DEPOIS.test(n) ? "~" : "") + imp(ler(n));
 

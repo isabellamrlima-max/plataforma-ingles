@@ -1519,6 +1519,7 @@ body.em-apresentacao { overflow: hidden; }
 .link-edit .campo-x { background: #1f5fbf; }
 .link-edit .campo-h { background: #1f5fbf; }
 .lousa-link { padding: 0 10px; white-space: nowrap; overflow: hidden; }
+.lousa-link[data-som] { background: var(--ink); font-size: 3.4cqh; } /* áudio: cobre o botão desenhado no PDF */
 .lousa[data-modo="ajustar"][data-ajuste="link"] .lousa-stage { cursor: crosshair; }
 .apres-num { display: inline-flex; align-items: center; gap: 4px; }
 .pg-ir { width: 3.2em; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--card, #fff); text-align: center; font: 500 .88rem var(--sans); color: var(--ink); padding: 0 4px; }

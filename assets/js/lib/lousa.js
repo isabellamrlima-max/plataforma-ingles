@@ -40,8 +40,12 @@ export function ytInfo(url) {
 }
 /** Link de vídeo grande o bastante para tocar dentro da página (senão vira botão que abre o vídeo por cima). */
 export const videoNaPagina = (l) => !!ytInfo(l.url) && l.w >= 0.3 && l.h >= 0.2;
+/** Link de áudio (.mp3 e afins): toca na própria página, sem abrir outra aba no meio da aula. */
+export const ehAudio = (url) => { try { return /\.(mp3|m4a|wav|ogg)$/i.test(new URL(url, location.href).pathname); } catch { return false; } };
+let som = null, somDe = ""; // um áudio por vez
+const somTocando = (url) => somDe === url && som && !som.paused;
 /** Texto do botão de um link: o que a professora escreveu, ou ▶ Vídeo / 🔗 Link. */
-export const rotuloLink = (l) => l.t || (/youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
+export const rotuloLink = (l) => (somTocando(l.url) ? "⏸ Pausar" : "") || l.t || (ehAudio(l.url) ? "🎧 Áudio" : /youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
 /** Altura (fração da página) a partir da qual o campo vira caixa de várias linhas. */
 const CAIXA_MIN = 0.1;
 /** Campo de uma linha: resposta maior que o espaço quebra a linha e o campo cresce para baixo. */
@@ -272,7 +276,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
       + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre${classeCor(t.c)}" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1};${estiloCor(t.c)}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
-      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ytInfo(l.url) ? ` data-vk="${n}:${i}"` : ""}
+      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ytInfo(l.url) ? ` data-vk="${n}:${i}"` : ""}${ehAudio(l.url) ? ` data-som="${n}:${i}"` : ""}
           style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="${esc(l.url)}">${esc(rotuloLink(l))}</a>`).join("");
     pintarVideos(n);
     // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
@@ -294,6 +298,21 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     // respostas compridas: a letra diminui até caber no campo
     requestAnimationFrame(() => layer.querySelectorAll(".campo.is-linha").forEach((el) => { if (el.value) caber(el); }));
   }
+  // áudio: toca, pausa e continua de onde parou; cada um ouve no próprio aparelho
+  const linkDoSom = (a) => { const [n, i] = a.dataset.som.split(":"); return porN[n]?.links?.[i]; };
+  raiz.addEventListener("click", (ev) => {
+    const a = ev.target.closest("a[data-som]"), l = a && linkDoSom(a);
+    if (!l) return;
+    ev.preventDefault();
+    if (somDe !== l.url) {
+      som?.pause();
+      som = new Audio(l.url); somDe = l.url;
+      const rotulos = () => raiz.querySelectorAll("a[data-som]").forEach((x) => { const y = linkDoSom(x); if (y) x.textContent = rotuloLink(y); });
+      for (const t of ["play", "pause", "ended"]) som.addEventListener(t, rotulos);
+      som.addEventListener("error", () => { somDe = ""; rotulos(); a.textContent = "Sem áudio. Tente de novo"; });
+    }
+    if (som.paused) som.play().catch(() => {}); else som.pause();
+  });
   // vídeos que tocam dentro da página: camada própria, refeita só quando os links mudam
   // (assim o vídeo não recomeça a cada letra digitada)
   function pintarVideos(n, limpar = false) {
