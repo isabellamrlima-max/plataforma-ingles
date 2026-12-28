@@ -1,6 +1,6 @@
 // ============================================================
 // LISTA COM BUSCA — listas longas (aulas, Boards, homeworks) mostram as 5 primeiras,
-// com "Ver mais" embaixo e uma lupa em cima para buscar pelo nome ou pela data.
+// com "Mostrar mais" embaixo e uma lupa em cima para buscar pelo nome ou pela data.
 // Uso: depois de preencher o container, chame listaComBusca(container, { item: ".lesson-card" }).
 // Cada item pode ter data-busca="..." com textos extras para a busca (ex.: a data 09/12/2026).
 // ============================================================
@@ -26,7 +26,7 @@ export function listaComBusca(cont, { item = ":scope > *", porPagina = 5, busca:
   if (!mais) {
     mais = document.createElement("div");
     mais.className = "lista-mais-box";
-    mais.innerHTML = `<p class="hint lista-nada" hidden>Nada encontrado.</p><button type="button" class="btn btn-soft lista-mais" hidden>Ver mais</button>`;
+    mais.innerHTML = `<p class="hint lista-nada" hidden>Nada encontrado.</p><button type="button" class="btn btn-soft lista-mais" hidden>Mostrar mais</button>`;
     cont.after(mais);
     mais.querySelector(".lista-mais").addEventListener("click", () => { est.limite += porPagina; aplicar(); });
   }
@@ -40,7 +40,7 @@ export function listaComBusca(cont, { item = ":scope > *", porPagina = 5, busca:
     const resto = ok.length - est.limite;
     const b = mais.querySelector(".lista-mais");
     b.hidden = resto <= 0;
-    b.textContent = `Ver mais (${resto > 0 ? resto : 0})`;
+    b.textContent = `Mostrar mais (${resto > 0 ? resto : 0})`;
     mais.querySelector(".lista-nada").hidden = !(q && !ok.length);
   }
   aplicar();

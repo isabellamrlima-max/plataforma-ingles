@@ -1531,6 +1531,8 @@ body.em-apresentacao { overflow: hidden; }
 .lista-busca:focus-within { border-color: var(--ink); }
 .lista-mais-box { display: grid; justify-items: center; gap: 6px; margin-top: 14px; }
 .lista-mais-box:has(.lista-mais[hidden]):has(.lista-nada[hidden]) { display: none; }
+.lista-mais-box[hidden] { display: none; }
+.mat-grid + .lista-mais-box { margin-top: 24px; }
 .lista-mais { min-width: 180px; }
 .u-cont { display: grid; gap: 12px; }
 .u-cont:empty { display: none; }

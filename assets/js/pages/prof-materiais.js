@@ -17,12 +17,22 @@ let todos = [];
 const aulaPedida = new URLSearchParams(location.search).get("aula"); // veio da Agenda: escolher o Board para esta aula
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+// Mostra as 3 primeiras fileiras; "Mostrar mais" abre outras 3 (no celular, onde a fileira tem um só, abre 6)
+const FILEIRAS = 3;
+let toques = 0, colunasAgora = 0;
+const colunas = () => getComputedStyle($("list")).gridTemplateColumns.split(" ").length || 1;
+
 function render() {
+  colunasAgora = colunas();
   const q = semAcento($("busca").value.trim());
   const nv = $("f-nivel").value;
   const lista = todos.filter((m) => (!q || semAcento(m.titulo).includes(q)) && (!nv || (nv === "-" ? !m.nivel : m.nivel === nv)));
   $("count").textContent = todos.length ? (lista.length === todos.length ? `${todos.length} Board(s)` : `${lista.length} de ${todos.length}`) : "";
-  $("list").innerHTML = lista.length ? lista.map((m) => `
+  const limite = FILEIRAS * colunasAgora + toques * Math.max(FILEIRAS * colunasAgora, 6);
+  const resto = Math.max(0, lista.length - limite);
+  $("mais-box").hidden = !resto;
+  $("btn-mostrar").textContent = `Mostrar mais (${resto})`;
+  $("list").innerHTML = lista.length ? lista.slice(0, limite).map((m) => `
     <a class="mat-card ${m.capa ? "" : "is-broken"}" href="prof-material.html?id=${encodeURIComponent(m.id)}${aulaPedida ? `&aula=${encodeURIComponent(aulaPedida)}` : ""}">
       ${m.capa ? `<img src="${esc(m.capa)}" alt="" loading="lazy">` : `<span class="mat-nocapa">Cadastro incompleto</span>`}
       <span class="mat-body">
@@ -119,8 +129,15 @@ async function mostrarContinuar() {
 
 if (p) {
   $("logout").addEventListener("click", logout);
-  $("busca").addEventListener("input", render);
-  $("f-nivel").addEventListener("change", render);
+  const filtrar = () => { toques = 0; render(); };
+  $("busca").addEventListener("input", filtrar);
+  $("f-nivel").addEventListener("change", filtrar);
+  $("btn-mostrar").addEventListener("click", () => {
+    const antes = $("list").children.length;
+    toques++; render();
+    $("list").children[antes]?.focus({ preventScroll: true }); // quem usa teclado segue do primeiro que apareceu
+  });
+  addEventListener("resize", () => { if (todos.length && colunas() !== colunasAgora) render(); }); // girou a tela: fileiras inteiras
   if (aulaPedida) {
     // vindo da Agenda: o aviso e o "continuar" sobem para antes do envio de PDF
     const envio = $("drop").parentElement.closest("section, .card, .upload-card") || $("drop").parentElement;
