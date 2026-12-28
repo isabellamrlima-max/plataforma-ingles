@@ -34,7 +34,7 @@ export function saveDemoProfile(papel, changes) {
   store.set(demoKey(papel), JSON.stringify({ ...cur, ...changes }));
 }
 
-export const PAPEL_LABEL = { aluno: "Aluno(a)", professora: "Professor(a)" };
+export const PAPEL_LABEL = { aluno: "Aluno(a)", professora: "Teacher" };
 
 /** Perfil do usuário logado, ou null. */
 export async function getProfile() {
@@ -186,9 +186,9 @@ export function friendlyError(err) {
     "auth/invalid-email": "Digite um e-mail válido.",
     "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
     "auth/network-request-failed": "Sem conexão. Verifique sua internet.",
-    "auth/user-disabled": "Esta conta foi desativada. Fale com a professora.",
+    "auth/user-disabled": "Esta conta foi desativada. Fale com a teacher.",
     "auth/operation-not-allowed": "O login por e-mail ainda não foi ativado no Firebase (Authentication → Método de login).",
-    "permission-denied": "Sem permissão para isso. Entre novamente ou fale com a professora.",
+    "permission-denied": "Sem permissão para isso. Entre novamente ou fale com a teacher.",
     "unavailable": "Sem conexão com o servidor. Verifique sua internet e tente de novo.",
     "not-found": "Não encontrado.",
     "resource-exhausted": "Limite diário do plano gratuito atingido. Tente novamente amanhã.",

@@ -12,7 +12,7 @@ import { esc, icon } from "../lib/questoes.js";
 import { listarParaAgenda } from "../lib/externos-api.js";
 import("../lib/gcal.js").then(async (g) => { await g.statusAutomatico(); g.instalarAviso(); return g.sincronizarJanela(); }).catch(() => {}); // Google Agenda em dia (sem abrir janela)
 
-setTitle("Área da teacher");
+setTitle("Início");
 registerSW();
 
 const p = await requireRole("professora");
@@ -88,7 +88,7 @@ if (p) {
             ${link && aberta && a.alunos.some((u) => String(u).startsWith("ext_")) ? `<a class="act" href="${esc(link)}" target="_blank" rel="noopener">${icon("link")}Entrar na sala</a>` : ""}
             ${aberta ? `<button class="act" type="button" data-whats="confirmar" data-id="${esc(a.id)}">${ICONE_WHATS}Confirmar</button>
               <button class="act" type="button" data-whats="link" data-id="${esc(a.id)}">${ICONE_WHATS}Enviar link</button>` : ""}
-            ${soExt ? `<span class="hint">Aluno sem app · aula fora do app</span>` : `<button class="act ${aberta && jaComecou(a) ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Registro da aula"}</button>`}
+            ${soExt ? `<span class="hint">Aluno externo · aula fora do app</span>` : `<button class="act ${aberta && jaComecou(a) ? "act-forte" : ""}" type="button" data-encerrar="${esc(a.id)}">${icon("check")}${aberta ? "Encerrar aula" : "Registro da aula"}</button>`}
           </div>
         </article>`;
       }).join("") : `<div class="empty"><strong>Agenda livre hoje</strong>As aulas do dia aparecem aqui, com o Board, o WhatsApp e “Encerrar aula”.</div>`;

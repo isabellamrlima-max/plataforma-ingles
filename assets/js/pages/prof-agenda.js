@@ -157,7 +157,7 @@ function render() {
   const temSt = new Set(itens.map((x) => x.status));
   $("ag-legenda").innerHTML = ["realizada", "agendada", "falta", "cancelada"].filter((s) => s === "realizada" || s === "agendada" || temSt.has(s))
     .map((s) => `<span class="ag-leg st-${s}"><i></i>${ROTULO_ST[s]}</span>`).join("")
-    + (itens.some((x) => x.status === "agendada" && x.alunos.length && x.alunos.every(ehExterno)) ? `<span class="ag-leg st-ext"><i></i>Sem app</span>` : "");
+    + (itens.some((x) => x.status === "agendada" && x.alunos.length && x.alunos.every(ehExterno)) ? `<span class="ag-leg st-ext"><i></i>Externo</span>` : "");
   history.replaceState(null, "", segunda === segundaDe(hojeTexto()) ? location.pathname : `?semana=${segunda}`);
 
   const hoje = hojeTexto();
@@ -394,7 +394,7 @@ function abrirItem(id) {
       <button class="act" type="button" data-do="editar">${icon("edit")}Editar / remarcar</button>
       <button class="act" type="button" data-do="cancelar">Cancelar aula</button>
       <button class="act danger" type="button" data-do="excluir">${icon("trash")}Excluir</button>
-      <p class="hint item-rule">Aluno sem app: a aula acontece fora do app (sem tema, Board ou encerrar). Ela fica só na agenda e no Google Agenda.</p>`;
+      <p class="hint item-rule">Aluno externo: a aula acontece fora do app (sem tema, Board ou encerrar). Ela fica só na agenda e no Google Agenda.</p>`;
     acts.realizada = acts.realizada.replace(/<button class="btn btn-primary"[\s\S]*$/, "");
     acts.falta = acts.falta.replace(/<button class="btn btn-primary"[\s\S]*$/, "");
   }
@@ -471,7 +471,7 @@ if (p) {
   const pintarSalas = () => {
     const q = $("sl-q").value.trim().toLowerCase();
     $("sl-lista").innerHTML = alunos.filter((a) => !q || a.nome.toLowerCase().includes(q)).map((a) => `<label class="sl-linha">
-      <span>${esc(a.nome)}<small>${a.externo ? `Sem app${a.empresa ? ` · ${esc(a.empresa)}` : ""}` : esc(a.nivel || "")}</small></span>
+      <span>${esc(a.nome)}<small>${a.externo ? `Externo${a.empresa ? ` · ${esc(a.empresa)}` : ""}` : esc(a.nivel || "")}</small></span>
       <input class="input" type="url" data-sala="${esc(a.id)}" value="${esc(salasAntes[a.id] ?? a.sala ?? "")}" placeholder="Link próprio (opcional)"></label>`).join("") || `<p class="hint">Nenhum aluno.</p>`;
   };
   $("sl-q").addEventListener("input", () => {
@@ -574,7 +574,7 @@ if (p) {
   // ---------- Alunos sem app ----------
   const limparExt = () => {
     ["ex-id", "ex-nome", "ex-tel", "ex-emp", "ex-link"].forEach((i) => { $(i).value = ""; });
-    $("ex-form-tit").textContent = "Novo aluno sem app"; $("ex-save").textContent = "Adicionar"; $("ex-novo").hidden = true;
+    $("ex-form-tit").textContent = "Novo aluno externo"; $("ex-save").textContent = "Adicionar"; $("ex-novo").hidden = true;
     $("ex-alert").className = "alert";
   };
   const pintarExt = async () => {
@@ -583,7 +583,7 @@ if (p) {
       <span class="nome"><b>${esc(x.nome)}</b><small>${[x.empresa, x.telefone, salas[x.id] ? "link do Teams ✓" : ""].filter(Boolean).map(esc).join(" · ") || "sem dados extras"}</small></span>
       <button class="act" type="button" data-ext-edit="${esc(x.id)}">${icon("edit")}Editar</button>
       <button class="act danger" type="button" data-ext-del="${esc(x.id)}" aria-label="Excluir ${esc(x.nome)}">${icon("trash")}</button></div>`).join("")
-      : `<p class="hint">Nenhum aluno sem app ainda.</p>`;
+      : `<p class="hint">Nenhum aluno externo ainda.</p>`;
     $("ex-lista").dataset.salas = JSON.stringify(salas);
     $("ex-lista").dataset.lista = JSON.stringify(l);
   };

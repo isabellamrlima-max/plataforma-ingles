@@ -42,7 +42,7 @@ export function cartaoMensal(r, { aluno = false } = {}) {
     <p class="pk-meta">Mensal · vence todo dia ${pl.dia}${aluno ? "" : ` · ${pl.aulas} aula(s) por mês`}</p>
     <p class="pk-meta">${r.emDia ? `Próximo vencimento: <b>${dataBr(r.proximo)}</b>` : `Vencida desde <b>${dataBr(r.atrasadas[0].venc)}</b>${r.atrasadas.length > 1 ? ` · ${r.atrasadas.length} meses` : ""}`}
       · ${aluno ? `Aulas que você já teve neste mês: <b>${r.aulasMes}</b>` : `Aulas neste mês: <b>${r.aulasMes} de ${pl.aulas}</b>`}</p>
-    ${r.pendente && aluno && !r.emAnalise.length ? `<p class="pk-warn">Mensalidade em atraso. Faça contato com a profa Isabella.</p>` : ""}
+    ${r.pendente && aluno && !r.emAnalise.length ? `<p class="pk-warn">Mensalidade em atraso. Faça contato com a teacher Isabella.</p>` : ""}
     ${!aluno && r.emAnalise.length ? `<p class="pk-warn info">Aluno informou o pagamento de ${nomeMes(r.emAnalise[0].mes)} em ${dataBr(r.emAnalise[0].aviso_pagamento)}. Confira no banco e toque em “Marcar como pago”.</p>` : ""}
   </div>`;
 }
@@ -52,7 +52,7 @@ export function cartaoAtual(r, { aluno = false } = {}) {
   if (!r || r.situacao === "sem") {
     return `<div class="pk-card is-empty">
       <strong>Nenhum pacote ativo</strong>
-      <p class="hint">${aluno ? "Fale com a profa Isabella para começar seu pacote de aulas." : "Crie o primeiro pacote deste aluno."}</p>
+      <p class="hint">${aluno ? "Fale com a teacher Isabella para começar seu pacote de aulas." : "Crie o primeiro pacote deste aluno."}</p>
     </div>`;
   }
   const p = r.atual;
@@ -60,12 +60,12 @@ export function cartaoAtual(r, { aluno = false } = {}) {
   if (!p) {
     return `<div class="pk-card is-pending">
       <strong>Nenhum pacote ativo</strong>
-      <p class="pk-warn">${r.semPacote.length} aula(s) dada(s) sem pacote${aluno ? ". Fale com a profa Isabella." : " — crie um pacote."}</p>
+      <p class="pk-warn">${r.semPacote.length} aula(s) dada(s) sem pacote${aluno ? ". Fale com a teacher Isabella." : " — crie um pacote."}</p>
     </div>`;
   }
   const avisos = [];
-  if (r.semPacote.length) avisos.push(`<p class="pk-warn">${r.semPacote.length} aula(s) dada(s) além do pacote${aluno ? ". Fale com a profa Isabella para renovar." : " — crie um novo pacote."}</p>`);
-  else if (r.situacao === "acabou") avisos.push(`<p class="pk-warn soft">Pacote concluído${aluno ? ". Fale com a profa Isabella para renovar." : " — hora de renovar."}</p>`);
+  if (r.semPacote.length) avisos.push(`<p class="pk-warn">${r.semPacote.length} aula(s) dada(s) além do pacote${aluno ? ". Fale com a teacher Isabella para renovar." : " — crie um novo pacote."}</p>`);
+  else if (r.situacao === "acabou") avisos.push(`<p class="pk-warn soft">Pacote concluído${aluno ? ". Fale com a teacher Isabella para renovar." : " — hora de renovar."}</p>`);
   return `<div class="pk-card ${r.pendente ? "is-pending" : ""}">
     <div class="pk-top">
       <div class="pk-count"><b>${p.restantes}</b><span>aula${p.restantes === 1 ? "" : "s"} restante${p.restantes === 1 ? "" : "s"}</span></div>
@@ -75,7 +75,7 @@ export function cartaoAtual(r, { aluno = false } = {}) {
     <p class="pk-meta">${p.usadas} de ${p.aulas} aulas usadas · desde ${dataBr(p.inicio)} · ${brl(p.valor)}</p>
     ${avisos.join("")}
     ${aluno && !p.pago ? (p.aviso_pagamento
-      ? `<p class="pk-warn soft">Pagamento informado. Aguardando a confirmação da profa.</p>`
+      ? `<p class="pk-warn soft">Pagamento informado. Aguardando a confirmação da teacher.</p>`
       : `<a class="btn btn-primary pk-pay" href="aluno-financeiro.html#pix">Pagar ${brl(p.valor)} com Pix</a>`) : ""}
     ${!aluno && r.emAnalise?.length ? `<p class="pk-warn info">Aluno informou o pagamento em ${dataBr(r.emAnalise[0].aviso_pagamento)}. Confira no banco e toque em “Marcar como pago”.</p>` : ""}
   </div>`;

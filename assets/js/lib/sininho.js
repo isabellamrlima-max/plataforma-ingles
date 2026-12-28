@@ -52,7 +52,7 @@ export async function instalarSininho(perfil) {
         <div><strong>Notificações</strong><small class="bell-sub"></small></div>
       </div>
       <div class="bell-list"><p class="hint bell-empty">Carregando…</p></div>
-      <a class="bell-foot" href="${perfil.papel === "professora" ? "prof-tips.html" : "aluno-tips.html"}">${perfil.papel === "professora" ? "Ver Tips e comentários" : "Ver todas as dicas e avisos"}<svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></a>
+      <a class="bell-foot" href="${perfil.papel === "professora" ? "prof-tips.html" : "aluno-tips.html"}">Ver Tips e Avisos<svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></a>
     </div>`;
   const right = bar.querySelector(".topo-av") || bar.querySelector("#logout");
   right ? bar.insertBefore(wrap, right) : bar.append(wrap);
@@ -113,7 +113,7 @@ export async function instalarSininho(perfil) {
         pagamento = r?.pendente && !analise ? {
           id: "pagamento", tipo: "pagamento", publicado_em: new Date().toISOString(),
           titulo: r.mensal ? "Mensalidade em atraso" : "Pagamento do pacote pendente",
-          texto: "Faça o pagamento com Pix ou fale com a profa Isabella.",
+          texto: "Faça o pagamento com Pix ou fale com a teacher Isabella.",
         } : null;
       }).catch(() => {}) : null,
     ]);

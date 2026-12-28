@@ -197,8 +197,8 @@ export function lembretePagamento(r, hoje = hojeTexto()) {
     if (dias > 5) return null;
     return `<strong>Sua mensalidade vence ${dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`}.</strong> <a href="aluno-financeiro.html#pix">Pagar com Pix</a>`;
   }
-  if (r.situacao === "acabou") return `<strong>Seu pacote de aulas acabou.</strong> <span>Fale com a profa Isabella para renovar.</span>`;
-  if (r.atual && r.atual.restantes === 1 && r.atual.aulas > 1) return `<strong>Seu pacote está na última aula.</strong> <span>Fale com a profa Isabella para renovar.</span>`;
+  if (r.situacao === "acabou") return `<strong>Seu pacote de aulas acabou.</strong> <span>Fale com a teacher Isabella para renovar.</span>`;
+  if (r.atual && r.atual.restantes === 1 && r.atual.aulas > 1) return `<strong>Seu pacote está na última aula.</strong> <span>Fale com a teacher Isabella para renovar.</span>`;
   return null;
 }
 
@@ -224,10 +224,10 @@ export async function avisoPendencia(p) {
     el.className = "pay-banner" + (soAnalise ? " is-waiting" : "");
     el.setAttribute("role", "alert");
     el.innerHTML = r.mensal && !soAnalise
-      ? `<strong>Mensalidade em atraso.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">Pagar com Pix</a>`
+      ? `<strong>Mensalidade em atraso.</strong> <span>Faça contato com a teacher Isabella.</span> <a href="aluno-financeiro.html">Pagar com Pix</a>`
       : soAnalise
-      ? `<strong>Pagamento informado.</strong> <span>Aguardando a confirmação da profa Isabella.</span>`
-      : `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a profa Isabella.</span> <a href="aluno-financeiro.html">${r.naoPagos.length ? "Pagar com Pix" : "Ver detalhes"}</a>`;
+      ? `<strong>Pagamento informado.</strong> <span>Aguardando a confirmação da teacher Isabella.</span>`
+      : `<strong>Pagamento do pacote em pendência.</strong> <span>Faça contato com a teacher Isabella.</span> <a href="aluno-financeiro.html">${r.naoPagos.length ? "Pagar com Pix" : "Ver detalhes"}</a>`;
     // Abaixo da logo (no topo da tela o iPhone borra o texto, e fica agressivo demais)
     colocar(el);
     return r;

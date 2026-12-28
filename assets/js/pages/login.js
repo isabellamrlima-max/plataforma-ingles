@@ -108,7 +108,7 @@ $("f-login").addEventListener("submit", async (e) => {
     if (!p) { await (await fb()).auth.signOut(); throw new Error("Perfil não encontrado."); }
     location.replace(destinoDepoisLogin(p.papel));
   } catch (err) {
-    alertMsg("a-login", err.message === "Perfil não encontrado." ? "Sua conta não tem perfil. Fale com a professora."
+    alertMsg("a-login", err.message === "Perfil não encontrado." ? "Sua conta não tem perfil. Fale com a teacher."
       : err.code === "sem-resposta" ? `O servidor não respondeu. Feche o navegador por completo (deslize para cima) e abra de novo. (passo: ${err.passo === "conexao" ? "conexao-" + etapa : err.passo})`
       : `${friendlyError(err)}${err?.code ? ` (${err.code})` : ""}`);
     busy(e.target, false);
@@ -127,7 +127,7 @@ $("f-check").addEventListener("submit", async (e) => {
   try {
     const status = await verificarConvite(email, nascimento);
     if (status === "nao_encontrado") {
-      alertMsg("a-check", "Não encontramos um convite com esses dados. Confira o e-mail e a data, ou fale com a professora.");
+      alertMsg("a-check", "Não encontramos um convite com esses dados. Confira o e-mail e a data, ou fale com a teacher.");
     } else if (status === "ja_cadastrado") {
       alertMsg("a-check", "Este convite já foi usado. Volte e entre com seu e-mail e senha.");
     } else {

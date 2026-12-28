@@ -3,7 +3,7 @@ import { postsPublicados, imgSrc, formatarTexto } from "../lib/mural-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { instalarComentarios } from "../lib/comentarios-ui.js";
 
-setTitle("Tips");
+setTitle("Tips e Avisos");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -33,7 +33,7 @@ if (p) {
       ${x.link ? `<a class="btn btn-soft post-link-btn" href="${esc(x.link)}" target="_blank" rel="noopener">${icon("link")}${esc(x.link_texto || "Abrir link")}</a>` : ""}
       <section class="cmts" data-cmts="${esc(x.id)}" aria-label="Comentários"></section>
     </article>`).join("")
-    : `<div class="empty"><strong>Nenhuma dica ainda</strong>Quando a profa publicar uma dica, ela aparece aqui e o sininho avisa você.</div>`;
+    : `<div class="empty"><strong>Nenhuma Tip ainda</strong>Quando a teacher publicar uma Tip, ela aparece aqui e o sininho avisa você.</div>`;
 
   if (tips.length) instalarComentarios(p, $("list")).catch(() => {});
 

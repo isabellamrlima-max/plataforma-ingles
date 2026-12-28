@@ -29,11 +29,11 @@ function caixaPix(pac, pix) {
   if (pac.aviso_pagamento) {
     return `<section class="pix-box is-sent" id="pix">
       <div class="pix-head"><span class="eyebrow">Pagamento informado</span><strong>${brl(pac.valor)}</strong></div>
-      <p class="pix-ok">${icon("check")}Você avisou que pagou em ${horaBr(pac.aviso_pagamento)}. A profa Isabella vai conferir e confirmar.</p>
+      <p class="pix-ok">${icon("check")}Você avisou que pagou em ${horaBr(pac.aviso_pagamento)}. A teacher Isabella vai conferir e confirmar.</p>
     </section>`;
   }
   if (!pix?.chave) {
-    return `<section class="pix-box" id="pix"><p class="hint">O pagamento por Pix ainda não está disponível. Faça contato com a profa Isabella.</p></section>`;
+    return `<section class="pix-box" id="pix"><p class="hint">O pagamento por Pix ainda não está disponível. Faça contato com a teacher Isabella.</p></section>`;
   }
   const codigo = brCode({ chave: pix.chave, nome: pix.nome, cidade: pix.cidade, valor: pac.valor, txid: txidPacote(pac.id) });
   return `<section class="pix-box" id="pix" data-pac="${esc(pac.id)}" ${pac.mes ? `data-mes="${esc(pac.mes)}" data-valor="${pac.valor}"` : ""}>
@@ -88,12 +88,12 @@ if (p) {
     }
     const b = e.target.closest("[data-paguei]");
     if (!b) return;
-    if (!confirm("Confirma que você já fez o Pix? A profa Isabella vai conferir o pagamento.")) return;
+    if (!confirm("Confirma que você já fez o Pix? A teacher Isabella vai conferir o pagamento.")) return;
     b.disabled = true;
     try {
       if (box.dataset.mes) await informarMensalidade(p.id, box.dataset.mes, Number(box.dataset.valor));
       else await informarPagamento(box.dataset.pac);
-      toast("Obrigado! Pagamento informado à profa Isabella.");
+      toast("Obrigado! Pagamento informado à teacher Isabella.");
       await render();
       avisoPendencia(p);
     } catch (err) { b.disabled = false; toast(friendlyError(err)); }

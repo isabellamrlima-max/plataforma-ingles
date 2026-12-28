@@ -6,7 +6,7 @@ import { lerSala, linkDaAula } from "../lib/rotina-api.js";
 import { minhaSala } from "../lib/externos-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 
-setTitle("Próximas aulas");
+setTitle("Agenda");
 registerSW();
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +47,10 @@ if (p) {
       <span><b>${dataCurta(a.data)}</b>${a.status === "falta" ? "Conta como aula dada" : `${a.duracao} min`}</span>
       ${a.status === "falta" ? `<span class="done-pill miss">Falta</span>` : `<span class="done-pill">${icon("check")}Dada</span>`}
     </div>`).join("")
-    : `<div class="empty"><strong>Nenhuma aula concluída ainda</strong>As aulas que você já teve aparecem aqui.</div>`;
+    : `<div class="empty"><strong>Nenhuma aula dada ainda</strong>As aulas que você já teve aparecem aqui.</div>`;
+  const faltas = dadas.filter((a) => a.status === "falta").length, presencas = dadas.length - faltas;
+  $("hist-resumo").hidden = !dadas.length;
+  $("hist-resumo").innerHTML = `<b>${presencas} ${presencas === 1 ? "presença" : "presenças"} · ${faltas} ${faltas === 1 ? "falta" : "faltas"}.</b> O tema, o Board e o homework de cada aula ficam em <a class="text-link" href="aluno-conteudos.html">Minhas Aulas</a>.`;
   listaComBusca($("hist"), { item: ":scope > .row-card", placeholder: "Buscar pela data (ex.: 09/12)" });
   $("list").innerHTML = aulas.length ? aulas.map((a) => `
     <article class="ag-card st-${a.status}">
@@ -67,9 +70,12 @@ if (p) {
         </div>`}
       </div>
     </article>`).join("")
-    : `<div class="empty"><strong>Nenhuma aula marcada</strong>Quando a professora agendar sua próxima aula, ela aparece aqui.</div>`;
+    : `<div class="empty"><strong>Nenhuma aula marcada</strong>Quando a teacher agendar sua próxima aula, ela aparece aqui.</div>`;
   const ativas = aulas.filter((a) => a.status !== "cancelada").length;
   $("count").textContent = ativas ? `${ativas} aula(s) marcada(s)` : "";
+
+  // "Faltas/Presença" da tela inicial: a lista carrega depois da página, então leva até lá agora
+  if (location.hash === "#historico") $("historico").scrollIntoView({ block: "start" });
 
   $("list").addEventListener("click", (e) => {
     const b = e.target.closest("[data-ics]");

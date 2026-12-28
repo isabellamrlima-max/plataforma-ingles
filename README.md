@@ -206,7 +206,7 @@ plataforma-ingles/
 ## Como funciona o acesso
 
 - A **professora** é cadastrada uma única vez em `configurar.html` e ativa a conta em "Primeiro acesso".
-- Ela cadastra os **alunos** em *Pré-cadastrar aluno* (e-mail + nascimento + nível).
+- Ela cadastra os **alunos** em *Pré-cadastro* (e-mail + nascimento + nível).
 - O convite vai pelo WhatsApp com o link `…/#primeiro-acesso` (já abre na tela certa).
 - O aluno usa "Primeiro acesso", confirma esses dados e cria a senha.
 - Depois disso, *Pendências → Aluno novo* mostra o que falta: nível, pacote e primeira aula.

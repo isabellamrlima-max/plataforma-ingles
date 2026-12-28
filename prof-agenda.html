@@ -40,7 +40,7 @@
           <button type="button" id="btn-rotina"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#calendar"/></svg>Horários de costume</button>
           <button type="button" id="btn-copy"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#copy"/></svg>Copiar semana anterior</button>
           <button type="button" id="btn-sala"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#link"/></svg>Sala Teams</button>
-          <button type="button" id="btn-ext"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg>Alunos sem app</button>
+          <button type="button" id="btn-ext"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#users"/></svg>Alunos externos</button>
           <button type="button" id="btn-gcal"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#globe"/></svg><span id="gcal-txt">Google Agenda</span></button>
         </div>
       </details>
@@ -160,14 +160,14 @@
 <dialog class="sheet" id="dlg-ext" aria-labelledby="ex-title">
   <div class="sheet-form">
     <div class="sheet-head">
-      <div><span class="eyebrow">Agenda</span><h2 id="ex-title">Alunos sem app</h2></div>
+      <div><span class="eyebrow">Agenda</span><h2 id="ex-title">Alunos externos</h2></div>
       <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
     </div>
     <div class="pv-body form">
       <p class="hint">Alunos que não usam o app (por exemplo, de uma empresa). Eles aparecem na Agenda, no WhatsApp e no Google Agenda, mas não têm login, pacote, Board nem homework.</p>
       <div class="ex-lista" id="ex-lista"></div>
       <form class="ex-form" id="f-ext" novalidate>
-        <h3 id="ex-form-tit">Novo aluno sem app</h3>
+        <h3 id="ex-form-tit">Novo aluno externo</h3>
         <input type="hidden" id="ex-id">
         <div class="field"><label for="ex-nome">Nome</label><input class="input" id="ex-nome" maxlength="120" required></div>
         <div class="field-row">

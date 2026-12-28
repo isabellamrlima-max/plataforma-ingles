@@ -114,7 +114,7 @@ async function _definirStatus(id, status, conteudo_id = null, obs = undefined) {
     try {
       const cid = conteudo_id || (await F.getDoc(F.doc(fs, "agenda", id))).data()?.conteudo_id;
       if (cid) await (await import("./aulas-api.js")).liberarPlanejamento(cid);
-    } catch { /* segue: a professora pode encerrar de novo */ }
+    } catch { /* segue: a teacher pode encerrar de novo */ }
   }
 }
 

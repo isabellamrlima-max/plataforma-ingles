@@ -69,7 +69,7 @@ function agendarRascunho() {
 }
 
 function mensagem(n) {
-  if (n === null) return "Suas respostas foram enviadas para a professora.";
+  if (n === null) return "Suas respostas foram enviadas para a teacher.";
   if (n >= 9) return "Excellent work! Keep it up.";
   if (n >= 7) return "Great job! You're doing well.";
   if (n >= 5) return "Good effort — review the corrections below.";
@@ -191,7 +191,7 @@ async function send() {
     $("result").innerHTML = `
       <span class="eyebrow">${res.nota === null ? "Enviado" : "Sua nota"}</span>
       ${res.nota === null ? "" : `<div class="result-score">${nota(res.nota)}<small>/10</small></div>`}
-      <p>${mensagem(res.nota)}${res.pendente && res.nota !== null ? " As respostas escritas serão corrigidas pela professora." : ""}</p>
+      <p>${mensagem(res.nota)}${res.pendente && res.nota !== null ? " As respostas escritas serão corrigidas pela teacher." : ""}</p>
       ${erradas ? `<button class="btn" type="button" id="again">Refazer só ${erradas === 1 ? "a que errei" : `as ${erradas} que errei`}</button>` : ""}`;
     $("again")?.addEventListener("click", async () => { await draw(); });
     $("progress").textContent = res.nota === null ? "Enviado" : `Nota ${nota(res.nota)}`;
@@ -222,7 +222,7 @@ if (p) {
     $("hw-title").textContent = "Homework indisponível";
     $("hw-inst").textContent = err?.code === "permission-denied"
       ? "Este homework não está liberado para o seu nível."
-      : "Ele pode ter sido removido pela professora.";
+      : "Ele pode ter sido removido pela teacher.";
     document.querySelector(".savebar").hidden = true;
   }
 }

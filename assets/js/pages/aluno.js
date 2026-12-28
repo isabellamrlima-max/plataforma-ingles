@@ -7,7 +7,7 @@ import { meuResumo } from "../lib/financeiro-api.js";
 import { cartaoAtual } from "../lib/financeiro-ui.js";
 import { minhaAgenda, hojeTexto, somarDias, deTexto, horaFim, ehLink } from "../lib/agenda-api.js";
 
-setTitle("Área do aluno");
+setTitle("Início");
 registerSW();
 
 const p = await requireRole("aluno");
@@ -31,7 +31,7 @@ if (p) {
         <div><small>Aviso da teacher</small><h3>${x.titulo.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</h3><p class="aviso-resumo">${x.texto.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";")}</p></div>
       </a>`).join("");
     const novos = m.naoLidos(posts, p).filter((x) => x.tipo === "tip").length;
-    if (novos) document.getElementById("tips-sub").textContent = novos === 1 ? "1 dica nova" : `${novos} dicas novas`;
+    if (novos) document.getElementById("tips-sub").textContent = novos === 1 ? "1 novidade" : `${novos} novidades`;
   }).catch(() => {});
 
   // Meu pacote (financeiro)
@@ -44,7 +44,7 @@ if (p) {
 
   // Próximas aulas: a primeira em destaque, as outras em lista
   const box = document.getElementById("next-lesson");
-  const vazio = `<div class="empty"><strong>Nenhuma aula agendada</strong>Quando a professora marcar sua próxima aula, ela aparece aqui.</div>`;
+  const vazio = `<div class="empty"><strong>Nenhuma aula agendada</strong>Quando a teacher marcar sua próxima aula, ela aparece aqui.</div>`;
   try {
     const agora = new Date();
     const hhmm = `${String(agora.getHours()).padStart(2, "0")}:${String(agora.getMinutes()).padStart(2, "0")}`;

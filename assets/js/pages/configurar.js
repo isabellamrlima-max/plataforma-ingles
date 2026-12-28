@@ -19,7 +19,7 @@ $("f-setup").addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     const r = await configurarProfessora(email, nascimento);
-    if (r === "ja_configurado") say("A professora já foi cadastrada antes. Use a página de login.", "info");
+    if (r === "ja_configurado") say("A teacher já foi cadastrada antes. Use a página de login.", "info");
     else { say("Pronto! Agora vá ao login → Primeiro acesso com esse e-mail e data.", "ok"); e.target.reset(); }
   } catch (err) {
     say(friendlyError(err));
