@@ -18,6 +18,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import * as R from "./avisos.js";
 import { excluirPorCompleto } from "./excluir.js";
 import * as S from "./seguranca.js";
+import { idDoLink, respostaDocumento } from "./docs.js";
 
 const REGIAO = process.env.REGIAO || "southamerica-east1";
 setGlobalOptions({ region: REGIAO, maxInstances: 3, memory: "256MiB", timeoutSeconds: 60 });
@@ -309,6 +310,17 @@ export const tip = onRequest(comConta({ maxInstances: 3, memory: "256MiB", invok
 <meta http-equiv="refresh" content="0;url=${escH(destinoB)}"></head>
 <body style="font-family:sans-serif;padding:24px"><p>Abrindo o Board no app ISpeak… <a href="${escH(destinoB)}">toque aqui</a> se não abrir.</p>
 <script>location.replace(${JSON.stringify(destinoB)})</script></body></html>`);
+    return;
+  }
+  // docs.ispeakbyisabella.com.br/<nome>-<id>: documento da biblioteca (docs.js)
+  if (/^docs\./i.test(hostB)) {
+    const idD = idDoLink(partes[0]);
+    const doc = idD ? (await db.collection("materiais").doc(idD).get().catch(() => null))?.data() : null;
+    const r = respostaDocumento({ partes, host: hostB, doc, site: SITE });
+    if (r.html) res.set("Cache-Control", "public, max-age=300").send(r.html);
+    else if (r.foto) res.set("Content-Type", r.foto.tipo).set("Cache-Control", "public, max-age=86400").send(Buffer.from(r.foto.dados, "base64"));
+    else if (r.semFoto) res.status(404).send("sem foto");
+    else res.redirect(302, r.ir);
     return;
   }
   const idTip = (partes[0] === "tip" ? partes[1] : partes[0]) || String(req.query.id || "");

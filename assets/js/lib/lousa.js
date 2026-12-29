@@ -46,7 +46,9 @@ export function docInfo(url) {
   try {
     const u = new URL(url, location.href);
     if (u.host !== location.host && !/(^|\.)ispeakbyisabella\.com\.br$/i.test(u.hostname)) return null;
-    const id = /\/(documento|prof-material)(\.html)?$/i.test(u.pathname) && u.searchParams.get("id");
+    // docs.ispeakbyisabella.com.br/<nome>-<id> (link copiado da biblioteca) ou o endereço direto da página
+    const id = /^docs\./i.test(u.hostname) ? (/^\/(?:[a-z0-9-]*-)?([A-Za-z0-9]{8,40})\/?$/.exec(u.pathname) || [])[1]
+      : /\/(documento|prof-material)(\.html)?$/i.test(u.pathname) && u.searchParams.get("id");
     return id && /^[\w-]{1,60}$/.test(id) ? { id } : null;
   } catch { return null; }
 }

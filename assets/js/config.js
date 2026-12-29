@@ -31,3 +31,5 @@ export const GOOGLE_CLIENT_ID = "1029280543684-77p80dol9473dnj71e3sehbcdn25ph0v.
 export const LINK_TIPS = "https://tips.ispeakbyisabella.com.br";
 // Endereço curto dos Boards para o WhatsApp (board.ispeakbyisabella.com.br/<id> → abre o Board do aluno no app).
 export const LINK_BOARD = "https://board.ispeakbyisabella.com.br";
+// Endereço curto dos documentos da biblioteca (docs.ispeakbyisabella.com.br/<nome>-<id> → abre o documento no app).
+export const LINK_DOCS = "https://docs.ispeakbyisabella.com.br";

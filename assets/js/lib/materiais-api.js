@@ -10,6 +10,7 @@
 // ============================================================
 import { DEMO, store } from "./core.js";
 import { fb, iso } from "./firebase.js";
+import { LINK_DOCS } from "../config.js";
 
 const LARGURA = 1600;          // largura da imagem de cada página (px)
 const LIMITE_IMG = 850_000;    // cabe com folga no limite de 1 MB por documento do Firestore
@@ -233,6 +234,12 @@ export async function enviarDocumento(file, { aoProgresso } = {}) {
   return { id, titulo: d.titulo, paginas: paginas.length };
 }
 export const renomearDocumento = (id, titulo) => atualizarMaterial(id, { titulo, nivel: DOCUMENTO });
+/** Link para copiar e mandar: com o nome na frente, para a pessoa saber o que é (vale só o código do final). */
+export function linkDocumento(id, titulo = "") {
+  if (!LINK_DOCS) return urlDocumento(id);
+  const nome = String(titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36).replace(/-+$/, "");
+  return `${LINK_DOCS.replace(/\/$/, "")}/${nome ? nome + "-" : ""}${encodeURIComponent(id)}`;
+}
 /** Endereço que vai no botão do Board. */
 export const urlDocumento = (id) => new URL(`documento.html?id=${encodeURIComponent(id)}`, location.href).href;
 

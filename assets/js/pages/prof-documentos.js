@@ -1,6 +1,6 @@
 // Biblioteca de documentos: PDFs de consulta, cada um com o seu link, que abrem por cima do Board (lib/documento.js).
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { listarDocumentos, enviarDocumento, renomearDocumento, excluirMaterial, urlDocumento } from "../lib/materiais-api.js";
+import { listarDocumentos, enviarDocumento, renomearDocumento, excluirMaterial, linkDocumento } from "../lib/materiais-api.js";
 import { abrirDocumento } from "../lib/documento.js";
 import { esc, icon } from "../lib/questoes.js";
 import { listaComBusca } from "../lib/lista-ui.js";
@@ -56,7 +56,7 @@ async function acao(b) {
   const a = b.dataset.a;
   if (a === "abrir") return abrirDocumento(d.id, { titulo: d.titulo });
   if (a === "link") {
-    const url = urlDocumento(d.id);
+    const url = linkDocumento(d.id, d.titulo);
     try { await navigator.clipboard.writeText(url); toast("Link copiado."); } catch { prompt("Copie o link:", url); }
     return;
   }

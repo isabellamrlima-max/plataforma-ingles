@@ -350,7 +350,7 @@ if (p && mat) {
 /** Pede o endereço e o texto do botão de um link (Promise: {url, t} ou null). */
 function pedirLink(atual = {}) {
   const d = $("dlg-link");
-  const doc = /\/documento(\.html)?\?/i.test(atual.url || "") ? docInfo(atual.url) : null;
+  const doc = /\/documento(\.html)?\?|\/\/docs\./i.test(atual.url || "") ? docInfo(atual.url) : null;
   let tipo = doc ? "doc" : "site", enviando = false;
   $("lk-url").value = doc ? "" : atual.url || "";
   $("lk-t").value = atual.t || "";
