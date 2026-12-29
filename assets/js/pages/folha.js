@@ -312,19 +312,27 @@ if (p) {
       setInterval(() => { pintarGuiar(); if (document.visibilityState === "visible") avisar(true); }, 25000);
       document.addEventListener("visibilitychange", () => avisar(true));
       addEventListener("pagehide", () => { if (emAula()) marcarPresencaProf(folha.id, paginaDaTeacher(), false, guiar).catch(() => {}); });
-      // reações: palminhas e estrelinhas na tela (aparece para o aluno também)
+      // reações: palminhas, estrelinhas e woohoo na tela (aparece para o aluno também)
       const tools = $("tools");
       if (tools && !$("reagir")) {
         const g = document.createElement("span");
         g.className = "reagir"; g.id = "reagir"; g.setAttribute("role", "group"); g.setAttribute("aria-label", "Reagir");
-        g.innerHTML = `<button type="button" class="tool tool-reagir" id="btn-reagir" aria-haspopup="menu" aria-expanded="false" title="Reagir: palminhas ou estrelinhas na tela (o aluno vê)"><span class="cel-emoji">👏</span><i class="forma-caret" aria-hidden="true"></i></button>
+        g.innerHTML = `<button type="button" class="tool tool-reagir" id="btn-reagir" aria-haspopup="menu" aria-expanded="false" title="Reagir: palminhas, estrelinhas ou woohoo na tela (o aluno vê)"><span class="cel-emoji">👏</span><i class="forma-caret" aria-hidden="true"></i></button>
           <span class="reagir-menu" role="menu" aria-label="Reagir" hidden>
             <button type="button" role="menuitem" data-r="palmas"><span class="cel-emoji" style="font-size:26px;line-height:1">👏</span><span>Palminhas</span></button>
             <button type="button" role="menuitem" data-r="estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2b84b" d="M12 1.8l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 16.9l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg><span>Estrelinhas</span></button>
+            <button type="button" role="menuitem" data-r="woohoo"><span class="cel-emoji" style="font-size:26px;line-height:1">🎉</span><span>Woohoo</span></button>
           </span>`;
         const nav = tools.querySelector(".apres-nav"); if (nav) nav.before(g); else tools.append(g);
         const menuR = g.querySelector(".reagir-menu"), btnR = g.querySelector("#btn-reagir");
-        const abrirR = (sim) => { menuR.hidden = !sim; btnR.setAttribute("aria-expanded", String(sim)); };
+        const abrirR = (sim) => {
+          menuR.hidden = !sim; btnR.setAttribute("aria-expanded", String(sim));
+          if (!sim) return;
+          menuR.style.translate = ""; // o botão pode estar no canto (celular): o menu não sai da tela
+          const m = menuR.getBoundingClientRect(), tela = document.documentElement.clientWidth;
+          const dx = m.right > tela - 8 ? tela - 8 - m.right : m.left < 8 ? 8 - m.left : 0;
+          if (dx) menuR.style.translate = `${Math.round(dx)}px 0`;
+        };
         btnR.addEventListener("click", () => abrirR(menuR.hidden));
         document.addEventListener("pointerdown", (e) => { if (!menuR.hidden && !g.contains(e.target)) abrirR(false); });
         const pintarReagir = () => { g.hidden = !emAula(); };

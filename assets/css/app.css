@@ -1938,6 +1938,8 @@ body:has(.video-painel.is-arrastando) { user-select: none; }
 .cel-big { left: 50%; top: 45%; }
 .cel-big.cel-emoji { font-size: clamp(110px, 22vw, 200px); }
 .cel-big.cel-estrela { width: clamp(130px, 26vw, 230px); height: clamp(130px, 26vw, 230px); }
+.cel-woohoo { transform: translate(-50%, -50%); font: 600 clamp(68px, 20vw, 230px)/1 var(--serif); letter-spacing: -.035em; white-space: nowrap; color: var(--ink); -webkit-text-stroke: .09em var(--ivory); paint-order: stroke fill; filter: drop-shadow(0 8px 22px rgba(30, 27, 27, .22)); }
+.cel-woohoo i { display: inline-block; font-style: normal; }
 .reagir { display: inline-flex; gap: 5px; align-items: center; }
 .tool.tool-reagir { font-size: 1.15rem; line-height: 1; }
 .tool.tool-reagir svg { width: 20px; height: 20px; }
@@ -1958,7 +1960,7 @@ body:has(.video-painel.is-arrastando) { user-select: none; }
 :is(.formas-menu, .reagir-menu) button[aria-checked="true"] { background: var(--blush-soft); border-color: var(--blush); }
 .formas-menu small { grid-column: 1 / -1; text-align: center; color: var(--ink-2); font-size: .7rem; }
 @media (pointer: coarse) { .formas-menu small { display: none; } }
-.reagir-menu { grid-template-columns: repeat(2, 86px); }
+.reagir-menu { grid-template-columns: repeat(3, 86px); }
 .tool-reagir { position: relative; }
 
 /* ---------- cores num botão só ---------- */
