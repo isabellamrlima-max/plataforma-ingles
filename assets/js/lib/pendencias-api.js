@@ -42,10 +42,10 @@ async function homeworksFeitos() {
     F.getDocs(F.query(F.collection(fs, "entregas"), F.where("enviado_em", ">=", desde))),
     listarTodos().catch(() => []),
   ]);
-  const titulo = Object.fromEntries(hws.map((h) => [h.id, h.titulo]));
+  const hw = Object.fromEntries(hws.map((h) => [h.id, h]));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
     .filter((e) => !e.visto && !(e.pendente_correcao && !e.correcao && e.nota_professora == null))
-    .map((e) => ({ ...e, titulo: titulo[e.hw] || "Homework", nota_final: e.nota_professora ?? e.nota ?? null }))
+    .map((e) => ({ ...e, titulo: hw[e.hw]?.titulo || "Homework", listening: hw[e.hw]?.listening || null, nota_final: e.nota_professora ?? e.nota ?? null }))
     .sort((a, b) => (b.enviado_em?.toMillis?.() || 0) - (a.enviado_em?.toMillis?.() || 0));
 }
 
@@ -57,10 +57,10 @@ async function aCorrigir() {
     F.getDocs(F.query(F.collection(fs, "entregas"), F.where("pendente_correcao", "==", true))),
     listarTodos().catch(() => []),
   ]);
-  const titulo = Object.fromEntries(hws.map((h) => [h.id, h.titulo]));
+  const hw = Object.fromEntries(hws.map((h) => [h.id, h]));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
     .filter((e) => !e.correcao && e.nota_professora == null)
-    .map((e) => ({ ...e, titulo: titulo[e.hw] || "Homework" }))
+    .map((e) => ({ ...e, titulo: hw[e.hw]?.titulo || "Homework", listening: hw[e.hw]?.listening || null }))
     .sort((a, b) => (a.enviado_em?.toMillis?.() || 0) - (b.enviado_em?.toMillis?.() || 0));
 }
 

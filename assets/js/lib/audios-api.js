@@ -54,20 +54,26 @@ export async function conferirMidia(file) {
   return Math.max(0, s);
 }
 
-/** Teacher: guarda o áudio ou vídeo e devolve "aud:<id>" ou "vid:<id>". */
+/** O id vem do próprio conteúdo: o mesmo arquivo, enviado de novo ou em outro homework, é sempre o mesmo áudio no banco. */
+const idDoConteudo = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].slice(0, 16).map((x) => x.toString(16).padStart(2, "0")).join("");
+
+/** Teacher: guarda o áudio ou vídeo e devolve "aud:<id>" ou "vid:<id>". Se ele já está guardado, só aproveita. */
 export async function enviarMidia(file, { aoProgresso } = {}) {
   const dur = await conferirMidia(file), video = arquivoVideo(file);
   if (DEMO) return URL.createObjectURL(file) + (video ? "#video.mp4" : "");
   const b = new Uint8Array(await file.arrayBuffer());
   const n = Math.ceil(b.length / PARTE);
   const { fs, F } = await fb();
-  const ref = F.doc(F.collection(fs, "audios"));
+  const ref = F.doc(fs, "audios", await idDoConteudo(b)), pronto = `${video ? "vid" : "aud"}:${ref.id}`;
+  if ((await F.getDoc(ref)).exists()) { aoProgresso?.(n, n); if (!urls.has(ref.id)) urls.set(ref.id, URL.createObjectURL(file)); return pronto; }
   const parte = (i) => F.doc(fs, "audios", ref.id, "partes", String(i));
   let feitas = 0;
   try {
     for (; feitas < n; feitas++) {
       aoProgresso?.(feitas, n);
-      await F.setDoc(parte(feitas), { d: paraBase64(b.subarray(feitas * PARTE, (feitas + 1) * PARTE)) });
+      const d = { d: paraBase64(b.subarray(feitas * PARTE, (feitas + 1) * PARTE)) };
+      // pedaço que sobrou de um envio interrompido (página fechada no meio): as regras não deixam regravar, então troca
+      await F.setDoc(parte(feitas), d).catch(async () => { await F.deleteDoc(parte(feitas)); await F.setDoc(parte(feitas), d); });
     }
     aoProgresso?.(n, n);
     // o documento principal vem por último: só existe quando todas as partes já estão lá
@@ -77,7 +83,7 @@ export async function enviarMidia(file, { aoProgresso } = {}) {
     throw err;
   }
   urls.set(ref.id, URL.createObjectURL(file));
-  return `${video ? "vid" : "aud"}:${ref.id}`;
+  return pronto;
 }
 
 /** Endereço tocável de um áudio ou vídeo guardado. aoProgresso(partes que chegaram, total). */

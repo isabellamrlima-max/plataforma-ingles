@@ -6,6 +6,7 @@ import { folhasDoAluno, visiveisAoAluno, daAula } from "../lib/folhas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
 import { documentosPorId } from "../lib/materiais-api.js";
 import { abrirDocumento } from "../lib/documento.js";
+import { vagaDoSelo, pintarSelos } from "../lib/selo-listening.js";
 
 setTitle("Minhas Aulas");
 registerSW();
@@ -68,7 +69,7 @@ if (p) {
       ${docsDe(itemDoConteudo[a.id])}
       ${a.homeworks?.length ? `<div class="lesson-hws">
         <span class="lesson-hws-label">Homework desta aula</span>
-        ${a.homeworks.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span>${icon("chev")}</a>`).join("")}
+        ${a.homeworks.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${vagaDoSelo(h.id)}${esc(h.titulo)}</span>${icon("chev")}</a>`).join("")}
       </div>` : ""}
     </article>`).join("")
     : `<div class="empty"><strong>Nenhuma aula registrada ainda</strong>Os temas das suas aulas aparecem aqui.</div>`;
@@ -85,6 +86,7 @@ if (p) {
     </article>`);
   }
   listaComBusca($("list"), { item: ":scope > .lesson-card" });
+  pintarSelos($("list")).catch(() => {});
   // todos os documentos num lugar só, sem repetir (o mais recente primeiro)
   const ordem = [...new Set(comDocs.flatMap((g) => g.documentos))].filter((id) => docPorId[id]);
   $("sec-docs").hidden = !ordem.length;

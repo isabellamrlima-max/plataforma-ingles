@@ -1,6 +1,7 @@
 import { requireRole, logout, store, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { NIVEIS, listarPublicados, niveisPermitidos } from "../lib/homework-api.js";
-import { esc, icon } from "../lib/questoes.js";
+import { esc, icon, seloListening } from "../lib/questoes.js";
+import { vagaDoSelo, pintarSelos } from "../lib/selo-listening.js";
 import { listaComBusca } from "../lib/lista-ui.js";
 import { meusEnvios, entregasPorAlunoHw, situacao } from "../lib/envios-api.js";
 import { minhasAulas } from "../lib/aulas-api.js";
@@ -41,6 +42,7 @@ function render() {
   $("list").innerHTML = rows.length ? rows.map((h) => `
     <a class="hw-card" href="aluno-homework-fazer.html?id=${h.id}">
       <div>
+        ${seloListening(h)}
         <h3 class="hw-title">${esc(h.titulo)}</h3>
         <div class="hw-meta" style="margin-top:6px"><span>${esc(h.conteudo)}</span><span>${h.total} ${h.total === 1 ? "questão" : "questões"}</span></div>
         <div style="margin-top:10px">${status(h.entrega)}</div>
@@ -70,7 +72,7 @@ async function renderDaAula() {
   $("da-aula").hidden = !itens.length;
   $("da-aula-lista").innerHTML = itens.map(({ h, a }) => `<a class="hw-destaque" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">
       <span class="hwd-ic">${icon("homework")}</span>
-      <span class="hwd-txt"><b>${esc(h.titulo || "Homework")}</b><small>Aula de ${ddmm(a.data)}${a.tema ? ` · ${esc(a.tema)}` : ""}</small></span>
+      <span class="hwd-txt">${vagaDoSelo(h.id)}<b>${esc(h.titulo || "Homework")}</b><small>Aula de ${ddmm(a.data)}${a.tema ? ` · ${esc(a.tema)}` : ""}</small></span>
       <span class="tag warn">A fazer</span>${icon("chev", "chev")}
     </a>`).join("");
 }
@@ -90,7 +92,7 @@ async function renderEnviados() {
     <div class="envio-top"><span class="eyebrow">Enviado em ${ddmm(e.criado_em)}</span>
       ${e.prazo ? `<span class="tag ${e.prazo < hoje ? "bad" : "warn"}">${e.prazo < hoje ? "Prazo vencido" : "Prazo"} ${ddmm(e.prazo)}</span>` : ""}</div>
     ${e.mensagem ? `<p class="envio-msg">“${esc(e.mensagem)}” — Teacher</p>` : ""}
-    <div class="envio-go">${hws.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span><span class="tag warn">A fazer</span>${icon("chev")}</a>`).join("")}</div>
+    <div class="envio-go">${hws.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${vagaDoSelo(h.id)}${esc(h.titulo)}</span><span class="tag warn">A fazer</span>${icon("chev")}</a>`).join("")}</div>
   </article>`).join("");
   if (location.hash === "#enviados" && itens.length) $("enviados").scrollIntoView({ behavior: "smooth", block: "start" });
   return todos.flatMap(({ hws }) => hws.filter((h) => h.s.st === "feito"));
@@ -99,16 +101,16 @@ async function renderEnviados() {
 function renderFeitosFora(feitos) {
   const l = [...new Map(feitos.filter((h) => !all.some((x) => x.id === h.id)).map((h) => [h.id, h])).values()];
   $("feitos-fora").hidden = !l.length;
-  $("feitos-fora-lista").innerHTML = l.map((h) => `<a class="btn btn-soft hw-go is-feito" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span><span class="tag done">Feito ✓</span>${icon("chev")}</a>`).join("");
+  $("feitos-fora-lista").innerHTML = l.map((h) => `<a class="btn btn-soft hw-go is-feito" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${vagaDoSelo(h.id)}${esc(h.titulo)}</span><span class="tag done">Feito ✓</span>${icon("chev")}</a>`).join("");
 }
 
 if (p) {
   $("logout").addEventListener("click", logout);
-  renderDaAula();
+  const daAula = renderDaAula();
   const enviados = renderEnviados();
   try { all = await listarPublicados(p.nivel); } catch (err) { toast(friendlyError(err)); }
 
-  enviados.then(renderFeitosFora);
+  Promise.all([daAula, enviados.then(renderFeitosFora)]).then(() => pintarSelos(document, all)).catch(() => {});
   // só aparecem os níveis liberados: o do aluno e os anteriores (sem nível: todos)
   const permitidos = niveisPermitidos(p.nivel);
   $("a-nivel").innerHTML = permitidos.map((n) => `<option>${n}</option>`).join("");

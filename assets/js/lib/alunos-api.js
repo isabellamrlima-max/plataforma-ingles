@@ -5,6 +5,7 @@
 import { DEMO, store } from "./core.js";
 import { fb, iso, chamarFuncao } from "./firebase.js";
 import { gabDoBanco, carregarImagens, resolverImagens, demo } from "./homework-api.js";
+import { midiaListening } from "./questoes.js";
 
 const media = (l) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : null);
 
@@ -68,7 +69,7 @@ export async function carregarAluno(uid) {
     const hws = Object.fromEntries(demo.homeworks().map((h) => [h.id, h]));
     const tentativas = demo.tentativas().filter((t) => t.aluno === uid).map((t) => {
       const h = hws[t.hw];
-      return { ...t, ...resumoTentativa(t), homework: h ? { titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo } : null,
+      return { ...t, ...resumoTentativa(t), homework: h ? { titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, listening: midiaListening(h) } : null,
         questoes: h ? h.questoes : [] };
     });
     return { aluno: a, tentativas, ...estatisticas(tentativas) };
@@ -98,7 +99,7 @@ export async function carregarAluno(uid) {
   const tentativas = lista.map((t) => {
     const h = hw[t.hw];
     return { ...t, ...resumoTentativa(t),
-      homework: h ? { titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo } : null,
+      homework: h ? { titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, listening: midiaListening(h) } : null,
       questoes: h ? resolverImagens(h.questoes) : [] };
   });
   return {

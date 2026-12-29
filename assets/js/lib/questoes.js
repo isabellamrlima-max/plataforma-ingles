@@ -175,6 +175,12 @@ export function corrigirLocal(questoes, respostas) {
 export const urlAudio = (a) => (!a ? "" : /^(https?:|data:|blob:|\/|assets\/)/i.test(a) ? a : `assets/audio/${a}`);
 /** É vídeo? (vídeo enviado no app, "vid:<id>", ou um endereço que termina em .mp4, .webm…) */
 export const ehVideo = (a) => /^vid:/.test(a || "") || /\.(mp4|m4v|mov|webm)([?#]|$)/i.test(a || "");
+/** Áudio ou vídeo de um homework de Listening: o do homework inteiro ou o da primeira questão que tiver. */
+export const midiaListening = (h) => h?.listening || h?.audio || h?.questoes?.find((q) => q.dados?.audio)?.dados.audio || null;
+/** Selo que marca o homework de Listening em todas as telas. h = homework ou a própria mídia. */
+export const seloListening = (h) => { const m = typeof h === "string" ? h : midiaListening(h); return m ? `<span class="tag listening">${ehVideo(m) ? "🎬" : "🎧"} Listening</span>` : ""; };
+/** Aviso no alto do homework, antes de começar. */
+export const avisoListening = (h) => { const s = seloListening(h); return s ? `<div class="aviso-listening">${s}<span>Separe um fone de ouvido antes de começar.</span></div>` : ""; };
 const fonteMidia = (src) => (/^(aud|vid):/.test(src) ? `data-aud="${esc(src)}"` : `src="${esc(urlAudio(src))}"`);
 const ICONE_VOLTAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5M5 9.3A8 8 0 1 1 4.2 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const playerVideo = (src) => `<div class="q-video" data-player>

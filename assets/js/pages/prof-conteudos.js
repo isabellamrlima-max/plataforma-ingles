@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName, setUnsaved } from "../lib/core.js";
 import { listarParaAgenda } from "../lib/externos-api.js";
 import { listarAulas, salvarAula, excluirAula } from "../lib/aulas-api.js";
-import { esc, icon } from "../lib/questoes.js";
+import { esc, icon, seloListening } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { criarBuscaHomework } from "../lib/busca-homework.js";
 import { listarTodos } from "../lib/homework-api.js";
@@ -43,6 +43,7 @@ let alunos = [];
 let aulas = [];
 let seletor = null;
 let buscaHw = null;   // exercícios do banco ligados à aula
+let hwPorId = {};
 let escolhaDocs = null, docsPorId = {}; // documentos da biblioteca ligados à aula (ficam no item da Agenda)
 let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "Marcar como dada"
 let pendentes = [];      // aulas dadas na Agenda (e as de hoje) que ainda não têm tema registrado
@@ -99,7 +100,7 @@ function renderAulas() {
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}${agendaDe[a.id] ? ` · ${agendaDe[a.id].hora}` : ""}</span>${agendaDe[a.id] ? selo(statusDoConteudo[a.id], a.planejada) : seloNaoDescontada}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
-      ${a.homeworks?.length ? `<div class="lesson-hws">${a.homeworks.map((h) => `<a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>`).join("")}</div>` : ""}
+      ${a.homeworks?.length ? `<div class="lesson-hws">${a.homeworks.map((h) => `<a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}${seloListening(hwPorId[h.id])}</a>`).join("")}</div>` : ""}
       ${folhasDaAula(a, agendaDe[a.id]?.id)}
       ${docsDaAula(agendaDe[a.id])}
       ${pessoas(a.alunos)}
@@ -242,6 +243,7 @@ if (p) {
   seletor = criarSeletor("pick", alunos, { aoMudar: () => setUnsaved(true) });
   let banco = [];
   try { banco = await listarTodos(); } catch { /* sem banco: a busca mostra vazio */ }
+  hwPorId = Object.fromEntries(banco.map((h) => [h.id, h]));
   buscaHw = criarBuscaHomework("hw", banco, { aoMudar: () => setUnsaved(true) });
   escolhaDocs = criarEscolhaDocs($("a-docs"), { aoMudar: () => setUnsaved(true) });
   await carregar();

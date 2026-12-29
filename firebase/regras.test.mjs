@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails as nega, assertSucceeds as deixa } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, updateDoc, addDoc, collection, query, where, writeBatch, serverTimestamp as agora } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, updateDoc, addDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp as agora } from "firebase/firestore";
 
 let env;
 const db = (uid, email) => env.authenticatedContext(uid, { email: email || `${uid}@ex.com` }).firestore();
@@ -96,4 +96,12 @@ test("documentos da aula: só a teacher liga (até 10); o aluno da aula lê, nã
   await deixa(updateDoc(r("ana"), { confirmacoes: { ana: "confirmada" } }));   // confirmar continua funcionando
   await nega(updateDoc(r("prof"), { documentos: "m" }));
   await nega(updateDoc(r("prof"), { documentos: Array(11).fill("m") }));
+});
+test("áudio pelo conteúdo: guardado não é regravado; pedaço que sobrou de envio interrompido é trocado", async () => {
+  const f = db("prof"), p = doc(f, "audios/novo/partes/0");
+  await deixa(getDoc(doc(f, "audios/novo")));                 // ainda não existe: a teacher pode perguntar
+  await deixa(setDoc(p, { d: "x" }));
+  await nega(setDoc(p, { d: "x" }));
+  await deixa(deleteDoc(p)); await deixa(setDoc(p, { d: "x" }));
+  await nega(setDoc(doc(db("ana"), "audios/novo/partes/1"), { d: "x" }));
 });

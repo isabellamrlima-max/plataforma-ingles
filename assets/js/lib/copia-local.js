@@ -10,7 +10,7 @@ import { store } from "./core.js";
 import { fb } from "./firebase.js";
 
 const VALE = 24 * 3600e3, FOLGA = 60e3; // folga: gravações que terminam quase juntas podem chegar fora de ordem
-const FORMATO = 1; // mude se o resumo guardado ganhar campos novos
+const FORMATO = 2; // mude se o resumo guardado ganhar campos novos
 const chave = (nome, uid) => `ispeak-copia:${nome}:${uid}`;
 const ler = (k) => { try { const c = JSON.parse(store.get(k)); return c?.f === FORMATO && c.itens ? c : null; } catch { return null; } };
 const emVoo = new Map(); // a mesma lista pedida duas vezes ao mesmo tempo: uma busca só

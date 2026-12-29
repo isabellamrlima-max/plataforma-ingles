@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { NIVEIS, listarTodos, publicar, excluir, duplicar, salvar } from "../lib/homework-api.js";
 import { lerArquivo } from "../lib/importar.js";
-import { esc, icon } from "../lib/questoes.js";
+import { esc, icon, seloListening } from "../lib/questoes.js";
 import { listaComBusca } from "../lib/lista-ui.js";
 import { abrirEnviarHomework } from "../lib/enviar-hw-ui.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
@@ -13,13 +13,14 @@ registerSW();
 const $ = (id) => document.getElementById(id);
 const p = await requireRole("professora");
 let all = [];
-let nivel = "";
+let nivel = "", soListening = false;
 
 const fmt = (iso) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 
 function renderChips() {
   $("f-nivel").innerHTML = ["", ...NIVEIS].map((n) =>
-    `<button class="chip" type="button" data-n="${esc(n)}" aria-pressed="${n === nivel}">${n || "Todos"}</button>`).join("");
+    `<button class="chip" type="button" data-n="${esc(n)}" aria-pressed="${n === nivel}">${n || "Todos"}</button>`).join("")
+    + (all.some((h) => h.listening) ? `<button class="chip listening" type="button" data-listening aria-pressed="${soListening}">🎧 Listening</button>` : "");
 }
 
 function renderConteudos() {
@@ -32,12 +33,12 @@ function renderConteudos() {
 function render() {
   const q = $("f-q").value.trim().toLowerCase();
   const cont = $("f-conteudo").value;
-  const rows = all.filter((h) => (!nivel || h.nivel === nivel) && (!cont || h.conteudo === cont) && (!q || h.titulo.toLowerCase().includes(q)));
+  const rows = all.filter((h) => (!nivel || h.nivel === nivel) && (!cont || h.conteudo === cont) && (!q || h.titulo.toLowerCase().includes(q)) && (!soListening || h.listening));
 
   $("list").innerHTML = rows.length ? rows.map((h) => `
     <article class="hw-card">
       <div class="hw-top">
-        <h3 class="hw-title">${esc(h.titulo)}</h3>
+        <div>${seloListening(h)}<h3 class="hw-title">${esc(h.titulo)}</h3></div>
         <span class="tag ${h.publicado ? "pub" : ""}">${h.publicado ? "Publicado" : "Rascunho"}</span>
       </div>
       <div class="hw-meta"><span>${esc(h.nivel)}</span><span>${esc(h.conteudo)}</span><span>${h.total} ${h.total === 1 ? "questão" : "questões"}</span><span>${fmt(h.atualizado_em)}</span></div>
@@ -58,6 +59,8 @@ function render() {
 
 async function load() {
   try { all = await listarTodos(); } catch (err) { all = []; toast(friendlyError(err)); }
+  if (!all.some((h) => h.listening)) soListening = false;
+  renderChips();
   renderConteudos();
   render();
 }
@@ -66,6 +69,7 @@ if (p) {
   $("logout").addEventListener("click", logout);
   renderChips();
   $("f-nivel").addEventListener("click", (e) => {
+    if (e.target.closest("[data-listening]")) { soListening = !soListening; renderChips(); render(); return; }
     const b = e.target.closest("[data-n]");
     if (!b) return;
     nivel = b.dataset.n;
@@ -122,7 +126,7 @@ if (p) {
             <div class="hw-meta" style="margin-top:4px"><span>${esc(h.nivelTexto)}</span><span>${esc(h.conteudo || "—")}</span><span>${plural(h.questoes.length, "questão", "questões")}</span></div>
             ${h.tipos.length ? `<div class="imp-tipos">${esc(h.tipos.join(" · "))}</div>` : ""}
             ${h.erros.length ? "" : `<div class="imp-audio${h.listening && !h.arquivo && !h.audio ? " falta" : ""}">
-              ${h.arquivo ? `${h.arquivoVideo ? "🎬" : "🎧"} <b>${esc(h.arquivo.name)}</b>${h.duracaoTxt ? ` · ${h.duracaoTxt}` : ""} <button class="text-link" type="button" data-aud-tirar="${i}">tirar</button>`
+              ${h.arquivo ? `${h.arquivoVideo ? "🎬" : "🎧"} <b>${esc(h.arquivo.name)}</b>${h.duracaoTxt ? ` · ${h.duracaoTxt}` : ""} <button class="text-link" type="button" data-aud-tirar="${i}">tirar</button>${botaoOutros(i)}`
                 : h.audio ? `🎧 Áudio ou vídeo do arquivo: <b>${esc(h.audio)}</b> <button class="text-link" type="button" data-aud="${i}">trocar</button>`
                 : `<button class="add-row" type="button" data-aud="${i}">🎧 ${h.listening ? "Anexar o áudio ou vídeo do Listening" : "Anexar áudio ou vídeo (Listening)"}</button>${h.listening ? `<small>Este homework é de Listening: anexe o áudio (MP3) ou o vídeo (MP4, até 15 MB).</small>` : ""}`}
             </div>`}
@@ -131,6 +135,21 @@ if (p) {
         </div>`).join("");
     atualizarBotao();
   }
+
+  // Vários homeworks da mesma história usam o mesmo áudio: anexa em um e aproveita nos outros.
+  // Mesma história = mesmo nome antes do traço ("Where Is My Passport? - …"). Arquivo sem nomes assim: oferece os outros de Listening.
+  const historia = (t) => t.split(/\s+[-–—|]\s+|:\s+/)[0].trim().toLowerCase();
+  function outrosDoAudio(i) {
+    const livres = pacote.map((h, k) => k).filter((k) => k !== i && !pacote[k].erros.length && !pacote[k].arquivo && !pacote[k].audio);
+    const iguais = livres.filter((k) => historia(pacote[k].titulo) === historia(pacote[i].titulo));
+    const nomes = pacote.map((h) => historia(h.titulo)), temHistorias = new Set(nomes).size < nomes.length;
+    return iguais.length || temHistorias ? { l: iguais, nome: pacote[i].titulo.split(/\s+[-–—|]\s+|:\s+/)[0].trim() } : { l: livres.filter((k) => pacote[k].listening), nome: "" };
+  }
+  const botaoOutros = (i) => {
+    if (pacote.findIndex((h) => h.arquivo === pacote[i].arquivo) !== i) return ""; // um botão só por áudio
+    const { l, nome } = outrosDoAudio(i);
+    return l.length ? `<button class="act act-forte imp-outros" type="button" data-aud-outros="${i}">🎧 Usar também ${l.length === 1 ? "no outro" : `nos outros ${l.length}`} ${nome ? `de “${esc(nome)}”` : "de Listening"}</button>` : "";
+  };
 
   function selecionados() {
     return [...$("imp-body").querySelectorAll("input[data-i]:checked")].map((c) => pacote[Number(c.dataset.i)]);
@@ -162,6 +181,13 @@ if (p) {
   $("imp-body").addEventListener("click", (e) => {
     const t = e.target.closest("[data-aud-tirar]");
     if (t) { const h = pacote[Number(t.dataset.audTirar)]; h.arquivo = null; h.duracaoTxt = ""; renderImport(); return; }
+    const o = e.target.closest("[data-aud-outros]");
+    if (o) {
+      const de = pacote[Number(o.dataset.audOutros)], { l } = outrosDoAudio(Number(o.dataset.audOutros));
+      l.forEach((k) => Object.assign(pacote[k], { arquivo: de.arquivo, arquivoVideo: de.arquivoVideo, duracaoTxt: de.duracaoTxt, listening: true }));
+      renderImport();
+      return toast(`Mesmo ${de.arquivoVideo ? "vídeo" : "áudio"} em ${l.length + 1} homeworks. Ele é enviado uma vez só.`);
+    }
     const b = e.target.closest("[data-aud]");
     if (b) { audioPara = Number(b.dataset.aud); audIn.click(); }
   });

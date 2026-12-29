@@ -2,7 +2,7 @@
 // Busca de homeworks do banco para ligar a uma aula (Conteúdos).
 // Marcação: #<prefixo>-q (busca), #<prefixo>-results (lista), #<prefixo>-linked (escolhidos)
 // ============================================================
-import { esc, icon } from "./questoes.js";
+import { esc, icon, seloListening } from "./questoes.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -20,7 +20,7 @@ export function criarBuscaHomework(prefixo, banco, { aoMudar } = {}) {
       const b = porId[h.id];
       const aviso = !b ? " · removido do banco" : !b.publicado ? " · rascunho (aluno não vê)" : "";
       return `<span class="hw-chip ${!b || !b.publicado ? "warn" : ""}">
-        ${icon("homework")}<span>${esc(h.titulo)}<small>${b ? esc(b.nivel || "") : ""}${aviso}</small></span>
+        ${icon("homework")}<span>${esc(h.titulo)}<small>${b ? esc(b.nivel || "") : ""}${aviso}</small></span>${seloListening(b)}
         <button type="button" data-rm="${esc(h.id)}" aria-label="Tirar ${esc(h.titulo)}">${icon("x")}</button>
       </span>`;
     }).join("");
@@ -30,7 +30,7 @@ export function criarBuscaHomework(prefixo, banco, { aoMudar } = {}) {
     const termo = norm(q.value.trim());
     const ja = new Set(escolhidos.map((h) => h.id));
     achados = banco.filter((h) => !ja.has(h.id))
-      .filter((h) => !termo || termo.split(/\s+/).every((t) => norm(`${h.titulo} ${h.conteudo} ${h.nivel}`).includes(t)))
+      .filter((h) => !termo || termo.split(/\s+/).every((t) => norm(`${h.titulo} ${h.conteudo} ${h.nivel} ${h.listening ? "listening" : ""}`).includes(t)))
       .sort((a, b) => Number(b.publicado) - Number(a.publicado) || a.titulo.localeCompare(b.titulo, "pt-BR"))
       .slice(0, 8);
     ativo = 0;
@@ -38,7 +38,7 @@ export function criarBuscaHomework(prefixo, banco, { aoMudar } = {}) {
     q.setAttribute("aria-expanded", "true");
     res.innerHTML = achados.length ? achados.map((h, i) => `
       <button type="button" class="hw-opt ${i === ativo ? "is-active" : ""}" role="option" data-add="${esc(h.id)}">
-        <b>${esc(h.titulo)}</b>
+        <b>${esc(h.titulo)} ${seloListening(h)}</b>
         <small>${esc(h.nivel || "Sem nível")}${h.conteudo ? ` · ${esc(h.conteudo)}` : ""} · ${h.total} questões${h.publicado ? "" : " · <em>rascunho</em>"}</small>
       </button>`).join("")
       : `<p class="hint hw-none">${banco.length ? "Nenhum homework com esse nome." : "O banco de homework ainda está vazio."}</p>`;

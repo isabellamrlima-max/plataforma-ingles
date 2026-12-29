@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar } from "../lib/core.js";
 import { carregarAluno, definirNivel, subiuDeNivel, contarHistorico, limparHistorico, excluirAluno } from "../lib/alunos-api.js";
 import { niveisPermitidos } from "../lib/homework-api.js";
-import { esc, icon, renderQuestao, preencherRespostas, mostrarCorrecao } from "../lib/questoes.js";
+import { esc, icon, seloListening, renderQuestao, preencherRespostas, mostrarCorrecao } from "../lib/questoes.js";
 import { folhasDoAluno, daAula } from "../lib/folhas-api.js";
 import { minhaAgenda, STATUS } from "../lib/agenda-api.js";
 import { minhasAulas } from "../lib/aulas-api.js";
@@ -55,6 +55,7 @@ function renderTentativas() {
     <details class="attempt" data-i="${i}">
       <summary>
         <div class="attempt-main">
+          ${seloListening(t.homework)}
           <h3 class="hw-title">${esc(t.homework?.titulo || "Homework removido")}</h3>
           <div class="hw-meta" style="margin-top:4px">
             ${t.homework ? `<span>${esc(t.homework.nivel)}</span><span>${esc(t.homework.conteudo)}</span>` : ""}

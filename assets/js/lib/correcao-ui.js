@@ -3,7 +3,7 @@
 // certo / parcialmente certo / errado em cada uma, com correção opcional.
 // ============================================================
 import { carregarEntrega, salvarCorrecao, notaComCorrecao, AVALIACAO } from "./homework-api.js";
-import { esc } from "./questoes.js";
+import { esc, seloListening } from "./questoes.js";
 import { toast, friendlyError } from "./core.js";
 
 const OPCOES = [["certo", "Certo"], ["parcial", "Parcialmente certo"], ["errado", "Errado"]];
@@ -45,7 +45,7 @@ export async function abrirCorrecao(entregaId, nomeAluno = "") {
   const { entrega, homework } = dados;
   const escritas = homework.questoes.filter((q) => (entrega.detalhes || []).some((x) => x.id === q.id && (x.pontos === null || x.pontos === undefined)));
   d.querySelector("#cr-eyebrow").textContent = nomeAluno ? `Homework de ${nomeAluno}` : "Homework";
-  d.querySelector("#cr-title").textContent = homework.titulo;
+  d.querySelector("#cr-title").innerHTML = `${esc(homework.titulo)} ${seloListening(homework)}`;
   const ant = entrega.correcao || {};
   const auto = (entrega.detalhes || []).filter((x) => x.pontos !== null && x.pontos !== undefined);
   const acertos = auto.reduce((s, x) => s + (Number(x.pontos) || 0), 0);

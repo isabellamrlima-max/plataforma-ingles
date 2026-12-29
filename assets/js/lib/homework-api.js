@@ -12,7 +12,7 @@
 import { DEMO, store } from "./core.js";
 import { fb, iso, imagemParaTexto } from "./firebase.js";
 import { listaComCopia, tirarDaCopia } from "./copia-local.js";
-import { compilar, corrigirLocal } from "./questoes.js";
+import { compilar, corrigirLocal, midiaListening } from "./questoes.js";
 
 export const NIVEIS = ["Iniciante", "Básico", "Intermediário", "Avançado"];
 
@@ -97,7 +97,7 @@ const demoAll = () => { let l = demoGet(); if (!l) { l = demoSeed(); demoSave(l)
 const demoSave = (l) => store.set(K.hw, JSON.stringify(l));
 const demoEnt = () => { try { return JSON.parse(store.get(K.ent)) || []; } catch { return []; } };
 const pub = (q) => ({ id: q.id, tipo: q.tipo, enunciado: q.enunciado, dados: q.dados });
-const resumo = (h) => ({ id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, audio: h.audio || null, transcricao: h.transcricao || "",
+const resumo = (h) => ({ id: h.id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes, audio: h.audio || null, transcricao: h.transcricao || "", listening: midiaListening(h),
   publicado: h.publicado, atualizado_em: h.atualizado_em, total: h.questoes.length });
 
 // ============================================================
@@ -111,7 +111,7 @@ export const gabDoBanco = (v) => { if (typeof v !== "string") return v || {}; tr
 
 const meta = (id, h) => ({
   id, titulo: h.titulo, nivel: h.nivel, conteudo: h.conteudo, instrucoes: h.instrucoes || "",
-  audio: h.audio || null, transcricao: h.transcricao || "",
+  audio: h.audio || null, transcricao: h.transcricao || "", listening: midiaListening(h),
   publicado: !!h.publicado, atualizado_em: iso(h.atualizado_em) || new Date(0).toISOString(),
   total: h.total ?? (h.questoes || []).length,
 });
