@@ -72,6 +72,16 @@
   </div>
   <div class="mat-grid" id="list"></div>
   <div class="lista-mais-box" id="mais-box" hidden><button type="button" class="btn btn-soft lista-mais" id="btn-mostrar">Mostrar mais</button></div>
+
+  <section class="docs-sec" id="sec-docs" aria-labelledby="t-docs">
+    <div class="list-head">
+      <h2 id="t-docs">Documentos</h2>
+      <label class="btn btn-soft" for="doc-pdf"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#upload"/></svg><span id="doc-enviar">Enviar PDF</span></label>
+      <input id="doc-pdf" type="file" accept="application/pdf,.pdf" class="sr-only">
+    </div>
+    <p class="hint">PDFs de consulta, como uma lista de verbos. Eles abrem por cima do Board: em “Ajustar campos e links”, crie um link e escolha “Documento”.</p>
+    <div class="folha-lista" id="docs"></div>
+  </section>
   <footer class="foot">
     <p class="tagline">A new language opens new doors.</p>
     <span class="eyebrow">ISpeak by Isabella</span>

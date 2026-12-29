@@ -359,6 +359,8 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     const r = [...players.values()].find((x) => x.env && x.env.estado !== "fechado" && document.contains(x.caixa) && x.caixa.clientWidth);
     if (r && emAula()) marcar({ k: r.k, estado: "fechado", t: r.env.t })?.catch?.(() => {});
   });
+  // abriu um documento por cima do Board (documento.js): o vídeo que estava tocando para
+  raiz.addEventListener("documento-abriu", () => players.forEach((r) => { if (r.tocando) r.p.pauseVideo?.(); }));
   // páginas redesenhadas (vídeo trocado/novo): reaplica o estado da teacher
   raiz.addEventListener("videos-pintados", () => { pintarTrava(); if (ultimo) setTimeout(() => aplicar(ultimo), 50); });
 

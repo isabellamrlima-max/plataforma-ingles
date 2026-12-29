@@ -371,6 +371,9 @@ if (p) {
       import("../lib/video-board.js").then(async ({ ligarVideosBoard }) => {
         const { ouvirVideo } = await import("../lib/folhas-api.js");
         ligarVideosBoard($("paginas"), { prof: false, emAula: profAqui, ouvir: (cb) => ouvirVideo(folha.id, cb), aoTocar: videoToca });
+        // documento (📄) por cima do Board: abriu para a teacher, abre para o aluno
+        const { ligarDocumentosBoard } = await import("../lib/documento.js");
+        ligarDocumentosBoard($("paginas"), { prof: false, emAula: profAqui, ouvir: (cb) => ouvirVideo(folha.id, cb) });
       }).catch(() => {});
     }
     if (prof) {
@@ -379,6 +382,8 @@ if (p) {
         const { marcarVideo, limparVideo } = await import("../lib/folhas-api.js");
         await Promise.race([limparVideo(folha.id).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
         ligarVideosBoard($("paginas"), { prof: true, emAula: () => !folha.concluida && !folha.preparada && !folha.reabrir, marcar: (x) => marcarVideo(folha.id, x), aoTocar: videoToca });
+        const { ligarDocumentosBoard } = await import("../lib/documento.js");
+        ligarDocumentosBoard($("paginas"), { prof: true, emAula: () => !folha.concluida && !folha.preparada && !folha.reabrir, marcar: (x) => marcarVideo(folha.id, x) });
       }).catch(() => {});
     }
 

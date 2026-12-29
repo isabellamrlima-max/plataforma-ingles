@@ -102,7 +102,7 @@ async function desenhar(page, largura, Lib) {
  * Converte o PDF (File) em material: páginas limpas + campos detectados.
  * aoProgresso(atual, total) acompanha página a página.
  */
-export async function converterPdf(file, { aoProgresso } = {}) {
+export async function converterPdf(file, { aoProgresso, largura = LARGURA, qualidade = 0.82 } = {}) {
   const Lib = await pdfjs();
   const doc = await Lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const meta = await doc.getMetadata().catch(() => null);
@@ -111,8 +111,8 @@ export async function converterPdf(file, { aoProgresso } = {}) {
   for (let n = 1; n <= doc.numPages; n++) {
     aoProgresso?.(n, doc.numPages);
     const page = await doc.getPage(n);
-    const { canvas, viewport } = await desenhar(page, LARGURA, Lib);
-    let q = 0.82, img = canvas.toDataURL("image/jpeg", q);
+    const { canvas, viewport } = await desenhar(page, largura, Lib);
+    let q = qualidade, img = canvas.toDataURL("image/jpeg", q);
     while (img.length > LIMITE_IMG && q > 0.4) { q -= 0.1; img = canvas.toDataURL("image/jpeg", q); }
     const campos = lacunas(await page.getTextContent(), viewport, Lib.Util);
     const links = await linksDaPagina(page, viewport);
@@ -206,12 +206,35 @@ const daBase = (d) => {
     campos: a.campos || 0, criado_em: iso(a.criado_em) || "", atualizado_em: iso(a.atualizado_em) || "" };
 };
 
-export async function listarMateriais() {
-  if (DEMO) return demoList().map(({ paginasDados, ...m }) => m);
-  const { fs, F } = await fb();
-  const snap = await F.getDocs(F.collection(fs, "materiais"));
-  return snap.docs.map(daBase).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+// Documentos (PDFs que abrem por cima do Board, documento.js) ficam no mesmo lugar dos Boards,
+// com este "nível": assim usam as mesmas permissões e não aparecem na lista de Boards.
+const DOCUMENTO = "Documento";
+
+/** Tudo de uma vez: { boards, documentos } */
+export async function listarTudo() {
+  let l;
+  if (DEMO) l = demoList().map(({ paginasDados, ...m }) => m);
+  else {
+    const { fs, F } = await fb();
+    const snap = await F.getDocs(F.collection(fs, "materiais"));
+    l = snap.docs.map(daBase).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+  }
+  return { boards: l.filter((m) => m.nivel !== DOCUMENTO), documentos: l.filter((m) => m.nivel === DOCUMENTO) };
 }
+export async function listarMateriais() { return (await listarTudo()).boards; }
+
+/** Guarda um PDF como documento: páginas leves, sem campos de resposta. Devolve { id, titulo, paginas }. */
+export async function enviarDocumento(file, { aoProgresso } = {}) {
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) throw new Error("Escolha um arquivo PDF.");
+  const d = await converterPdf(file, { largura: 1400, qualidade: 0.72, aoProgresso: (n, t) => aoProgresso?.(`Preparando página ${n} de ${t}…`, (n / t) * 0.6) });
+  const paginas = d.paginas.map((p) => ({ ...p, campos: [], links: [] }));
+  const id = await salvarMaterial({ titulo: d.titulo, nivel: DOCUMENTO, capa: d.capa, paginas },
+    { aoProgresso: (n, t) => aoProgresso?.(`Salvando página ${n} de ${t}…`, 0.6 + (n / t) * 0.4) });
+  return { id, titulo: d.titulo, paginas: paginas.length };
+}
+export const renomearDocumento = (id, titulo) => atualizarMaterial(id, { titulo, nivel: DOCUMENTO });
+/** Endereço que vai no botão do Board. */
+export const urlDocumento = (id) => new URL(`documento.html?id=${encodeURIComponent(id)}`, location.href).href;
 
 /** Grava o material convertido (página por página, para caber nos limites). */
 export async function salvarMaterial({ titulo, nivel = null, capa, paginas }, { aoProgresso } = {}) {

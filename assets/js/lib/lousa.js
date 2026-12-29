@@ -41,11 +41,20 @@ export function ytInfo(url) {
 /** Link de vídeo grande o bastante para tocar dentro da página (senão vira botão que abre o vídeo por cima). */
 export const videoNaPagina = (l) => !!ytInfo(l.url) && l.w >= 0.3 && l.h >= 0.2;
 /** Link de áudio (.mp3 e afins): toca na própria página, sem abrir outra aba no meio da aula. */
+/** Link para um documento (ou Board) guardado no site: abre por cima do Board (documento.js). */
+export function docInfo(url) {
+  try {
+    const u = new URL(url, location.href);
+    if (u.host !== location.host && !/(^|\.)ispeakbyisabella\.com\.br$/i.test(u.hostname)) return null;
+    const id = /\/(documento|prof-material)(\.html)?$/i.test(u.pathname) && u.searchParams.get("id");
+    return id && /^[\w-]{1,60}$/.test(id) ? { id } : null;
+  } catch { return null; }
+}
 export const ehAudio = (url) => { try { return /\.(mp3|m4a|wav|ogg)$/i.test(new URL(url, location.href).pathname); } catch { return false; } };
 let som = null, somDe = ""; // um áudio por vez
 const somTocando = (url) => somDe === url && som && !som.paused;
 /** Texto do botão de um link: o que a professora escreveu, ou ▶ Vídeo / 🔗 Link. */
-export const rotuloLink = (l) => (somTocando(l.url) ? "⏸ Pausar" : "") || l.t || (ehAudio(l.url) ? "🎧 Áudio" : /youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
+export const rotuloLink = (l) => (somTocando(l.url) ? "⏸ Pausar" : "") || l.t || (ehAudio(l.url) ? "🎧 Áudio" : docInfo(l.url) ? "📄 Documento" : /youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
 /** Altura (fração da página) a partir da qual o campo vira caixa de várias linhas. */
 const CAIXA_MIN = 0.1;
 /** Campo de uma linha: resposta maior que o espaço quebra a linha e o campo cresce para baixo. */
@@ -276,8 +285,8 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
       + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre${classeCor(t.c)}" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1};${estiloCor(t.c)}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
-      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ytInfo(l.url) ? ` data-vk="${n}:${i}"` : ""}${ehAudio(l.url) ? ` data-som="${n}:${i}"` : ""}
-          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="${esc(l.url)}">${esc(rotuloLink(l))}</a>`).join("");
+      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ytInfo(l.url) ? ` data-vk="${n}:${i}"` : ""}${ehAudio(l.url) ? ` data-som="${n}:${i}"` : ""}${docInfo(l.url) ? ` data-doc="${n}:${i}"` : ""}
+          style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="${docInfo(l.url) ? "Abre por cima do Board" : esc(l.url)}">${esc(rotuloLink(l))}</a>`).join("");
     pintarVideos(n);
     // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
     st.querySelector(".lousa-imgs").innerHTML = imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img${im.id === imgSel ? " is-sel" : ""}" data-i="${esc(im.id)}"
@@ -417,7 +426,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const n = Number(st.parentElement.dataset.n);
 
     if (modo === "ajustar") return iniciarAjuste(ev, st, n);
-    if (ev.target.closest(".lousa-video")) return; // o clique é do vídeo (play), com qualquer ferramenta
+    if (ev.target.closest(".lousa-video, .lousa-link[data-doc]")) return; // o clique é do vídeo (play) ou do documento (abrir), com qualquer ferramenta
 
     if (ferramenta === "mover") {
       const alvo = ev.target.closest(".texto-livre, .selo, path[data-k], .lousa-img, .img-ctl");

@@ -108,7 +108,7 @@
         <button type="button" class="seg-btn" data-ajtipo="link" aria-pressed="false">🔗 Link</button>
       </div>
       <p class="hint" id="aj-dica-campo">Arraste no vazio para criar um campo · arraste o campo para mover · puxe o canto para mudar o tamanho · × apaga. Campo alto vira caixa de texto de várias linhas. Tudo é salvo sozinho.</p>
-      <p class="hint" id="aj-dica-link" hidden>Arraste no vazio para criar o botão do link (vídeo, site, música…) · clique num link para trocar o endereço · arraste para mover · × apaga. Vale para todas as cópias dos alunos.</p>
+      <p class="hint" id="aj-dica-link" hidden>Arraste no vazio para criar o botão (documento, vídeo, site, música…) · clique num link para trocar o endereço · arraste para mover · × apaga. Vale para todas as cópias dos alunos.</p>
     </div>
   </div>
 
@@ -165,13 +165,24 @@
       <button class="icon-x" type="button" data-lk-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
     </div>
     <div class="pv-body form">
-      <div class="field">
+      <div class="seg lk-tipo" role="radiogroup" aria-label="O que o botão abre">
+        <button type="button" class="seg-btn" data-lktipo="site" aria-pressed="true">Site ou vídeo</button>
+        <button type="button" class="seg-btn" data-lktipo="doc" aria-pressed="false">📄 Documento</button>
+      </div>
+      <div class="field" id="lk-site">
         <label for="lk-url">Endereço (link)</label>
         <input class="input" id="lk-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
       </div>
+      <div class="field" id="lk-docs" hidden>
+        <label for="lk-doc">Documento</label>
+        <select class="input" id="lk-doc"></select>
+        <label class="btn btn-soft lk-enviar" for="lk-pdf"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#upload"/></svg><span id="lk-enviar-txt">Enviar PDF novo</span></label>
+        <input id="lk-pdf" type="file" accept="application/pdf,.pdf" class="sr-only">
+        <p class="hint">Ele abre por cima do Board. Na aula, quando você abrir, abre para o aluno também.</p>
+      </div>
       <div class="field">
         <label for="lk-t">Texto do botão <span class="opt-label">(opcional)</span></label>
-        <input class="input" id="lk-t" maxlength="40" placeholder="▶ Vídeo, 🎵 Música, 🔗 Site…" autocomplete="off">
+        <input class="input" id="lk-t" maxlength="40" placeholder="▶ Vídeo, 🎵 Música, 📄 Lista de verbos…" autocomplete="off">
       </div>
       <div class="alert" id="lk-alert" role="alert"></div>
     </div>

@@ -1,7 +1,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
-import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido, adicionarPaginaBranca, excluirPaginaBranca } from "../lib/materiais-api.js";
+import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido, adicionarPaginaBranca, excluirPaginaBranca, listarTudo, enviarDocumento, urlDocumento } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas, ligarCores, ytInfo } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas, ligarCores, ytInfo, docInfo } from "../lib/lousa.js";
 import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha, daAula, continuarFolha } from "../lib/folhas-api.js";
 import { listarAlunosBasico } from "../lib/alunos-api.js";
 import { listarPeriodo, hojeTexto, somarDias, STATUS, minhaAgenda } from "../lib/agenda-api.js";
@@ -19,6 +19,7 @@ const id = new URLSearchParams(location.search).get("id");
 let mat = null;
 let lousa = null;
 let ferramenta = "digitar";
+let acervo = null; // documentos e Boards para escolher no link (carrega na primeira vez)
 
 function info() {
   const campos = mat.paginasDados.reduce((s, x) => s + x.campos.length, 0);
@@ -65,6 +66,7 @@ if (p && mat) {
   ligarApresentacao(lousa);
   // vídeos do YouTube tocam dentro do Board (aqui, sem aula: só para testar)
   import("../lib/video-board.js").then(({ ligarVideosBoard }) => ligarVideosBoard($("paginas"), { prof: true })).catch(() => {});
+  import("../lib/documento.js").then(({ ligarDocumentosBoard }) => ligarDocumentosBoard($("paginas"), { prof: true })).catch(() => {});
 
   // ---------- páginas em branco / página de vídeo ----------
   const dlgPg = $("dlg-pg");
@@ -348,22 +350,66 @@ if (p && mat) {
 /** Pede o endereço e o texto do botão de um link (Promise: {url, t} ou null). */
 function pedirLink(atual = {}) {
   const d = $("dlg-link");
-  $("lk-url").value = atual.url || "";
+  const doc = docInfo(atual.url || "");
+  let tipo = doc ? "doc" : "site", enviando = false;
+  $("lk-url").value = doc ? "" : atual.url || "";
   $("lk-t").value = atual.t || "";
-  $("lk-alert").className = "alert";
+  const erro = (t) => { $("lk-alert").className = t ? "alert err show" : "alert"; $("lk-alert").textContent = t || ""; };
+  erro("");
+  const mostrar = () => {
+    d.querySelectorAll("[data-lktipo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lktipo === tipo)));
+    $("lk-site").hidden = tipo !== "site"; $("lk-docs").hidden = tipo !== "doc";
+    if (tipo === "doc") pintarDocs(doc?.id);
+  };
+  // lista de documentos (e dos outros Boards, que também abrem por cima)
+  async function pintarDocs(escolhido = "") {
+    const sel = $("lk-doc"), antes = sel.value || escolhido;
+    if (!acervo) {
+      sel.innerHTML = `<option value="">Carregando…</option>`;
+      try { acervo = await listarTudo(); } catch (err) { sel.innerHTML = `<option value="">—</option>`; erro(friendlyError(err)); return; }
+    }
+    const grupo = (nome, l) => (l.length ? `<optgroup label="${nome}">${l.map((m) => `<option value="${esc(m.id)}">${esc(m.titulo)}</option>`).join("")}</optgroup>` : "");
+    const boards = acervo.boards.filter((m) => m.id !== mat.id && m.capa);
+    sel.innerHTML = `<option value="">${acervo.documentos.length || boards.length ? "Escolha…" : "Nenhum ainda: envie um PDF"}</option>${grupo("Documentos", acervo.documentos)}${grupo("Boards", boards)}`;
+    sel.value = antes; if (sel.selectedIndex < 0) sel.value = "";
+  }
   return new Promise((resolve) => {
     let feito = false;
     const fim = (v) => { if (feito) return; feito = true; d.close(); resolve(v); };
     d.querySelectorAll("[data-lk-close]").forEach((b) => { b.onclick = () => fim(null); });
+    d.oncancel = (e) => { if (enviando) e.preventDefault(); };
     d.onclose = () => fim(null);
+    d.querySelectorAll("[data-lktipo]").forEach((b) => { b.onclick = () => { tipo = b.dataset.lktipo; erro(""); mostrar(); }; });
+    $("lk-pdf").onchange = async () => {
+      const f = $("lk-pdf").files[0]; $("lk-pdf").value = "";
+      if (!f || enviando) return;
+      enviando = true; erro(""); $("lk-save").disabled = true;
+      const enviar = d.querySelector(".lk-enviar"); enviar.classList.add("is-busy");
+      try {
+        const novo = await enviarDocumento(f, { aoProgresso: (t) => { $("lk-enviar-txt").textContent = t; } });
+        acervo ||= { boards: [], documentos: [] };
+        acervo.documentos.unshift(novo);
+        await pintarDocs(); $("lk-doc").value = novo.id;
+        toast("Documento salvo.");
+      } catch (err) { erro(err?.name === "InvalidPDFException" ? "Esse arquivo não parece ser um PDF válido." : friendlyError(err)); }
+      enviando = false; $("lk-save").disabled = false; enviar.classList.remove("is-busy"); $("lk-enviar-txt").textContent = "Enviar PDF novo";
+    };
     $("f-link").onsubmit = (e) => {
       e.preventDefault();
+      if (enviando) return;
+      if (tipo === "doc") {
+        const idDoc = $("lk-doc").value;
+        if (!idDoc) return erro("Escolha um documento da lista ou envie um PDF.");
+        const nome = $("lk-doc").selectedOptions[0].textContent;
+        return fim({ url: urlDocumento(idDoc), t: $("lk-t").value.trim() || `📄 ${nome}`.slice(0, 40) });
+      }
       let url = $("lk-url").value.trim();
       if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-      try { if (!url) throw 0; new URL(url); } catch { $("lk-alert").className = "alert err show"; $("lk-alert").textContent = "Cole um endereço válido (ex.: https://youtu.be/…)."; return; }
+      try { if (!url) throw 0; new URL(url); } catch { return erro("Cole um endereço válido (ex.: https://youtu.be/…)."); }
       fim({ url, t: $("lk-t").value.trim() });
     };
+    mostrar();
     d.showModal();
-    setTimeout(() => $("lk-url").focus(), 50);
+    setTimeout(() => (tipo === "doc" ? $("lk-doc") : $("lk-url")).focus(), 50);
   });
 }

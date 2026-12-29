@@ -2268,3 +2268,48 @@ select.passo { cursor: pointer; }
 .ag-secao { margin: 0 0 14px; }
 .hist-resumo { margin: -8px 0 14px; max-width: 760px; }
 .hist-title { scroll-margin-top: 24px; }
+
+/* ---------- documento por cima do Board (documento.js) ---------- */
+.lousa-link[data-doc] { pointer-events: auto !important; background: var(--ink); cursor: pointer; } /* abre com qualquer ferramenta ligada, como o vídeo */
+.doc-sobre { position: fixed; z-index: 70; inset: 0; display: flex; justify-content: center; padding: 18px; background: rgba(30, 27, 27, .5); }
+body.vd-lado .doc-sobre { right: var(--vd-w); }
+body.vd-topo .doc-sobre { top: var(--vd-h); }
+.is-apresentacao .doc-sobre { z-index: 60; }
+.ds-folha { display: flex; flex-direction: column; width: min(1080px, 100%); background: #e9e2d8; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 70px -20px rgba(30, 27, 27, .6); }
+.ds-topo { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; background: var(--card); border-bottom: 1px solid var(--line); }
+.ds-titulo { flex: 1; min-width: 0; font: 500 1.1rem var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-num { font-size: .9rem; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ds-zoom { display: inline-flex; gap: 2px; }
+.ds-zoom button { width: 42px; height: 42px; border: 0; border-radius: 12px; background: none; font: 500 1.35rem/1 var(--sans); color: var(--ink); cursor: pointer; }
+.ds-zoom button:hover:not(:disabled) { background: var(--taupe-soft); }
+.ds-zoom button:disabled { opacity: .3; cursor: default; }
+.ds-x { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ink); color: var(--ivory); font: 500 .95rem var(--sans); cursor: pointer; }
+.ds-x span { font-size: 1.3rem; line-height: 1; }
+.ds-rolo { --z: 1; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; outline: none; -webkit-overflow-scrolling: touch; }
+.ds-rolo img { display: block; width: calc(100% * var(--z)); max-width: none; height: auto; margin: 0 auto 14px; background: #fff; border-radius: 6px; box-shadow: 0 2px 10px rgba(30, 27, 27, .12); }
+.ds-rolo img:last-child { margin-bottom: 0; }
+.ds-aviso { display: grid; gap: 14px; place-items: center; align-content: center; min-height: 40vh; margin: 0; color: var(--ink-2); text-align: center; }
+.doc-sobre.is-inteira { padding: 0; background: #e9e2d8; }
+.doc-sobre.is-inteira .ds-folha { width: 100%; border-radius: 0; box-shadow: none; }
+.doc-sobre.is-inteira .ds-rolo img { width: calc(min(100%, 1080px) * var(--z)); }
+@media (max-width: 700px) {
+  .doc-sobre { padding: 0; }
+  .ds-folha { border-radius: 0; }
+  .ds-topo { padding: calc(6px + env(safe-area-inset-top)) 6px 6px 14px; gap: 6px; }
+  body.vd-topo .ds-topo { padding-top: 6px; }
+  .ds-rolo { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+}
+/* escolher o documento no link do Board */
+.lk-tipo { width: 100%; } .lk-tipo .seg-btn { flex: 1; justify-content: center; }
+.lk-enviar { margin-top: 10px; width: 100%; justify-content: center; cursor: pointer; }
+.is-busy.btn { opacity: .75; pointer-events: none; }
+input.sr-only:focus-visible + .hint, .btn:has(+ input.sr-only:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* lista de documentos em Boards */
+.docs-sec { margin-top: 44px; }
+.docs-sec .list-head { align-items: center; }
+.docs-sec > .hint { margin: 0 0 14px; }
+.doc-row { cursor: default; flex-wrap: wrap; }
+.doc-abrir { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 14px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.doc-abrir img, .doc-sem { flex: none; width: 44px; height: 56px; object-fit: cover; object-position: top; border-radius: 6px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; }
+.doc-abrir:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.doc-acoes { display: inline-flex; gap: 2px; margin-left: auto; }
