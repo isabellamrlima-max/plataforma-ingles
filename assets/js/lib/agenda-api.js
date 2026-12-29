@@ -69,6 +69,10 @@ export async function obterItem(id) {
   return d.exists() ? daBase(d) : null;
 }
 
+/** Mudou o dia ou o horário: "confirmada" e "preciso remarcar" eram do horário antigo e deixam de valer. */
+const respostasDoNovoHorario = (antes, dados) =>
+  antes && (antes.data !== dados.data || antes.hora !== dados.hora) && Object.keys(antes.confirmacoes || {}).length ? { confirmacoes: {} } : {};
+
 /** Cria (sem id) ou altera uma aula da agenda. Devolve o id. */
 async function _salvarItem(item) {
   const dados = limpar(item);
@@ -76,7 +80,7 @@ async function _salvarItem(item) {
     const l = demoList();
     const i = l.findIndex((x) => x.id === item.id);
     const id = i >= 0 ? item.id : uuid();
-    if (i >= 0) l[i] = { ...l[i], ...dados, ...(item.tema !== undefined ? { tema: dados.tema || "" } : {}) };
+    if (i >= 0) l[i] = { ...l[i], ...dados, ...respostasDoNovoHorario(l[i], dados), ...(item.tema !== undefined ? { tema: dados.tema || "" } : {}) };
     else l.push({ id, ...dados, conteudo_id: null, documentos: limparDocs(item.documentos) });
     demoSave(l);
     return id;
@@ -85,7 +89,8 @@ async function _salvarItem(item) {
   if (item.id) {
     // tema apagado no formulário: grava vazio (senão o antigo ficaria)
     const tema = item.tema !== undefined ? { tema: dados.tema || "" } : {};
-    await F.updateDoc(F.doc(fs, "agenda", item.id), { ...dados, ...tema, atualizado_em: F.serverTimestamp() });
+    const ref = F.doc(fs, "agenda", item.id), antes = (await F.getDoc(ref)).data();
+    await F.updateDoc(ref, { ...dados, ...tema, ...respostasDoNovoHorario(antes, dados), atualizado_em: F.serverTimestamp() });
     // aula remarcada: os Boards desta aula acompanham a nova data e hora
     try {
       const fl = await F.getDocs(F.query(F.collection(fs, "folhas"), F.where("aula", "==", item.id)));
@@ -140,6 +145,15 @@ export async function responderConfirmacao(id, uid, resposta) {
   const ref = F.doc(fs, "agenda", id);
   const atual = (await F.getDoc(ref)).data()?.confirmacoes || {};
   await F.updateDoc(ref, { confirmacoes: { ...atual, [uid]: resposta } });
+}
+
+/** Teacher: o pedido para remarcar já foi resolvido. Tira só esses pedidos; quem confirmou continua confirmado. */
+export async function resolverPedido(id) {
+  const semPedidos = (c) => Object.fromEntries(Object.entries(c || {}).filter(([, v]) => v !== "remarcar"));
+  if (DEMO) { const l = demoList(); const a = l.find((x) => x.id === id); if (a) a.confirmacoes = semPedidos(a.confirmacoes); return demoSave(l); }
+  const { fs, F } = await fb();
+  const ref = F.doc(fs, "agenda", id);
+  await F.updateDoc(ref, { confirmacoes: semPedidos((await F.getDoc(ref)).data()?.confirmacoes), atualizado_em: F.serverTimestamp() });
 }
 
 /** Troca os documentos ligados à aula (ids da biblioteca). As outras gravações da aula não mexem neles. */

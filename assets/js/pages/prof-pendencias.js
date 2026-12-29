@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle, firstN
 import { calcularPendencias, marcarVisto } from "../lib/pendencias-api.js";
 import { listarParaAgenda } from "../lib/externos-api.js";
 import { abrirEncerrar } from "../lib/encerrar-aula.js";
-import { deTexto } from "../lib/agenda-api.js";
+import { deTexto, resolverPedido } from "../lib/agenda-api.js";
 import { brl } from "../lib/financeiro-api.js";
 import { nomeMesCurto } from "../lib/mensal-api.js";
 import { esc, icon } from "../lib/questoes.js";
@@ -62,8 +62,9 @@ async function carregar() {
         <button class="act" type="button" data-aniv="${esc(a.uid)}">Tirar aviso</button></span>`))),
     bloco("Aulas sem presença", "Já passaram e ninguém marcou como dada ou falta.", g.encerrar.map((a) =>
       linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}`, `<button class="act act-forte" type="button" data-encerrar="${esc(a.id)}">${icon("check")}Encerrar aula</button>`))),
-    bloco("Pedidos para remarcar", "O aluno respondeu à confirmação pedindo outro horário.", g.remarcar.map((a) =>
-      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(Object.entries(a.confirmacoes).filter(([, v]) => v === "remarcar").map(([u]) => u)))}`, `<a class="act" href="prof-agenda.html?semana=${a.data}">Agenda</a>`))),
+    bloco("Pedidos para remarcar", "O aluno pediu outro horário. Mude a data em Agenda e o aviso sai sozinho; se já combinou de outro jeito, toque em Já resolvi.", g.remarcar.map((a) =>
+      linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(Object.entries(a.confirmacoes).filter(([, v]) => v === "remarcar").map(([u]) => u)))}`, `<span class="pend-acoes"><a class="act" href="prof-agenda.html?semana=${a.data}">Agenda</a>
+        <button class="act" type="button" data-resolvido="${esc(a.id)}">${icon("check")}Já resolvi</button></span>`))),
     bloco("Aluno novo", "Deixe tudo pronto para ele começar: nível, pacote e a primeira aula.", g.novos.map(cartaoNovo)),
     bloco("Aulas dadas sem tema", "Complete com o tema, as observações e o homework.", g.semTema.map((a) =>
       linha(`<b>${dia(a.data)} · ${a.hora}</b>${esc(nomes(a.alunos))}${a.status === "falta" ? " · falta" : ""}`, `<button class="act" type="button" data-encerrar="${esc(a.id)}">${icon("edit")}Completar registro</button>`))),
@@ -112,6 +113,8 @@ if (p) {
     }
     const an = e.target.closest("[data-aniv]");
     if (an) { an.disabled = true; try { await dispensarAniversario(an.dataset.aniv); toast("Aviso de aniversário tirado."); await carregar(); } catch (err) { toast(friendlyError(err)); an.disabled = false; } return; }
+    const rs = e.target.closest("[data-resolvido]");
+    if (rs) { rs.disabled = true; try { await resolverPedido(rs.dataset.resolvido); toast("Pedido resolvido."); await carregar(); } catch (err) { toast(friendlyError(err)); rs.disabled = false; } return; }
     const ds = e.target.closest("[data-dispensar]");
     if (ds) { ds.disabled = true; try { await dispensar(ds.dataset.dispensar, ds.dataset.uid, ds.dataset.hw); toast("Dispensado."); await carregar(); } catch (err) { toast(friendlyError(err)); ds.disabled = false; } return; }
     const c = e.target.closest("[data-corrigir]");
