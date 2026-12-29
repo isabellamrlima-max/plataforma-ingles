@@ -17,12 +17,15 @@ function audio() {
 }
 // arquivos de ~2 s, que acompanham a animação: palminhas de um grupo pequeno e a turma gritando "woohoo"
 const ARQUIVOS = { palmas: "palminhas.mp3", woohoo: "woohoo.mp3" };
-const prontos = {}, carregando = {};
+const prontos = {}, carregando = {}, baixados = {};
+// baixa assim que o Board abre (a folha.js já chama este arquivo): no primeiro toque o som está pronto
+const baixar = (tipo) => (baixados[tipo] ||= fetch(new URL(`../../sons/${ARQUIVOS[tipo]}`, import.meta.url).href)
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => { delete baixados[tipo]; return null; }));
+Object.keys(ARQUIVOS).forEach(baixar);
 function carregarSom(tipo) {
   const a = audio(); if (!a) return Promise.resolve(null);
-  carregando[tipo] ||= fetch(new URL(`../../sons/${ARQUIVOS[tipo]}`, import.meta.url).href).then((r) => r.arrayBuffer())
-    .then((b) => new Promise((ok, erro) => a.decodeAudioData(b, ok, erro)))
-    .then((buf) => (prontos[tipo] = buf)).catch(() => { delete carregando[tipo]; return null; });
+  carregando[tipo] ||= baixar(tipo).then((b) => b && new Promise((ok, erro) => a.decodeAudioData(b, ok, erro)))
+    .then((buf) => { if (!buf) throw 0; return (prontos[tipo] = buf); }).catch(() => { delete carregando[tipo]; delete baixados[tipo]; return null; });
   return carregando[tipo];
 }
 // o navegador só deixa tocar som depois de um toque na página: libera no primeiro toque (e já carrega os arquivos)
@@ -38,43 +41,21 @@ function nota(a, freq, t, dur, { tipo = "triangle", vol = 0.18, saida } = {}) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(saida); o.start(t); o.stop(t + dur + 0.05);
 }
-function palma(a, t, ruido, vol, saida) {
-  const src = a.createBufferSource(); src.buffer = ruido;
-  const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 900 + Math.random() * 1600; bp.Q.value = 0.9;
-  const g = a.createGain();
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07 + Math.random() * 0.05);
-  src.connect(bp).connect(g).connect(saida); src.start(t); src.stop(t + 0.15);
-}
-/** Som: palmas = aplausos (ou "ta-da!"); estrelas = brilhinho mágico subindo; woohoo = a turma gritando. */
+/** Som: palmas = aplausos de um grupo pequeno; estrelas = brilhinho mágico subindo; woohoo = a turma gritando. */
 export function tocar(tipo) {
   const a = audio(); if (!a) return;
   const t0 = a.currentTime + 0.03;
-  const saida = a.createGain(); saida.gain.value = prontos[tipo] ? 1 : tipo === "palmas" ? 0.9 : 1.3; saida.connect(a.destination);
-  const arquivo = (buf, t) => { const src = a.createBufferSource(); src.buffer = buf; src.connect(saida); src.start(t); };
-  if (prontos[tipo]) { arquivo(prontos[tipo], t0); return; }
-  if (tipo === "woohoo") { // ainda não carregou: toca assim que chegar, se ainda der tempo de acompanhar a animação
-    saida.gain.value = 1;
-    carregarSom(tipo).then((buf) => { if (buf && a.currentTime - t0 < 0.8) arquivo(buf, a.currentTime); });
+  const saida = a.createGain(); saida.gain.value = ARQUIVOS[tipo] ? 1 : 1.3; saida.connect(a.destination);
+  if (ARQUIVOS[tipo]) {
+    const arquivo = (buf, t) => { const src = a.createBufferSource(); src.buffer = buf; src.connect(saida); src.start(t); };
+    if (prontos[tipo]) arquivo(prontos[tipo], t0);
+    else carregarSom(tipo).then((buf) => { if (buf && a.currentTime - t0 < 0.8) arquivo(buf, a.currentTime); }); // toca assim que chegar, se ainda acompanhar a animação
     return;
   }
-  if (tipo === "palmas") {
-    carregarSom(tipo); // ainda não carregou: desta vez vai o som sintetizado
-    // "ta-da!" (dó-mi-sol… DÓ)
-    [[523.25, 0], [659.25, 0.09], [783.99, 0.18]].forEach(([f, d]) => nota(a, f, t0 + d, 0.18, { vol: 0.16, saida }));
-    [1046.5, 783.99, 659.25].forEach((f) => nota(a, f, t0 + 0.3, 0.9, { vol: 0.12, saida }));
-    // aplausos
-    const ruido = a.createBuffer(1, Math.round(a.sampleRate * 0.15), a.sampleRate);
-    const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    for (let i = 0; i < 46; i++) {
-      const t = t0 + 0.25 + Math.pow(Math.random(), 1.4) * 1.6;
-      palma(a, t, ruido, 0.25 + Math.random() * 0.35, saida);
-    }
-  } else {
-    // brilho mágico: notas agudas subindo (pentatônica) + "plins" aleatórios
-    const sobe = [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02];
-    sobe.forEach((f, i) => { nota(a, f, t0 + i * 0.065, 0.7, { tipo: "sine", vol: 0.11, saida }); nota(a, f * 2.01, t0 + i * 0.065, 0.35, { tipo: "sine", vol: 0.03, saida }); });
-    for (let i = 0; i < 10; i++) nota(a, 2093 + Math.random() * 2500, t0 + 0.55 + Math.random() * 0.9, 0.45, { tipo: "sine", vol: 0.04, saida });
-  }
+  // brilho mágico: notas agudas subindo (pentatônica) + "plins" aleatórios
+  const sobe = [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02];
+  sobe.forEach((f, i) => { nota(a, f, t0 + i * 0.065, 0.7, { tipo: "sine", vol: 0.11, saida }); nota(a, f * 2.01, t0 + i * 0.065, 0.35, { tipo: "sine", vol: 0.03, saida }); });
+  for (let i = 0; i < 10; i++) nota(a, 2093 + Math.random() * 2500, t0 + 0.55 + Math.random() * 0.9, 0.45, { tipo: "sine", vol: 0.04, saida });
 }
 
 /** Confetes estourando dos dois cantos de baixo, em dois tempos (woo… hoo!). Um desenho só: leve durante a chamada. */

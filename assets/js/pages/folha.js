@@ -312,6 +312,7 @@ if (p) {
       setInterval(() => { pintarGuiar(); if (document.visibilityState === "visible") avisar(true); }, 25000);
       document.addEventListener("visibilitychange", () => avisar(true));
       addEventListener("pagehide", () => { if (emAula()) marcarPresencaProf(folha.id, paginaDaTeacher(), false, guiar).catch(() => {}); });
+      import("../lib/celebrar.js").catch(() => {}); // já deixa os sons das reações prontos
       // reações: palminhas, estrelinhas e woohoo na tela (aparece para o aluno também)
       const tools = $("tools");
       if (tools && !$("reagir")) {
@@ -364,6 +365,7 @@ if (p) {
         if (n !== atual) { atual = n; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
         document.dispatchEvent(new Event("pagina-guia")); // número da página na barra
       };
+      import("../lib/celebrar.js").catch(() => {}); // já deixa os sons das reações prontos
       let ultimaReacao; // a primeira leitura só marca (não repete reação antiga ao abrir o Board)
       await ouvirPresenca(folha.id, (x) => {
         guia = x; aplicar();
