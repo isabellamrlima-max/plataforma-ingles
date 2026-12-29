@@ -281,7 +281,8 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** quieto: Board e aula ao vivo — nunca recarrega nem avisa no meio; a próxima página já abre na versão nova. */
+/** quieto: Board e aula ao vivo — nunca recarrega nem avisa no meio. Só troca se a pessoa acabou de abrir e ainda não mexeu em nada
+ *  (é o caso de quem entra direto no Board pelo link); senão, a próxima página já abre na versão nova. */
 export function registerSW({ quieto = false } = {}) {
   const params = new URLSearchParams(location.search);
   if (params.has("atualizar")) { forceUpdate(); return; }
@@ -296,8 +297,24 @@ export function registerSW({ quieto = false } = {}) {
 
   document.addEventListener("input", () => (digitou = true), true);
   const tinhaVersao = !!navigator.serviceWorker.controller;
+  let abriu = Date.now(), mexeu = false, saiu = 0;
+  if (quieto) {
+    const mexer = (e) => { if (e.type === "keydown" || e.target.closest?.(".lousa-stage")) mexeu = true; };
+    addEventListener("pointerdown", mexer, true); addEventListener("keydown", mexer, true);
+    // ficou aberto no fundo e a pessoa voltou bem depois: é como abrir de novo
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") { saiu = Date.now(); return; }
+      if (saiu && Date.now() - saiu > 120000) { abriu = Date.now(); mexeu = digitou = false; }
+    });
+    // o sw.js pergunta se esta página sabe se atualizar (as antigas não sabiam, e ele recarrega por elas)
+    navigator.serviceWorker.addEventListener("message", (e) => { if (e.data?.ispeak === "sabe-atualizar") e.ports[0]?.postMessage(true); });
+  }
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (tinhaVersao && !quieto) avisarNovaVersao(); // na primeira instalação não precisa
+    if (!tinhaVersao) return; // primeira instalação: não precisa
+    if (!quieto) return avisarNovaVersao();
+    const naChamada = document.getElementById("video-dock"); // recarregar derrubaria a chamada desta página
+    let ha = Infinity; try { ha = Date.now() - Number(sessionStorage.getItem("ispeak-recarregou") || 0); } catch {}
+    if (Date.now() - abriu < 60000 && !mexeu && !digitou && !unsaved && !naChamada && ha > 20000) abrirNova();
   });
 
   // versao.json é minúsculo e vem sempre direto do servidor. Mudou → instala o sw.js daquela versão (que baixa só o que mudou).

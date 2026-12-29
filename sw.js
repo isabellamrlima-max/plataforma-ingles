@@ -64,10 +64,24 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !FICAM.includes(k)).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      .then((keys) => {
+        const velhas = keys.filter((k) => k !== CACHE && !FICAM.includes(k));
+        return Promise.all(velhas.map((k) => caches.delete(k))).then(() => self.clients.claim()).then(() => { if (velhas.length) atualizarBoards(); }); // (sem esperar: recarregar aqui dentro travaria a ativação)
+      })
   );
 });
+
+// Board aberto com o app ainda antigo: aquela versão não se atualizava sozinha nessa tela. Pergunta à página; sem resposta, recarrega por ela.
+async function atualizarBoards() {
+  const abertas = await self.clients.matchAll({ type: "window" });
+  for (const c of abertas) {
+    if (!/\/folha(\.html)?$/.test(new URL(c.url).pathname)) continue;
+    const canal = new MessageChannel();
+    const sabe = new Promise((ok) => { canal.port1.onmessage = () => ok(true); setTimeout(() => ok(false), 1500); });
+    c.postMessage({ ispeak: "sabe-atualizar" }, [canal.port2]);
+    sabe.then((s) => { if (!s) return c.navigate(c.url); }).catch(() => {});
+  }
+}
 
 // O servidor do GitHub guarda cada arquivo por até 10 min. Um parâmetro único
 // faz cada pedido ir direto à versão publicada, então mudanças aparecem na hora.
