@@ -29,6 +29,7 @@ function carregarApi() {
   return apiPronta;
 }
 
+const REENVIAR = 20000; // teacher: enquanto o vídeo toca, repete o ponto em que está (quem chegou depois ou ficou para trás se acerta)
 const TOCANDO = 1, PAUSADO = 2, FIM = 0, CARREGANDO = 3;
 
 // O YouTube não deixa o site escolher a qualidade: ele decide pelo tamanho do player na tela.
@@ -85,7 +86,12 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     players.set(k, reg);
     pintarTrava();
     player480(caixa); medidor?.observe(caixa); // antes de carregar: o YouTube já começa na qualidade certa
-    const demora = setTimeout(() => { if (!reg.pronto && players.get(k) === reg) avisarFalha(reg); }, ESPERA + 500);
+    let demora = 0;
+    const vigiar = () => { demora = setTimeout(() => {
+      if (reg.pronto || players.get(k) !== reg) return;
+      if (document.hidden) vigiar(); else avisarFalha(reg); // aba escondida: o navegador segura o vídeo até ela aparecer
+    }, ESPERA + 500); };
+    vigiar();
     return carregarApi().catch((err) => { clearTimeout(demora); if (players.get(k) === reg) avisarFalha(reg); throw err; }).then((YT) => new Promise((ok) => {
       if (players.get(k) !== reg) return; // já recomeçou por outro lado
       reg.p = new YT.Player(alvo, {
@@ -141,13 +147,17 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
         if (!reg.pronto || !emAula()) return;
         const t = reg.p.getCurrentTime?.() || 0, s = reg.p.getPlayerState?.();
         const esperado = reg.env ? reg.env.t + (reg.env.estado === "play" ? (Date.now() - reg.env.quando) / 1000 : 0) : t;
-        if (Math.abs(t - esperado) > 2.5 || legendaDe(reg) !== (reg.env?.cc ?? "")) enviar(reg, s === TOCANDO ? "play" : "pause");
+        const velho = s === TOCANDO && Date.now() - (reg.env?.quando || 0) > REENVIAR;
+        if (velho || Math.abs(t - esperado) > 2.5 || legendaDe(reg) !== (reg.env?.cc ?? "")) enviar(reg, s === TOCANDO ? "play" : "pause");
       }, 1000);
     } else if (travado() && ultimo?.k === reg.k && Date.now() > (reg.ignorarAte || 0)) {
       // o aluno não deve conseguir mexer; se o vídeo parou/andou por conta própria, volta ao da teacher
       if ((st === PAUSADO && ultimo.estado === "play") || (st === TOCANDO && ultimo.estado === "pause")) setTimeout(() => aplicar(ultimo), 300);
     }
-    if (!prof && st === TOCANDO) reg.caixa.classList.remove("precisa-toque");
+    if (!prof && st === TOCANDO) {
+      reg.caixa.classList.remove("precisa-toque");
+      if (travado() && ultimo?.k === reg.k) setTimeout(() => acertar(reg, 2.5), 400); // começou depois da teacher (aba escondida, internet lenta): vai para o ponto dela
+    }
   }
   function enviar(reg, estado) {
     const t = reg.p.getCurrentTime?.() || 0, cc = legendaDe(reg);
@@ -167,6 +177,22 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
   }
 
   // ---------- aluno: segue a teacher ----------
+  // em que ponto a teacher está agora
+  function pontoDaTeacher(s) {
+    if (s.estado !== "play") return s.t;
+    // chegou com a página aberta: conta desde que chegou (não depende do relógio deste aparelho); senão, desde que ela enviou
+    const passou = Math.max((Date.now() - (s.chegou || new Date(s.em).getTime())) / 1000, 0);
+    const dur = players.get(s.k)?.p?.getDuration?.() || 0;
+    return dur > 1 ? Math.min(s.t + passou, dur - 0.5) : s.t + passou;
+  }
+  function acertar(reg, folga) {
+    if (!travado() || document.hidden || ultimo?.k !== reg.k || ultimo.estado !== "play" || !reg.pronto) return;
+    if (reg.p.getPlayerState?.() !== TOCANDO || Date.now() < (reg.acertou || 0) + 8000) return; // um acerto de cada vez: internet lenta não fica pulando
+    const alvo = pontoDaTeacher(ultimo);
+    if (Math.abs((reg.p.getCurrentTime?.() || 0) - alvo) <= folga) return;
+    reg.acertou = Date.now(); reg.ignorarAte = Date.now() + 1500;
+    reg.p.seekTo(alvo, true);
+  }
   function aplicar(s) {
     if (!s || !travado()) return;
     players.forEach((r) => { if (r.k !== s.k && r.tocando) r.p.pauseVideo?.(); }); // a teacher passou para outro vídeo
@@ -183,15 +209,14 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     }
     if (!reg.pronto) return; // onReady chama de novo
     if (!raiz.querySelector(`.lousa-video[data-vk="${CSS.escape(s.k)}"]`) && !aberto()) { if (s.estado !== "play") return; abrirSobre(s.k); }
-    const passou = s.estado === "play" ? Math.min(Math.max((Date.now() - new Date(s.em).getTime()) / 1000, 0), 15) : 0;
-    const alvo = s.t + passou;
+    const alvo = pontoDaTeacher(s);
     const agora = reg.p.getCurrentTime?.() || 0;
     reg.ignorarAte = Date.now() + 1500;
-    if (Math.abs(agora - alvo) > 1.5) reg.p.seekTo(alvo, true);
+    if (Math.abs(agora - alvo) > 1.5) { reg.acertou = Date.now(); reg.p.seekTo(alvo, true); }
     if (s.estado === "play") {
       reg.p.playVideo();
       // celular pode bloquear o som sem um toque: aparece "Toque para assistir"
-      setTimeout(() => { if (ultimo === s && reg.p.getPlayerState?.() !== TOCANDO && reg.p.getPlayerState?.() !== CARREGANDO) reg.caixa.classList.add("precisa-toque"); }, 2500);
+      setTimeout(() => { if (ultimo === s && !document.hidden && reg.p.getPlayerState?.() !== TOCANDO && reg.p.getPlayerState?.() !== CARREGANDO) reg.caixa.classList.add("precisa-toque"); }, 2500);
     } else reg.p.pauseVideo();
     aplicarLegenda(reg, s.cc);
   }
@@ -306,7 +331,9 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     document.querySelectorAll(".lousa-video, .vs-caixa").forEach((c) => c.classList.toggle("is-travado", t));
     sobre?.classList.toggle("is-travado", t);
   }
-  setInterval(() => { pintarTrava(); verTocando(true); }, 3000);
+  setInterval(() => { pintarTrava(); verTocando(true); if (!prof) players.forEach((x) => acertar(x, 4)); }, 3000);
+  // o aluno voltou para o Board (estava em outra aba, ou a tela apagou): continua de onde a teacher está
+  if (!prof) document.addEventListener("visibilitychange", () => { if (!document.hidden && ultimo) setTimeout(() => aplicar(ultimo), 150); });
 
   // ---------- chamada mais leve enquanto o vídeo toca ----------
   // avisa na hora que começa e que para; enquanto toca, repete a cada 3 s (a chamada volta ao normal se o Board sumir)
@@ -319,7 +346,9 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
   }
 
   if (!prof && ouvir) {
+    const abriu = Date.now();
     ouvir((s) => {
+      if (s && Date.now() - abriu > 5000) s.chegou = Date.now(); // (o que vem ao abrir a página pode ser de antes)
       ultimo = s;
       if (s && Date.now() - new Date(s.em).getTime() > 3 * 3600e3) return; // de outra aula
       aplicar(s);
