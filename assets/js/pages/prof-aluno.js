@@ -71,6 +71,7 @@ function renderTentativas() {
       <div class="attempt-body q-list"></div>
     </details>`).join("")
     : `<div class="empty"><strong>Nenhum homework enviado ainda</strong>Quando o aluno enviar, as respostas aparecem aqui.</div>`;
+  listaComBusca($("attempts"), { item: ":scope > .attempt", busca: false }); // os 5 últimos e "Mostrar mais"
 }
 
 // ---------- Boards e aulas do aluno ----------
