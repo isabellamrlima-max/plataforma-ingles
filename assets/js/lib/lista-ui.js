@@ -20,7 +20,7 @@ export function listaComBusca(cont, { item = ":scope > *", porPagina = 5, busca:
     busca.innerHTML = `<svg aria-hidden="true"><use href="assets/icons/sprite.svg#search"/></svg>
       <input type="search" autocomplete="off" placeholder="${placeholder}" aria-label="Buscar na lista">`;
     cont.before(busca);
-    busca.querySelector("input").addEventListener("input", (e) => { est.q = e.target.value; est.limite = porPagina; aplicar(); });
+    busca.querySelector("input").addEventListener("input", (e) => { est.q = e.target.value; est.limite = porPagina; est.aplicar(); });
   }
   let mais = cont.nextElementSibling?.classList?.contains("lista-mais-box") ? cont.nextElementSibling : null;
   if (!mais) {
@@ -28,7 +28,7 @@ export function listaComBusca(cont, { item = ":scope > *", porPagina = 5, busca:
     mais.className = "lista-mais-box";
     mais.innerHTML = `<p class="hint lista-nada" hidden>Nada encontrado.</p><button type="button" class="btn btn-soft lista-mais" hidden>Mostrar mais</button>`;
     cont.after(mais);
-    mais.querySelector(".lista-mais").addEventListener("click", () => { est.limite += porPagina; aplicar(); });
+    mais.querySelector(".lista-mais").addEventListener("click", () => { est.limite += porPagina; est.aplicar(); });
   }
   busca.hidden = !comBusca || (itens.length <= porPagina && !est.q);
 
@@ -43,6 +43,9 @@ export function listaComBusca(cont, { item = ":scope > *", porPagina = 5, busca:
     b.textContent = `Mostrar mais (${resto > 0 ? resto : 0})`;
     mais.querySelector(".lista-nada").hidden = !(q && !ok.length);
   }
+  // a lupa e o botão são criados uma vez só, mas a lista é refeita a cada filtro ou gravação:
+  // eles chamam sempre a versão da lista que está na tela agora
+  est.aplicar = aplicar;
   aplicar();
 }
 
