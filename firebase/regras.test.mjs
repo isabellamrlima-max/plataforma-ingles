@@ -85,3 +85,15 @@ test("sair de todos os aparelhos: login antigo da teacher perde o acesso na hora
   await nega(updateDoc(doc(com(1000), "perfis/prof"), { sessoes_desde: 0 }));       // nem ela muda pelo app
   await nega(getDoc(doc(com(1000), "seguranca/prof")));                               // lista só no servidor
 });
+test("documentos da aula: só a teacher liga (até 10); o aluno da aula lê, não mexe", async () => {
+  const aula = { data: "2026-12-30", hora: "10:00", duracao: 60, alunos: ["ana"], local: "", obs: "", tema: "", status: "agendada", conteudo_id: null, origem: null, confirmacoes: {} };
+  const r = (u) => doc(db(u), "agenda/g");
+  await deixa(setDoc(r("prof"), aula));                                        // aula antiga, sem o campo
+  await deixa(updateDoc(r("prof"), { documentos: ["m"] }));
+  await deixa(updateDoc(r("prof"), { obs: "oi" }));
+  await deixa(getDoc(r("ana"))); await nega(getDoc(r("bia")));
+  await nega(updateDoc(r("ana"), { documentos: [] }));
+  await deixa(updateDoc(r("ana"), { confirmacoes: { ana: "confirmada" } }));   // confirmar continua funcionando
+  await nega(updateDoc(r("prof"), { documentos: "m" }));
+  await nega(updateDoc(r("prof"), { documentos: Array(11).fill("m") }));
+});

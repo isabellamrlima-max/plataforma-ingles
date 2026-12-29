@@ -8,7 +8,8 @@
 // ============================================================
 import { toast, friendlyError, firstName } from "./core.js";
 import { esc, icon } from "./questoes.js";
-import { definirStatus, CONSOME, deTexto, horaFim, jaComecou } from "./agenda-api.js";
+import { definirStatus, definirDocumentos, obterItem, CONSOME, deTexto, horaFim, jaComecou } from "./agenda-api.js";
+import { criarEscolhaDocs } from "./docs-aula.js";
 import { listarAulas, salvarAula } from "./aulas-api.js";
 import { todasAsFolhas, concluirFolha, ultimaPaginaUsada } from "./folhas-api.js";
 import { listarMateriais } from "./materiais-api.js";
@@ -19,6 +20,7 @@ import { alunosSemPacoteParaAula } from "./financeiro-api.js";
 let dlg = null;
 let banco = null;
 let busca = null;   // busca de homework (criada uma vez só)
+let docs = null;    // documentos da biblioteca ligados à aula
 
 function montar() {
   if (dlg) return dlg;
@@ -68,6 +70,11 @@ function montar() {
             <div class="hw-results" id="ea-results" role="listbox" hidden></div>
           </div>
         </div>
+        <div class="field ea-so-dada">
+          <span class="lbl">Documentos <span class="opt-label">(opcional)</span></span>
+          <div id="ea-docs"></div>
+          <small class="hint">O aluno abre em Minhas Aulas, quando quiser.</small>
+        </div>
         <div class="alert" id="ea-alert" role="alert"></div>
       </div>
       <div class="sheet-foot">
@@ -76,6 +83,7 @@ function montar() {
       </div>
     </form>`;
   document.body.appendChild(dlg);
+  docs = criarEscolhaDocs(dlg.querySelector("#ea-docs"));
   dlg.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));
   return dlg;
 }
@@ -102,6 +110,7 @@ export async function abrirEncerrar(aula, { alunos = [], sugestoes = {}, aoSalva
   d.querySelector(`input[name="ea-pres"][value="${aula.status === "falta" ? "falta" : "realizada"}"]`).checked = true;
   $("ea-boards-box").hidden = true;
   $("ea-boards").innerHTML = "";
+  docs.set(aula.documentos);
   $("ea-obs-falta").value = aula.status === "falta" ? aula.obs || "" : "";
   // Faltou: só a observação. Aula dada: Board, tema, observações e homework.
   let temBoards = false;
@@ -124,6 +133,7 @@ export async function abrirEncerrar(aula, { alunos = [], sugestoes = {}, aoSalva
     banco = b;
     conteudo = aula.conteudo_id ? aulas.find((x) => x.id === aula.conteudo_id) || null : null;
     folhas = fs.filter((f) => f.aula === aula.id);
+    if (!aula.documentos) docs.set((await obterItem(aula.id))?.documentos);
     mats = ms;
   } catch (err) { toast(friendlyError(err)); }
   if (!busca) busca = criarBuscaHomework("ea", banco || []);
@@ -212,6 +222,8 @@ export async function abrirEncerrar(aula, { alunos = [], sugestoes = {}, aoSalva
           conteudoId = await salvarAula({ id: conteudo?.id || null, tema, data: aula.data, alunos: aula.alunos, observacoes: $("ea-obs").value, homeworks: busca.get(), planejada: false });
         }
         await definirStatus(aula.id, status, conteudoId);
+        await docs.esperar();
+        if (docs.mudou()) aula.documentos = await definirDocumentos(aula.id, docs.get());
         const boards = {};
         for (const sel of d.querySelectorAll("[data-folha]")) {
           if (!sel.value) continue; // Board separado e não usado: continua como estava

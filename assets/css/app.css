@@ -1338,7 +1338,7 @@ body.em-apresentacao { overflow: hidden; }
 @media (max-width: 560px) { .plano-mensal .row3 { grid-template-columns: 1fr 1fr; } .plano-mensal .row3 .field:first-child { grid-column: 1 / -1; } }
 
 /* Encerrar aula */
-#dlg-encerrar .lbl, .whats-dlg .lbl { display: block; font-size: .88rem; font-weight: 500; margin-bottom: 6px; }
+#dlg-encerrar .lbl, .whats-dlg .lbl, .field:has(> .docs-aula) > .lbl { display: block; font-size: .88rem; font-weight: 500; margin-bottom: 6px; }
 .ea-quem { margin: -4px 0 4px; color: var(--ink-2); font-weight: 500; }
 .ea-seg span { padding: 9px 16px; font-size: .88rem; }
 .ea-boards { display: grid; gap: 10px; }
@@ -2314,3 +2314,21 @@ input.sr-only:focus-visible + .hint, .btn:has(+ input.sr-only:focus-visible) { o
 .doc-sem svg { width: 22px; height: 22px; }
 .doc-abrir:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .doc-acoes { display: inline-flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }
+
+/* documentos ligados à aula (docs-aula.js) */
+.docs-aula .text-link { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.docs-aula .text-link svg { width: 14px; height: 14px; flex: none; }
+.docs-aula .docs-novo { margin-top: 10px; }
+.docs-aula .docs-novo.is-busy { opacity: .7; pointer-events: none; }
+.docs-aula .docs-novo:has(+ input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.docs-aula .docs-erro { margin: 8px 0 0; color: var(--err); }
+.item-boards .docs-aula { flex-basis: 100%; }
+/* aluno: Meus documentos */
+.meus-docs { margin-bottom: 30px; }
+.meus-docs .section-title { margin-bottom: 14px; }
+.docs-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
+.doc-card { display: grid; gap: 8px; align-content: start; color: var(--ink); text-decoration: none; }
+.doc-card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 12px; border: 1px solid var(--line); background: #fff; box-shadow: 0 4px 14px rgba(30, 27, 27, .07); transition: transform .15s; }
+.doc-card:hover img { transform: translateY(-2px); }
+.doc-card b { font-weight: 500; font-size: .92rem; line-height: 1.3; }
+@media (max-width: 560px) { .docs-grade { grid-template-columns: repeat(3, 1fr); gap: 12px; } .doc-card b { font-size: .82rem; } }

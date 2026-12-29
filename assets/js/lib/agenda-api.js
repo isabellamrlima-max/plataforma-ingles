@@ -2,7 +2,8 @@
 // AGENDA — aulas marcadas semana a semana (sem horário fixo).
 // Coleção agenda/<id>: { data "AAAA-MM-DD", hora "HH:MM", duracao (min),
 //   alunos [uid], local, obs, status "agendada"|"cancelada"|"realizada",
-//   conteudo_id (aula registrada em Conteúdos, quando dada) }
+//   conteudo_id (aula registrada em Conteúdos, quando dada),
+//   documentos [id] (só a ligação: o arquivo fica uma vez na biblioteca de Documentos) }
 // A professora cria e altera; cada aluno só lê as aulas dele.
 // ============================================================
 import { DEMO, store } from "./core.js";
@@ -42,8 +43,9 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 const daBase = (d) => {
   const a = d.data();
   return { id: d.id, data: a.data, hora: a.hora, duracao: a.duracao || 60, alunos: a.alunos || [], local: a.local || "", obs: a.obs || "", tema: a.tema || "", status: a.status || "agendada", conteudo_id: a.conteudo_id || null, origem: a.origem || "agenda",
-    confirmacoes: a.confirmacoes || {} };
+    confirmacoes: a.confirmacoes || {}, documentos: Array.isArray(a.documentos) ? a.documentos : [] };
 };
+const limparDocs = (l) => [...new Set((l || []).map(String).filter(Boolean))].slice(0, 10);
 const limpar = ({ data, hora, duracao, alunos, local, obs, tema, status }) => ({
   data, hora, duracao: Number(duracao) || 60, alunos: [...new Set(alunos)], local: (local || "").trim(), obs: (obs || "").trim(),
   ...((tema || "").trim() ? { tema: tema.trim().slice(0, 200) } : {}), status: status || "agendada",
@@ -75,7 +77,7 @@ async function _salvarItem(item) {
     const i = l.findIndex((x) => x.id === item.id);
     const id = i >= 0 ? item.id : uuid();
     if (i >= 0) l[i] = { ...l[i], ...dados, ...(item.tema !== undefined ? { tema: dados.tema || "" } : {}) };
-    else l.push({ id, ...dados, conteudo_id: null });
+    else l.push({ id, ...dados, conteudo_id: null, documentos: limparDocs(item.documentos) });
     demoSave(l);
     return id;
   }
@@ -92,7 +94,8 @@ async function _salvarItem(item) {
     } catch { /* as Pendências também conferem pela Agenda */ }
     return item.id;
   }
-  const ref = await F.addDoc(F.collection(fs, "agenda"), { ...dados, conteudo_id: null, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
+  const docs = limparDocs(item.documentos);
+  const ref = await F.addDoc(F.collection(fs, "agenda"), { ...dados, ...(docs.length ? { documentos: docs } : {}), conteudo_id: null, criado_em: F.serverTimestamp(), atualizado_em: F.serverTimestamp() });
   return ref.id;
 }
 
@@ -137,6 +140,22 @@ export async function responderConfirmacao(id, uid, resposta) {
   const ref = F.doc(fs, "agenda", id);
   const atual = (await F.getDoc(ref)).data()?.confirmacoes || {};
   await F.updateDoc(ref, { confirmacoes: { ...atual, [uid]: resposta } });
+}
+
+/** Troca os documentos ligados à aula (ids da biblioteca). As outras gravações da aula não mexem neles. */
+export async function definirDocumentos(id, lista) {
+  const documentos = limparDocs(lista);
+  if (DEMO) { const l = demoList(); const a = l.find((x) => x.id === id); if (a) a.documentos = documentos; demoSave(l); return documentos; }
+  const { fs, F } = await fb();
+  await F.updateDoc(F.doc(fs, "agenda", id), { documentos, atualizado_em: F.serverTimestamp() });
+  return documentos;
+}
+
+/** Em quantas aulas um documento está (para avisar antes de excluir). */
+export async function aulasComDocumento(idDoc) {
+  if (DEMO) return demoList().filter((a) => a.documentos?.includes(idDoc)).length;
+  const { fs, F } = await fb();
+  return (await F.getDocs(F.query(F.collection(fs, "agenda"), F.where("documentos", "array-contains", idDoc)))).size;
 }
 
 /** Tira a ligação com o registro de Conteúdos (que foi excluído). */

@@ -4,6 +4,8 @@ import { esc, icon } from "../lib/questoes.js";
 import { minhaAgenda, CONSOME } from "../lib/agenda-api.js";
 import { folhasDoAluno, visiveisAoAluno, daAula } from "../lib/folhas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
+import { documentosPorId } from "../lib/materiais-api.js";
+import { abrirDocumento } from "../lib/documento.js";
 
 setTitle("Minhas Aulas");
 registerSW();
@@ -31,8 +33,21 @@ if (p) {
   };
   // aula de hoje que ainda não foi marcada como dada, mas já tem Board: aparece também
   const hojeTxt = new Date().toLocaleDateString("sv-SE");
-  const dadas = agenda.filter((g) => CONSOME.includes(g.status) || (g.status === "agendada" && g.data === hojeTxt && folhas.some((f) => daAula(f, g.id))));
-  const agendaDoConteudo = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.id]));
+  // documentos que a teacher ligou às aulas: aparecem no dia da aula e ficam para sempre (antes disso é planejamento dela)
+  const liberaDocs = (g) => g?.documentos?.length && (CONSOME.includes(g.status) || (g.status === "agendada" && g.data === hojeTxt));
+  const comDocs = agenda.filter(liberaDocs).sort((a, b) => b.data.localeCompare(a.data) || b.hora.localeCompare(a.hora));
+  let docs = [];
+  try { docs = await documentosPorId([...new Set(comDocs.flatMap((g) => g.documentos))]); } catch {}
+  const docPorId = Object.fromEntries(docs.map((d) => [d.id, d]));
+  const docsDe = (g) => {
+    const l = liberaDocs(g) ? g.documentos.map((id) => docPorId[id]).filter(Boolean) : [];
+    return l.length ? `<div class="lesson-hws">
+        <span class="lesson-hws-label">${l.length > 1 ? "Documentos" : "Documento"} desta aula</span>
+        ${l.map((d) => `<a class="btn btn-soft hw-go" data-doc-abrir="${esc(d.id)}" href="documento.html?id=${encodeURIComponent(d.id)}">${icon("doc")}<span>${esc(d.titulo)}</span>${icon("chev")}</a>`).join("")}
+      </div>` : "";
+  };
+  const dadas = agenda.filter((g) => CONSOME.includes(g.status) || (g.status === "agendada" && g.data === hojeTxt && (docsDe(g) || folhas.some((f) => daAula(f, g.id)))));
+  const itemDoConteudo = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g]));
   const statusDe = Object.fromEntries(dadas.filter((g) => g.conteudo_id).map((g) => [g.conteudo_id, g.status]));
   const semTema = dadas.filter((g) => !g.conteudo_id || !aulas.some((a) => a.id === g.conteudo_id));
   const selo = (st) => (st === "falta" ? `<span class="done-pill miss">Falta</span>` : st === "agendada" ? `<span class="done-pill warn">Hoje</span>` : `<span class="done-pill">${icon("check")}Dada</span>`);
@@ -43,12 +58,14 @@ if (p) {
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)} · ${a.hora}</span>${selo(a.status)}</div>
       <h3 class="hw-title muted">${a.status === "falta" ? "Aula não assistida" : a.status === "agendada" ? "Aula de hoje" : "Tema em breve"}</h3>
       ${folhasDe(a.data, a.id)}
+      ${docsDe(a)}
     </article>` : `
     <article class="lesson-card" id="aula-${esc(a.id)}" data-busca="${buscaData(a.data)}">
       <div class="lesson-top"><span class="eyebrow">${dataLonga(a.data)}</span>${selo(statusDe[a.id])}</div>
       <h3 class="hw-title">${esc(a.tema)}</h3>
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
-      ${folhasDe(a.data, agendaDoConteudo[a.id])}
+      ${folhasDe(a.data, itemDoConteudo[a.id]?.id)}
+      ${docsDe(itemDoConteudo[a.id])}
       ${a.homeworks?.length ? `<div class="lesson-hws">
         <span class="lesson-hws-label">Homework desta aula</span>
         ${a.homeworks.map((h) => `<a class="btn btn-soft hw-go" href="aluno-homework-fazer.html?id=${encodeURIComponent(h.id)}">${icon("homework")}<span>${esc(h.titulo)}</span>${icon("chev")}</a>`).join("")}
@@ -66,6 +83,18 @@ if (p) {
       <div class="lesson-top"><span class="eyebrow">Outros Boards</span></div>
       <div class="lesson-hws">${avulsos.map((f) => `<a class="btn btn-soft hw-go" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}<span>${esc(f.titulo)} · ${f.data.split("-").reverse().join("/")}</span>${icon("chev")}</a>`).join("")}</div>
     </article>`);
-  }  listaComBusca($("list"), { item: ":scope > .lesson-card" });
+  }
+  listaComBusca($("list"), { item: ":scope > .lesson-card" });
+  // todos os documentos num lugar só, sem repetir (o mais recente primeiro)
+  const ordem = [...new Set(comDocs.flatMap((g) => g.documentos))].filter((id) => docPorId[id]);
+  $("sec-docs").hidden = !ordem.length;
+  $("docs").innerHTML = ordem.map((id) => { const d = docPorId[id]; return `<a class="doc-card" data-doc-abrir="${esc(id)}" href="documento.html?id=${encodeURIComponent(id)}"><img src="${esc(d.capa)}" alt="" loading="lazy"><b>${esc(d.titulo)}</b></a>`; }).join("");
+  listaComBusca($("docs"), { item: ":scope > .doc-card", porPagina: 6, busca: false });
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-doc-abrir]");
+    if (!a || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    abrirDocumento(a.dataset.docAbrir, { titulo: docPorId[a.dataset.docAbrir]?.titulo });
+  });
 
 }

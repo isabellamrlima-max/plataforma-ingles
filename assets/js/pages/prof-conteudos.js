@@ -5,11 +5,13 @@ import { esc, icon } from "../lib/questoes.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { criarBuscaHomework } from "../lib/busca-homework.js";
 import { listarTodos } from "../lib/homework-api.js";
-import { obterItem, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME, listarPeriodo, jaComecou } from "../lib/agenda-api.js";
+import { obterItem, definirDocumentos, definirStatus, aulasConsumidas, salvarItem, registrarDada, desligarConteudo, excluirItem, CONSOME, listarPeriodo, jaComecou } from "../lib/agenda-api.js";
 import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { alunosSemPacote } from "../lib/financeiro-api.js";
 import { todasAsFolhas, daAula } from "../lib/folhas-api.js";
 import { listaComBusca, buscaData } from "../lib/lista-ui.js";
+import { criarEscolhaDocs, pilulasDocs, biblioteca } from "../lib/docs-aula.js";
+import { abrirDocumento } from "../lib/documento.js";
 
 let folhas = [];          // cópias de materiais usadas nas aulas (ligadas pela data + aluno)
 const folhasDaAula = (a, aulaAgenda) => {
@@ -17,6 +19,8 @@ const folhasDaAula = (a, aulaAgenda) => {
   const l = folhas.filter((f) => (f.aula ? daAula(f, aulaAgenda) : f.data === a.data && (a.alunos || []).includes(f.aluno)));
   return l.length ? `<div class="lesson-hws">${l.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")}</div>` : "";
 };
+
+const docsDaAula = (g) => { const h = pilulasDocs(g?.documentos, docsPorId); return h ? `<div class="lesson-hws">${h}</div>` : ""; };
 
 setTitle("Minhas Aulas");
 registerSW();
@@ -39,6 +43,7 @@ let alunos = [];
 let aulas = [];
 let seletor = null;
 let buscaHw = null;   // exercícios do banco ligados à aula
+let escolhaDocs = null, docsPorId = {}; // documentos da biblioteca ligados à aula (ficam no item da Agenda)
 let daAgenda = new URLSearchParams(location.search).get("agenda"); // veio de "Marcar como dada"
 let pendentes = [];      // aulas dadas na Agenda (e as de hoje) que ainda não têm tema registrado
 let statusDoConteudo = {}; // id do conteúdo -> "realizada" | "falta"
@@ -82,6 +87,7 @@ function renderAulas() {
       <h3 class="hw-title muted">${a.status === "falta" ? "O aluno faltou" : "Tema ainda não registrado"}</h3>
       ${a.status === "falta" && a.obs ? `<p class="lesson-obs">${esc(a.obs)}</p>` : ""}
       ${folhasDaAula(a, a.id)}
+      ${docsDaAula(a)}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
         <button class="act primary" type="button" data-reg="${a.id}">${icon(a.status === "agendada" && jaComecou(a) ? "check" : "edit")}${a.status === "falta" ? "Registro da aula" : a.status !== "agendada" ? "Completar registro" : jaComecou(a) ? "Encerrar aula" : "Adiantar tema"}</button>
@@ -95,6 +101,7 @@ function renderAulas() {
       ${a.observacoes ? `<p class="lesson-obs">${esc(a.observacoes)}</p>` : ""}
       ${a.homeworks?.length ? `<div class="lesson-hws">${a.homeworks.map((h) => `<a class="hw-pill" href="prof-homework-editor.html?id=${encodeURIComponent(h.id)}">${icon("homework")}${esc(h.titulo)}</a>`).join("")}</div>` : ""}
       ${folhasDaAula(a, agendaDe[a.id]?.id)}
+      ${docsDaAula(agendaDe[a.id])}
       ${pessoas(a.alunos)}
       <div class="hw-actions">
         ${agendaDe[a.id] ? "" : `<button class="act primary" type="button" data-descontar="${a.id}">${icon("check")}Descontar do pacote</button>`}
@@ -138,6 +145,7 @@ function modoAgenda(g) {
   if (g) $("a-resumo").innerHTML = `<b>${dataLonga(g.data)} · ${esc(g.hora)}</b><span>${esc(g.alunos.map((u) => mapa[u]?.nome || "Aluno").join(", "))}</span><small>Para mudar data, horário ou alunos, use a <a class="text-link" href="prof-agenda.html">Agenda</a>.</small>`;
   const bs = g ? folhas.filter((f) => daAula(f, g.id)) : [];
   $("a-boards-box").hidden = !g;
+  $("a-docs-box").hidden = !g; escolhaDocs?.set(g?.documentos);
   if (g) $("a-boards").innerHTML = bs.map((f) => `<a class="hw-pill" href="folha.html?id=${encodeURIComponent(f.id)}">${icon("edit")}${esc(f.titulo)} · ${esc(firstName(f.aluno_nome))}</a>`).join("")
     + `<a class="text-link" href="prof-materiais.html?aula=${encodeURIComponent(g.id)}">${icon("plus")}${bs.length ? "Outro Board" : "Usar um Board nesta aula"}</a>`;
 }
@@ -218,6 +226,10 @@ async function carregar() {
     statusDoConteudo = Object.fromEntries(ligadas.map((g) => [g.conteudo_id, g.status]));
     agendaDe = Object.fromEntries(ligadas.map((g) => [g.conteudo_id, g]));
   } catch { pendentes = []; agendaDe = {}; }
+  // nomes dos documentos: só lê a biblioteca se alguma aula usa
+  if ([...Object.values(agendaDe), ...pendentes].some((g) => g.documentos?.length)) {
+    try { docsPorId = Object.fromEntries((await biblioteca()).map((d) => [d.id, d])); } catch {}
+  }
   renderFiltro();
   renderAulas();
 }
@@ -231,6 +243,7 @@ if (p) {
   let banco = [];
   try { banco = await listarTodos(); } catch { /* sem banco: a busca mostra vazio */ }
   buscaHw = criarBuscaHomework("hw", banco, { aoMudar: () => setUnsaved(true) });
+  escolhaDocs = criarEscolhaDocs($("a-docs"), { aoMudar: () => setUnsaved(true) });
   await carregar();
 
   // Vindo da Agenda: já preenche data e alunos da aula marcada
@@ -283,6 +296,8 @@ if (p) {
       } else {
         await registrarDada({ data, hora, alunos: sel, conteudo_id: conteudoId });
       }
+      await escolhaDocs?.esperar();
+      if (ligado && escolhaDocs?.mudou()) await definirDocumentos(ligado.id, escolhaDocs.get());
       toast(editando ? "Aula atualizada." : planejada ? "Planejamento salvo. A aula continua agendada; ao encerrar, tudo já vem preenchido." : "Tema registrado.");
       limparForm();
       await carregar();
@@ -301,6 +316,8 @@ if (p) {
   });
 
   $("list").addEventListener("click", async (e) => {
+    const doc = e.target.closest("[data-doc-abrir]");
+    if (doc && !e.ctrlKey && !e.metaKey) { e.preventDefault(); return abrirDocumento(doc.dataset.docAbrir, { titulo: doc.textContent.trim() }); }
     const reg = e.target.closest("[data-reg]");
     if (reg) {
       const g = pendentes.find((x) => x.id === reg.dataset.reg);

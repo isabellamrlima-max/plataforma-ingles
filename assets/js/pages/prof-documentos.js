@@ -2,6 +2,7 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
 import { listarDocumentos, enviarDocumento, renomearDocumento, excluirMaterial, linkDocumento } from "../lib/materiais-api.js";
 import { abrirDocumento } from "../lib/documento.js";
+import { aulasComDocumento } from "../lib/agenda-api.js";
 import { esc, icon } from "../lib/questoes.js";
 import { listaComBusca } from "../lib/lista-ui.js";
 
@@ -66,8 +67,10 @@ async function acao(b) {
     try { await renomearDocumento(d.id, t); d.titulo = t; pintar(); toast("Salvo."); } catch (err) { toast(friendlyError(err)); }
     return;
   }
-  if (!confirm(`Excluir "${d.titulo}"? Os botões que abrem este documento nos Boards vão parar de funcionar.`)) return;
   b.disabled = true;
+  const n = await aulasComDocumento(d.id).catch(() => 0);
+  const emAulas = n ? ` Ele está em ${n} ${n === 1 ? "aula" : "aulas"} e vai sumir para ${n === 1 ? "o aluno" : "os alunos"} também.` : "";
+  if (!confirm(`Excluir "${d.titulo}"?${emAulas} Os botões que abrem este documento nos Boards vão parar de funcionar.`)) { b.disabled = false; return; }
   try { await excluirMaterial(d.id); docs = docs.filter((x) => x !== d); pintar(); toast("Documento excluído."); }
   catch (err) { toast(friendlyError(err)); b.disabled = false; }
 }

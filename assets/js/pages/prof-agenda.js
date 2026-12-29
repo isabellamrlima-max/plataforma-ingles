@@ -2,7 +2,7 @@ import { requireRole, logout, toast, friendlyError, registerSW, setTitle, render
 import * as gcal from "../lib/gcal.js";
 import { listarParaAgenda, listarExternos, salvarExterno, excluirExterno, listarSalas, salvarSalaDoAluno, ehExterno } from "../lib/externos-api.js";
 import {
-  STATUS, listarPeriodo, salvarItem, definirStatus, excluirItem, copiarSemanaAnterior,
+  STATUS, listarPeriodo, salvarItem, definirStatus, definirDocumentos, excluirItem, copiarSemanaAnterior,
   hojeTexto, segundaDe, somarDias, deTexto, horaFim, ehLink, jaComecou } from "../lib/agenda-api.js";
 import { criarSeletor } from "../lib/seletor-alunos.js";
 import { esc, icon } from "../lib/questoes.js";
@@ -12,6 +12,7 @@ import { abrirEncerrar } from "../lib/encerrar-aula.js";
 import { lerSala, salvarSala, listarRotinas, salvarRotina, agendarPelaRotina, DIAS as DIAS_ROT } from "../lib/rotina-api.js";
 import { todasAsFolhas, daAula, boardAtivo, tirarDaAula } from "../lib/folhas-api.js";
 import { abrirEnviarHomework } from "../lib/enviar-hw-ui.js";
+import { criarEscolhaDocs } from "../lib/docs-aula.js";
 
 setTitle("Agenda");
 registerSW();
@@ -195,6 +196,7 @@ function render() {
 
 // ---------- Formulário (agendar / editar) ----------
 const dlgForm = $("dlg-form");
+const docsForm = criarEscolhaDocs($("g-docs"));
 function abrirForm(item = null, dia = null, hora = "") {
   editando = item?.id || null;
   $("f-title").textContent = !item ? "Agendar aula" : ["realizada", "falta"].includes(item.status) ? "Corrigir aula" : "Editar aula";
@@ -206,6 +208,7 @@ function abrirForm(item = null, dia = null, hora = "") {
   $("g-local").value = item?.local || "";
   $("g-obs").value = item?.obs || "";
   $("g-tema").value = item?.tema || "";
+  docsForm.set(item?.documentos);
   setTimeout(temaSoParaApp, 0);
   $("g-alert").className = "alert";
   avisosOk.clear();
@@ -278,7 +281,11 @@ $("f-ag").addEventListener("submit", async (e) => {
   if (old) dados.status = old.status;
   $("g-save").disabled = true;
   try {
+    await docsForm.esperar();
+    const semApp = soExternos(dados.alunos); // aluno externo não acessa documentos
+    if (!editando) dados.documentos = semApp ? [] : docsForm.get();
     const novoId = await salvarItem(dados);
+    if (editando && (docsForm.mudou() || (semApp && old?.documentos?.length))) await definirDocumentos(editando, semApp ? [] : docsForm.get());
     if (jaDada) {
       // vai direto para a janela de encerrar (presença, tema, homework)
       dlgForm.close();
@@ -316,6 +323,7 @@ const soExternos = (uids) => uids.length > 0 && uids.every(ehExterno);
 function temaSoParaApp() {
   const campo = $("g-tema")?.closest(".field");
   if (campo) campo.hidden = soExternos(seletor?.get?.() || []);
+  $("g-docs-box").hidden = soExternos(seletor?.get?.() || []);
 }
 
 // ---------- Detalhes de uma aula ----------
@@ -340,7 +348,17 @@ function abrirItem(id) {
       ${a.tema ? `<dt>Tema</dt><dd>${esc(a.tema)}</dd>` : ""}
       ${a.obs ? `<dt>Observação</dt><dd>${esc(a.obs)}</dd>` : ""}
     </dl>
-    <div class="item-boards" id="i-boards"></div>`;
+    <div class="item-boards" id="i-boards"></div>
+    ${a.status === "cancelada" || a.alunos.every(ehExterno) ? "" : `<div class="item-boards"><span class="lesson-hws-label">Documentos desta aula</span><div id="i-docs"></div></div>`}`;
+  // Documentos: cada mudança já fica salva (uma gravação por vez, na ordem)
+  if ($("i-docs")) {
+    let fila = Promise.resolve();
+    const esc1 = criarEscolhaDocs($("i-docs"), { fechado: true, aoMudar: (ids) => {
+      fila = fila.then(async () => { a.documentos = await definirDocumentos(a.id, ids); toast("Documentos da aula salvos."); })
+        .catch((err) => { toast(friendlyError(err)); esc1.set(a.documentos); });
+    } });
+    esc1.set(a.documentos);
+  }
   // Boards ligados a esta aula
   const pintarBoards = () => todasAsFolhas().then((fs) => {
     const l = fs.filter((f) => daAula(f, a.id));

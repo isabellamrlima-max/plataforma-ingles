@@ -222,7 +222,20 @@ async function listarTudo() {
   return { boards: l.filter((m) => m.nivel !== DOCUMENTO), documentos: l.filter((m) => m.nivel === DOCUMENTO) };
 }
 export async function listarMateriais() { return (await listarTudo()).boards; }
-export async function listarDocumentos() { return (await listarTudo()).documentos; }
+/** Só os documentos (não baixa a lista de Boards junto). */
+export async function listarDocumentos() {
+  if (DEMO) return (await listarTudo()).documentos;
+  const { fs, F } = await fb();
+  const snap = await F.getDocs(F.query(F.collection(fs, "materiais"), F.where("nivel", "==", DOCUMENTO)));
+  return snap.docs.map(daBase).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+}
+/** Aluno: nome e capa dos documentos das aulas dele. Os excluídos da biblioteca não voltam. */
+export async function documentosPorId(ids) {
+  if (DEMO) return (await listarTudo()).documentos.filter((d) => ids.includes(d.id));
+  const { fs, F } = await fb();
+  const l = await Promise.all(ids.map((id) => F.getDoc(F.doc(fs, "materiais", id)).catch(() => null)));
+  return l.filter((d) => d?.exists()).map(daBase).filter((d) => d.nivel === DOCUMENTO && d.capa);
+}
 
 /** Guarda um PDF como documento: páginas leves, sem campos de resposta. Devolve { id, titulo, paginas }. */
 export async function enviarDocumento(file, { aoProgresso } = {}) {
