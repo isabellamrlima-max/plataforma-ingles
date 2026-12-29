@@ -1,5 +1,5 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle, renderAvatar, firstName } from "../lib/core.js";
-import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido, adicionarPaginaBranca, excluirPaginaBranca, listarTudo, enviarDocumento, urlDocumento } from "../lib/materiais-api.js";
+import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, lerPdfPreenchido, adicionarPaginaBranca, excluirPaginaBranca, listarDocumentos, enviarDocumento, urlDocumento } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas, ligarCores, ytInfo, docInfo } from "../lib/lousa.js";
 import { criarFolhas, folhasDoMaterial, excluirFolhasDe, gravarEstadoInteiro, excluirFolha, daAula, continuarFolha } from "../lib/folhas-api.js";
@@ -19,7 +19,7 @@ const id = new URLSearchParams(location.search).get("id");
 let mat = null;
 let lousa = null;
 let ferramenta = "digitar";
-let acervo = null; // documentos e Boards para escolher no link (carrega na primeira vez)
+let acervo = null; // biblioteca de documentos, para escolher no link (carrega na primeira vez)
 
 function info() {
   const campos = mat.paginasDados.reduce((s, x) => s + x.campos.length, 0);
@@ -350,7 +350,7 @@ if (p && mat) {
 /** Pede o endereço e o texto do botão de um link (Promise: {url, t} ou null). */
 function pedirLink(atual = {}) {
   const d = $("dlg-link");
-  const doc = docInfo(atual.url || "");
+  const doc = /\/documento(\.html)?\?/i.test(atual.url || "") ? docInfo(atual.url) : null;
   let tipo = doc ? "doc" : "site", enviando = false;
   $("lk-url").value = doc ? "" : atual.url || "";
   $("lk-t").value = atual.t || "";
@@ -361,16 +361,13 @@ function pedirLink(atual = {}) {
     $("lk-site").hidden = tipo !== "site"; $("lk-docs").hidden = tipo !== "doc";
     if (tipo === "doc") pintarDocs(doc?.id);
   };
-  // lista de documentos (e dos outros Boards, que também abrem por cima)
   async function pintarDocs(escolhido = "") {
     const sel = $("lk-doc"), antes = sel.value || escolhido;
     if (!acervo) {
       sel.innerHTML = `<option value="">Carregando…</option>`;
-      try { acervo = await listarTudo(); } catch (err) { sel.innerHTML = `<option value="">—</option>`; erro(friendlyError(err)); return; }
+      try { acervo = (await listarDocumentos()).filter((m) => m.capa); } catch (err) { sel.innerHTML = `<option value="">—</option>`; erro(friendlyError(err)); return; }
     }
-    const grupo = (nome, l) => (l.length ? `<optgroup label="${nome}">${l.map((m) => `<option value="${esc(m.id)}">${esc(m.titulo)}</option>`).join("")}</optgroup>` : "");
-    const boards = acervo.boards.filter((m) => m.id !== mat.id && m.capa);
-    sel.innerHTML = `<option value="">${acervo.documentos.length || boards.length ? "Escolha…" : "Nenhum ainda: envie um PDF"}</option>${grupo("Documentos", acervo.documentos)}${grupo("Boards", boards)}`;
+    sel.innerHTML = `<option value="">${acervo.length ? "Escolha…" : "Nenhum ainda: envie um PDF"}</option>${acervo.map((m) => `<option value="${esc(m.id)}">${esc(m.titulo)}</option>`).join("")}`;
     sel.value = antes; if (sel.selectedIndex < 0) sel.value = "";
   }
   return new Promise((resolve) => {
@@ -378,7 +375,7 @@ function pedirLink(atual = {}) {
     const fim = (v) => { if (feito) return; feito = true; d.close(); resolve(v); };
     d.querySelectorAll("[data-lk-close]").forEach((b) => { b.onclick = () => fim(null); });
     d.oncancel = (e) => { if (enviando) e.preventDefault(); };
-    d.onclose = () => fim(null);
+    d.onclose = () => { if (!d.open) fim(null); }; // (aviso atrasado de quando fechou da outra vez não fecha esta)
     d.querySelectorAll("[data-lktipo]").forEach((b) => { b.onclick = () => { tipo = b.dataset.lktipo; erro(""); mostrar(); }; });
     $("lk-pdf").onchange = async () => {
       const f = $("lk-pdf").files[0]; $("lk-pdf").value = "";
@@ -387,10 +384,9 @@ function pedirLink(atual = {}) {
       const enviar = d.querySelector(".lk-enviar"); enviar.classList.add("is-busy");
       try {
         const novo = await enviarDocumento(f, { aoProgresso: (t) => { $("lk-enviar-txt").textContent = t; } });
-        acervo ||= { boards: [], documentos: [] };
-        acervo.documentos.unshift(novo);
+        (acervo ||= []).unshift(novo);
         await pintarDocs(); $("lk-doc").value = novo.id;
-        toast("Documento salvo.");
+        toast("Documento salvo na biblioteca.");
       } catch (err) { erro(err?.name === "InvalidPDFException" ? "Esse arquivo não parece ser um PDF válido." : friendlyError(err)); }
       enviando = false; $("lk-save").disabled = false; enviar.classList.remove("is-busy"); $("lk-enviar-txt").textContent = "Enviar PDF novo";
     };

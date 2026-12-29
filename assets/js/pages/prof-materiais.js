@@ -1,8 +1,6 @@
 import { requireRole, logout, toast, friendlyError, registerSW, setTitle } from "../lib/core.js";
-import { listarTudo, converterPdf, salvarMaterial, criarBoardEmBranco, enviarDocumento, renomearDocumento, excluirMaterial } from "../lib/materiais-api.js";
-import { esc, icon } from "../lib/questoes.js";
-import { abrirDocumento } from "../lib/documento.js";
-import { listaComBusca } from "../lib/lista-ui.js";
+import { listarMateriais, converterPdf, salvarMaterial, criarBoardEmBranco } from "../lib/materiais-api.js";
+import { esc } from "../lib/questoes.js";
 import { obterItem } from "../lib/agenda-api.js";
 import { folhasDoAluno, daAula, continuarFolha } from "../lib/folhas-api.js";
 import { alunosSemPacoteParaAula } from "../lib/financeiro-api.js";
@@ -15,7 +13,7 @@ const p = await requireRole("professora");
 const dataBr = (s) => (s ? new Date(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).replace(".", "") : "");
 let ocupado = false;
 
-let todos = [], docs = [];
+let todos = [];
 const aulaPedida = new URLSearchParams(location.search).get("aula"); // veio da Agenda: escolher o Board para esta aula
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -48,46 +46,8 @@ function render() {
 }
 
 async function carregar() {
-  try { ({ boards: todos, documentos: docs } = await listarTudo()); } catch (err) { todos = []; toast(friendlyError(err)); }
+  try { todos = await listarMateriais(); } catch (err) { todos = []; toast(friendlyError(err)); }
   render();
-  pintarDocs();
-}
-
-// ---------- documentos (PDFs que abrem por cima do Board) ----------
-function pintarDocs() {
-  $("docs").innerHTML = docs.length ? docs.map((d) => `
-    <div class="folha-row doc-row" data-id="${esc(d.id)}">
-      <button type="button" class="doc-abrir" data-doc-a="abrir">${d.capa ? `<img src="${esc(d.capa)}" alt="" loading="lazy">` : `<span class="doc-sem">📄</span>`}
-        <span class="nome"><b>${esc(d.titulo)}</b><small>${d.capa ? `${d.paginas} ${d.paginas === 1 ? "página" : "páginas"}${d.criado_em ? ` · ${dataBr(d.criado_em)}` : ""}` : "Envio incompleto: exclua e envie de novo"}</small></span></button>
-      <span class="doc-acoes"><button type="button" class="act" data-doc-a="nome">${icon("edit")}Renomear</button><button type="button" class="act danger" data-doc-a="del">${icon("trash")}Excluir</button></span>
-    </div>`).join("") : `<div class="empty"><strong>Nenhum documento ainda</strong>Envie um PDF para mostrar por cima do Board.</div>`;
-  listaComBusca($("docs"), { item: ":scope > .doc-row", placeholder: "Buscar documento pelo nome" });
-}
-async function enviarDoc(file) {
-  if (ocupado || !file) return;
-  ocupado = true;
-  const b = document.querySelector('label[for="doc-pdf"]'); b.classList.add("is-busy");
-  try {
-    const d = await enviarDocumento(file, { aoProgresso: (t) => { $("doc-enviar").textContent = t; } });
-    toast(`Documento salvo: ${d.titulo}`);
-    ({ documentos: docs } = await listarTudo());
-    pintarDocs();
-  } catch (err) { toast(err?.name === "InvalidPDFException" ? "Esse arquivo não parece ser um PDF válido." : friendlyError(err)); }
-  ocupado = false; b.classList.remove("is-busy"); $("doc-enviar").textContent = "Enviar PDF";
-}
-async function acaoDoc(b) {
-  const d = docs.find((x) => x.id === b.closest(".doc-row").dataset.id);
-  if (!d) return;
-  if (b.dataset.docA === "abrir") return abrirDocumento(d.id, { titulo: d.titulo });
-  if (b.dataset.docA === "nome") {
-    const t = (prompt("Nome do documento:", d.titulo) || "").trim().slice(0, 160);
-    if (!t || t === d.titulo) return;
-    try { await renomearDocumento(d.id, t); d.titulo = t; pintarDocs(); toast("Salvo."); } catch (err) { toast(friendlyError(err)); }
-    return;
-  }
-  if (!confirm(`Excluir "${d.titulo}"? Os botões que abrem este documento nos Boards vão parar de funcionar.`)) return;
-  b.disabled = true;
-  try { await excluirMaterial(d.id); docs = docs.filter((x) => x !== d); pintarDocs(); toast("Documento excluído."); } catch (err) { toast(friendlyError(err)); b.disabled = false; }
 }
 
 async function enviar(file) {
@@ -188,8 +148,6 @@ if (p) {
   await carregar();
   if (aulaPedida) mostrarContinuar().catch(() => {});
   $("pdf").addEventListener("change", () => enviar($("pdf").files[0]));
-  $("doc-pdf").addEventListener("change", () => { const f = $("doc-pdf").files[0]; $("doc-pdf").value = ""; enviarDoc(f); });
-  $("docs").addEventListener("click", (e) => { const b = e.target.closest("[data-doc-a]"); if (b) acaoDoc(b); });
   const drop = $("drop");
   ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
   ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("is-over"); }));

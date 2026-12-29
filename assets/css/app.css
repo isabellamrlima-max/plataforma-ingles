@@ -2304,12 +2304,11 @@ body.vd-topo .doc-sobre { top: var(--vd-h); }
 .lk-enviar { margin-top: 10px; width: 100%; justify-content: center; cursor: pointer; }
 .is-busy.btn { opacity: .75; pointer-events: none; }
 input.sr-only:focus-visible + .hint, .btn:has(+ input.sr-only:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* lista de documentos em Boards */
-.docs-sec { margin-top: 44px; }
-.docs-sec .list-head { align-items: center; }
-.docs-sec > .hint { margin: 0 0 14px; }
-.doc-row { cursor: default; flex-wrap: wrap; }
-.doc-abrir { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 14px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.doc-abrir img, .doc-sem { flex: none; width: 44px; height: 56px; object-fit: cover; object-position: top; border-radius: 6px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; }
+/* biblioteca de documentos (prof-documentos.html) */
+.docs-dica { margin: 18px 0 0; }
+.doc-row { flex-wrap: wrap; }
+.doc-abrir { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 14px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.doc-abrir img, .doc-sem { flex: none; width: 48px; height: 62px; object-fit: cover; object-position: top; border-radius: 6px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; }
+.doc-sem svg { width: 22px; height: 22px; }
 .doc-abrir:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.doc-acoes { display: inline-flex; gap: 2px; margin-left: auto; }
+.doc-acoes { display: inline-flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }

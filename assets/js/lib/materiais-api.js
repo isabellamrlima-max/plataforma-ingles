@@ -210,8 +210,7 @@ const daBase = (d) => {
 // com este "nível": assim usam as mesmas permissões e não aparecem na lista de Boards.
 const DOCUMENTO = "Documento";
 
-/** Tudo de uma vez: { boards, documentos } */
-export async function listarTudo() {
+async function listarTudo() {
   let l;
   if (DEMO) l = demoList().map(({ paginasDados, ...m }) => m);
   else {
@@ -222,6 +221,7 @@ export async function listarTudo() {
   return { boards: l.filter((m) => m.nivel !== DOCUMENTO), documentos: l.filter((m) => m.nivel === DOCUMENTO) };
 }
 export async function listarMateriais() { return (await listarTudo()).boards; }
+export async function listarDocumentos() { return (await listarTudo()).documentos; }
 
 /** Guarda um PDF como documento: páginas leves, sem campos de resposta. Devolve { id, titulo, paginas }. */
 export async function enviarDocumento(file, { aoProgresso } = {}) {
