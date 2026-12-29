@@ -13,7 +13,9 @@ export function criarBuscaHomework(prefixo, banco, { aoMudar } = {}) {
   let ativo = 0;
   let achados = [];
 
-  const porId = Object.fromEntries(banco.map((h) => [h.id, h]));
+  let porId = {};
+  const usarBanco = (l) => { banco = l; porId = Object.fromEntries(l.map((h) => [h.id, h])); };
+  usarBanco(banco);
 
   function pintarEscolhidos() {
     lig.innerHTML = escolhidos.map((h) => {
@@ -84,6 +86,8 @@ export function criarBuscaHomework(prefixo, banco, { aoMudar } = {}) {
 
   return {
     get: () => escolhidos.map((h) => ({ ...h })),
+    /** Janela reaberta: troca pelo banco de agora (algo pode ter sido publicado ou criado). Chame antes de set(). */
+    usarBanco,
     set: (lista) => { escolhidos = (lista || []).map((h) => ({ id: h.id, titulo: porId[h.id]?.titulo || h.titulo })); pintarEscolhidos(); },
   };
 }

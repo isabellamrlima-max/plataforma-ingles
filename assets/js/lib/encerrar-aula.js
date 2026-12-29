@@ -129,14 +129,14 @@ export async function abrirEncerrar(aula, { alunos = [], sugestoes = {}, aoSalva
   // dados da aula: registro já feito, Boards, banco de homework
   let conteudo = null, folhas = [], mats = [];
   try {
-    const [aulas, fs, ms, b] = await Promise.all([listarAulas(), todasAsFolhas(), listarMateriais(), banco ? Promise.resolve(banco) : listarTodos()]);
+    const [aulas, fs, ms, b] = await Promise.all([listarAulas(), todasAsFolhas(), listarMateriais(), listarTodos()]);
     banco = b;
     conteudo = aula.conteudo_id ? aulas.find((x) => x.id === aula.conteudo_id) || null : null;
     folhas = fs.filter((f) => f.aula === aula.id);
     if (!aula.documentos) docs.set((await obterItem(aula.id))?.documentos);
     mats = ms;
   } catch (err) { toast(friendlyError(err)); }
-  if (!busca) busca = criarBuscaHomework("ea", banco || []);
+  if (busca) busca.usarBanco(banco || []); else busca = criarBuscaHomework("ea", banco || []);
   $("ea-tema").value = conteudo?.tema || aula.tema || "";
   // homework enviado fora da aula para estes alunos (últimos 45 dias): para retomar na aula
   $("ea-enviados").hidden = true;

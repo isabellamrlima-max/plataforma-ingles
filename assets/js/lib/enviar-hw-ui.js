@@ -67,10 +67,10 @@ export async function abrirEnviarHomework({ alunos = [], para = [], hws = [], ag
   $("evh-corpo").hidden = false; $("evh-foot").hidden = false; $("evh-ok").hidden = true;
   $("evh-alert").className = "alert"; $("evh-alert").textContent = "";
   $("evh-prazo").value = ""; $("evh-prazo").min = hojeTxt(); $("evh-msg").value = "";
-  if (!banco) { try { banco = await listarTodos(); } catch { banco = []; } }
+  try { banco = await listarTodos(); } catch { banco ||= []; } // a cada abertura: ela pode ter acabado de publicar
   // criados uma vez por página (cada um prende os próprios ouvintes nos campos)
   if (!sel || alunosDe !== alunos) { sel = criarSeletor("evhp", alunos); alunosDe = alunos; }
-  if (!busca) busca = criarBuscaHomework("evhh", banco);
+  if (busca) busca.usarBanco(banco); else busca = criarBuscaHomework("evhh", banco);
   sel.set(para);
   busca.set(hws);
 
