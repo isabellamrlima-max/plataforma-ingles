@@ -7,15 +7,23 @@
 // ============================================================
 import { ytInfo } from "./lousa.js";
 
+const ESPERA = 12000; // quanto esperar o YouTube antes de oferecer "Tentar de novo"
 let apiPronta = null;
 function carregarApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   apiPronta ||= new Promise((ok, erro) => {
-    const antes = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => { antes?.(); ok(window.YT); };
     const s = document.createElement("script");
+    let fim = null;
+    // não carregou (sem rede, bloqueado): limpa tudo, para a próxima tentativa começar do zero sem reabrir o app
+    const falhou = () => {
+      clearTimeout(fim); s.remove(); apiPronta = null;
+      if (!window.YT?.Player) window.YT = undefined; // meio carregado: o YouTube não tentaria de novo
+      erro(new Error("Não deu para carregar o YouTube."));
+    };
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(fim); ok(window.YT); };
     s.src = "https://www.youtube.com/iframe_api";
-    s.onerror = () => { apiPronta = null; erro(new Error("Não deu para carregar o YouTube.")); };
+    s.onerror = falhou;
+    fim = setTimeout(falhou, ESPERA);
     document.head.append(s);
   });
   return apiPronta;
@@ -65,6 +73,7 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     const info = ytInfo(urlDe(k) || caixa.dataset.url || "");
     if (!info) return Promise.reject(new Error("Link de vídeo inválido."));
     caixa.querySelector(".lv-capa")?.remove();
+    caixa.querySelector(".lv-falha")?.remove();
     const alvo = document.createElement("div");
     alvo.className = "lv-player";
     caixa.prepend(alvo);
@@ -76,15 +85,18 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
     players.set(k, reg);
     pintarTrava();
     player480(caixa); medidor?.observe(caixa); // antes de carregar: o YouTube já começa na qualidade certa
-    return carregarApi().then((YT) => new Promise((ok) => {
+    const demora = setTimeout(() => { if (!reg.pronto && players.get(k) === reg) avisarFalha(reg); }, ESPERA + 500);
+    return carregarApi().catch((err) => { clearTimeout(demora); if (players.get(k) === reg) avisarFalha(reg); throw err; }).then((YT) => new Promise((ok) => {
+      if (players.get(k) !== reg) return; // já recomeçou por outro lado
       reg.p = new YT.Player(alvo, {
         videoId: info.id,
         width: "100%", height: "100%",
         playerVars: { rel: 0, modestbranding: 1, playsinline: 1, cc_load_policy: 0, start: info.inicio || 0, autoplay: tocar ? 1 : 0, origin: location.origin },
         events: {
-          onReady: () => { reg.pronto = true; reg.el = caixa.querySelector("iframe") || reg.el; ok(reg); if (!prof && ultimo?.k === k) aplicar(ultimo); },
+          onReady: () => { clearTimeout(demora); caixa.querySelector(".lv-falha")?.remove(); reg.pronto = true; reg.el = caixa.querySelector("iframe") || reg.el; ok(reg); if (!prof && ultimo?.k === k) aplicar(ultimo); },
           onStateChange: (e) => mudouEstado(reg, e.data),
           onError: () => {
+            clearTimeout(demora);
             // o dono do vídeo não deixa tocar fora do YouTube: abre o link normal
             caixa.innerHTML = `<a class="lv-fora" href="${urlDe(k) || "#"}" target="_blank" rel="noopener">▶ Abrir o vídeo no YouTube</a>`;
             players.delete(k);
@@ -93,6 +105,25 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
         },
       });
     }));
+  }
+
+  // o YouTube não respondeu: em vez de uma caixa preta, um botão para tentar outra vez (se ele chegar atrasado, o aviso some)
+  function avisarFalha(reg) {
+    const { caixa } = reg;
+    if (!document.contains(caixa) || caixa.querySelector(".lv-falha")) return;
+    const d = document.createElement("div");
+    d.className = "lv-falha";
+    d.innerHTML = `<b>O vídeo não carregou</b><button type="button" data-lv-de-novo>Tentar de novo</button><a target="_blank" rel="noopener">Abrir no YouTube</a>`;
+    d.querySelector("a").href = urlDe(reg.k) || caixa.dataset.url || "#";
+    caixa.append(d);
+  }
+  function deNovo(caixa) {
+    const k = caixa.dataset.vk, reg = players.get(k);
+    try { reg?.p?.destroy?.(); } catch {}
+    players.delete(k);
+    caixa.innerHTML = `<button type="button" class="lv-capa" style="background-image:url('https://i.ytimg.com/vi/${ytInfo(urlDe(k) || caixa.dataset.url || "")?.id || ""}/hqdefault.jpg')" aria-label="Assistir ao vídeo"><span class="lv-play" aria-hidden="true"></span></button>`;
+    if (travado()) { aplicar(ultimo); return; }
+    criar(k, caixa, { tocar: true }).catch(() => {});
   }
 
   // ---------- teacher: o que ela faz vai para o aluno ----------
@@ -256,9 +287,10 @@ export function ligarVideosBoard(raiz, { prof = false, emAula = () => false, mar
       if (travado()) return;
       const k = link.dataset.vk;
       const caixa = abrirSobre(k);
-      criar(k, caixa, { tocar: true }).then((reg) => { if (prof && marcar && emAula()) enviar(reg, reg.p.getPlayerState?.() === TOCANDO ? "play" : "pause"); }).catch(() => window.open(link.href, "_blank", "noopener"));
+      criar(k, caixa, { tocar: true }).then((reg) => { if (prof && marcar && emAula()) enviar(reg, reg.p.getPlayerState?.() === TOCANDO ? "play" : "pause"); }).catch(() => {}); // falhou: a própria caixa oferece "Tentar de novo" e "Abrir no YouTube"
     }
   });
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-lv-de-novo]"); if (b) deNovo(b.closest(".lousa-video")); }); // (o mini player fica fora das páginas)
   // celular sem som automático: o toque do aluno dá o play (e volta a seguir a teacher)
   document.addEventListener("click", (e) => {
     const caixa = e.target.closest(".lousa-video.precisa-toque, .vs-caixa.precisa-toque");

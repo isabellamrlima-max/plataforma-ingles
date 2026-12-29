@@ -2013,6 +2013,11 @@ body.aovivo .shell { padding-top: 14px; }
 .is-travado .lv-trava { display: flex; }
 .is-travado .lv-trava:hover span, .is-travado .lv-trava:active span { opacity: 1; }
 .is-travado .lv-capa { cursor: default; }
+.is-travado .lv-capa::after { content: "A teacher dá o play"; position: absolute; left: 8px; bottom: 8px; font: 600 .78rem var(--sans); background: rgba(30,27,27,.78); color: #f5f1eb; border-radius: 999px; padding: 5px 12px; }
+.lv-falha { position: absolute; inset: 0; z-index: 3; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: center; gap: 8px 12px; padding: 12px; background: #1e1b1b; color: #f5f1eb; font: 500 .95rem var(--sans); text-align: center; }
+.lv-falha b { flex-basis: 100%; font-weight: 600; }
+.lv-falha button { border: 0; border-radius: 999px; padding: 9px 18px; background: var(--blush); color: var(--ink); font: inherit; cursor: pointer; }
+.lv-falha a { color: inherit; }
 .lousa-video.precisa-toque::after, .vs-caixa.precisa-toque::after { content: "▶  Toque para assistir com a teacher"; position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(30,27,27,.55); color: #fff; font: 600 1rem var(--sans); cursor: pointer; }
 .lv-fora { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 600 1rem var(--sans); text-decoration: none; background: #1e1b1b; }
 .lousa[data-modo="ajustar"] .lousa-vids { display: none; }

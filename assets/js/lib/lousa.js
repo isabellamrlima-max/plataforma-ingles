@@ -417,6 +417,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     const n = Number(st.parentElement.dataset.n);
 
     if (modo === "ajustar") return iniciarAjuste(ev, st, n);
+    if (ev.target.closest(".lousa-video")) return; // o clique é do vídeo (play), com qualquer ferramenta
 
     if (ferramenta === "mover") {
       const alvo = ev.target.closest(".texto-livre, .selo, path[data-k], .lousa-img, .img-ctl");
@@ -476,7 +477,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("click", (ev) => {
     if (ferramenta !== "texto" || modo === "ajustar" || travada) return;
     const st = ev.target.closest(".lousa-stage");
-    if (!st || ev.target.closest(".texto-livre, .campo, .lousa-link, .lousa-img")) return;
+    if (!st || ev.target.closest(".texto-livre, .campo, .lousa-link, .lousa-img, .lousa-video")) return;
     const n = Number(st.parentElement.dataset.n);
     const f = fracao(ev, st);
     guardar();
